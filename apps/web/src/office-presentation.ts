@@ -6,7 +6,7 @@ export function officePresentation(state:Pick<OfficeConnectionSnapshot,'phase'>,
  let status:Presentation['status'];
  if(state.phase==='closing')status='closing';
  else if(state.phase==='failed')status='preview';
- else if(state.phase==='paused'||state.phase==='closed'||editor?.phase==='paused'||editor?.phase==='failed')status='stopped';
+ else if(state.phase==='paused'||state.phase==='closed'||editor?.phase==='paused'||editor?.phase==='failed'||editor?.phase==='conflict')status='stopped';
  else if(!editor?.loaded)status='loading';
  else if(editor.saving)status='saving';
  else if(editor.phase==='saved')status='saved';

@@ -10,10 +10,11 @@ export function migrateYourwikiAccounts(wiki:Database,space:Database,issuer:stri
  const users=wiki.prepare('SELECT id,username,display_name,password_hash,admin_role,active,trashed_at FROM users WHERE purged_at IS NULL ORDER BY id').all() as User[];
  const receipts=exists(space,'yourwiki_account_imports');
  const plan=users.map(u=>{
-  if(!/^[\p{L}\p{N}_.@-]{2,64}$/u.test(u.username)||!['giga','simple','member'].includes(u.admin_role)||!/^pbkdf2_sha256\$1000000\$/.test(u.password_hash))throw Error('UNSUPPORTED_ACCOUNT:'+u.id);
+  if(!/^[\p{L}\p{N}_.@-]{2,64}$/u.test(u.username)||!['giga','simple','member'].includes(u.admin_role))throw Error('UNSUPPORTED_ACCOUNT:'+u.id);
   const previous=receipts?space.prepare('SELECT subject FROM yourwiki_account_imports WHERE wiki_user_id=? AND issuer=?').get(u.id,issuer) as {subject:string}|undefined:undefined;
   if(previous){if(!space.prepare('SELECT 1 FROM users WHERE id=?').get(previous.subject))throw Error('IMPORT_RECEIPT_BROKEN');return {u,subject:previous.subject,create:false};}
   if(mapping[u.id]){if(!space.prepare('SELECT 1 FROM users WHERE id=? AND active=1 AND erased_at IS NULL').get(mapping[u.id]))throw Error('MAPPED_ACCOUNT_MISSING');return {u,subject:mapping[u.id]!,create:false};}
+  if(!/^pbkdf2_sha256\$1000000\$/.test(u.password_hash))throw Error('CREDENTIALS_RETIRED_USE_EXPLICIT_MAPPING_OR_PRE_CUTOVER_BACKUP:'+u.id);
   if(space.prepare('SELECT 1 FROM users WHERE id=? OR username=? COLLATE NOCASE').get(u.id,u.username))throw Error('IDENTITY_COLLISION:'+u.id);
   return {u,subject:u.id,create:true};
  });

@@ -1,0 +1,73 @@
+import type {FastifyInstance, FastifyRequest, FastifyReply} from 'fastify';
+import type {Database} from '../database.ts';
+import {YourspaceOidc, YourspaceError, type YourspaceLoginOptions} from '../auth/yourspace-oidc.ts';
+import {errorEnvelope} from '../errors.ts';
+import {LinkedDocuments} from './documents.ts';
+
+const externalPrefix = '/api/integrations/documents';
+const internalPrefix = '/api/internal/integrations/documents';
+type ExternalOperation = 'wiki:documents:metadata' | 'wiki:documents:resolve';
+
+function confirmed(issuer: string, value: Record<string, unknown>, operation?: ExternalOperation): value is Record<string, unknown> & {sub: string} {
+  const subject = value.sub;
+  if (value.active !== true || value.iss !== issuer || value.aud !== 'yourwiki' ||
+      value.token_type !== 'Bearer' || typeof value.exp !== 'number' ||
+      !Number.isSafeInteger(value.exp) || value.exp <= Math.floor(Date.now() / 1000) ||
+      typeof subject !== 'string' || subject.length < 1 || subject.length > 128 ||
+      /[\x00-\x20\x7f]/.test(subject)) return false;
+  return operation
+    ? value.operation === operation
+    : value.client_id === 'yourtask' && value.scope === 'wiki:documents';
+}
+
+/** Each route accepts its own YourSpace token class. Browser sessions stay on regular Wiki routes. */
+export function registerLinkedDocuments(app: FastifyInstance, db: Database, publicUrl: string, config?: YourspaceLoginOptions) {
+  const documents = new LinkedDocuments(db, publicUrl);
+  const oidc = config && (config.integrationBearer || config.integrationExternalBearer)
+    ? new YourspaceOidc(config, 1000)
+    : undefined;
+  const localIdentity = db.prepare(`SELECT u.id,u.admin_role FROM yourspace_identities i JOIN users u ON u.id=i.user_id
+    WHERE i.issuer=? AND i.subject=? AND u.active=1 AND u.trashed_at IS NULL AND u.purged_at IS NULL`);
+  async function actor(request: FastifyRequest, reply: FastifyReply, operation?: ExternalOperation) {
+    const reject = () => {
+      reply.code(401).header('www-authenticate', 'Bearer').send(errorEnvelope('SESSION_REQUIRED', request.id));
+      return undefined;
+    };
+    const external = operation !== undefined;
+    const enabled = external ? config?.integrationExternalBearer : config?.integrationBearer;
+    const token = (external ? /^Bearer (yse_[A-Za-z0-9_-]{43})$/ : /^Bearer ([A-Za-z0-9_-]{43})$/).exec(request.headers.authorization ?? '')?.[1];
+    if (!oidc || !enabled || !token) return reject();
+    try {
+      const result = await oidc.introspect(token, operation);
+      if (!confirmed(oidc.issuer, result, operation)) return reject();
+      const user = localIdentity.get(oidc.issuer, result.sub) as {id: string; admin_role: string} | undefined;
+      // Internal delegation carries no proof of MFA for an elevated Wiki account.
+      if (!external && user && user.admin_role !== 'member') return reject();
+      return {userId: user?.id ?? null};
+    } catch (error) {
+      if (!(error instanceof YourspaceError)) throw error;
+      if (error.kind !== 'unavailable') return reject();
+      reply.code(503).send(errorEnvelope('IDENTITY_UNAVAILABLE', request.id));
+      return undefined;
+    }
+  }
+
+  for (const prefix of [internalPrefix, externalPrefix]) {
+    const external = prefix === externalPrefix;
+    app.get<{Querystring: {url: string}}>(prefix + '/resolve', {
+      exposeHeadRoute: false,
+      schema: {querystring: {type: 'object', additionalProperties: false, required: ['url'],
+        properties: {url: {type: 'string', minLength: 1, maxLength: 4096}}}},
+    }, async (request, reply) => {
+      const who = await actor(request, reply, external ? 'wiki:documents:resolve' : undefined);
+      if (who) return documents.resolve(who.userId, request.query.url, !external);
+    });
+    app.get<{Params: {id: string}}>(prefix + '/:id', {
+      exposeHeadRoute: false,
+      schema: {params: {type: 'object', required: ['id'], properties: {id: {type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$'}}}},
+    }, async (request, reply) => {
+      const who = await actor(request, reply, external ? 'wiki:documents:metadata' : undefined);
+      if (who) return documents.metadata(who.userId, request.params.id, !external);
+    });
+  }
+}

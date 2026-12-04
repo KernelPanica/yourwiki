@@ -1,3 +1,4 @@
+import {OfficeSourceGuard} from './source-guard.ts';
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify';
 import {transaction} from '../database.ts';
 import type {Database} from '../database.ts';
@@ -25,6 +26,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
  const cleanup=()=>{if(stopping||cleaning)return;try{openings.cleanup();}catch{/* Retry bounded opening cleanup on the next maintenance pass. */}cleaning=Promise.all([ingress.cleanupExpired(),prepared.cleanup()]).then(()=>{},()=>{}).finally(()=>{cleaning=undefined;});};
  app.addHook('onReady',async()=>{if(stopping)return;cleanup();interval=setInterval(cleanup,cleanupInterval);interval.unref();});
  app.addHook('preClose',async()=>{stopping=true;openings.close();if(interval)clearInterval(interval);await Promise.all([ingress.close(),prepared.close()]);await cleaning;});
+ const sourceGuard=new OfficeSourceGuard(db);app.addHook('preClose',async()=>sourceGuard.close());
  const origin=new URL(publicUrl).origin,wopiBase=officeUrl(options.wopiUrl??publicUrl).href.replace(/\/$/,'');
  // The bounded ingress, validation, save journal and recovery pipeline below is installed.
  const editingReady=true;
@@ -84,7 +86,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
  app.post<{Body:{openId:string;csrfToken:string}}>('/api/auth/office-opening-cancel',{bodyLimit:1024,schema:{body:{type:'object',additionalProperties:false,required:['openId','csrfToken'],properties:{openId:{type:'string',pattern:'^[A-Za-z0-9_-]{16,128}$'},csrfToken:{type:'string',pattern:'^[A-Za-z0-9_-]{43}$'}}}}},(request,reply)=>handle(request,reply,()=>{
   if(request.headers.origin!==origin)throw new OfficeError('CSRF_REJECTED');if(request.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json')throw new OfficeError('UNSUPPORTED_MEDIA_TYPE');openings.cancel(request.body.csrfToken,request.body.openId);return reply.code(204).send();
  }));
- app.post<{Params:{id:string};Body:{accessToken?:string}|undefined}>('/api/office/:id/status',{schema:{params}},(request,reply)=>handle(request,reply,()=>{browser(request,true);const body=request.body;if(body!==undefined&&(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>key!=='accessToken')||body.accessToken!==undefined&&(typeof body.accessToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.accessToken))))throw new OfficeError('INVALID_REQUEST');return office.status(sessionCookie(request),request.params.id,body?.accessToken);}));
+ app.post<{Params:{id:string};Body:{accessToken?:string}|undefined}>('/api/office/:id/status',{schema:{params}},(request,reply)=>handle(request,reply,async()=>{browser(request,true);const body=request.body;if(body!==undefined&&(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>key!=='accessToken')||body.accessToken!==undefined&&(typeof body.accessToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.accessToken))))throw new OfficeError('INVALID_REQUEST');const status=office.status(sessionCookie(request),request.params.id,body?.accessToken);if(store.backend!=='rclone'||status.changed||status.expired)return status;await sourceGuard.check(request.params.id);return office.status(sessionCookie(request),request.params.id,body?.accessToken);}));
  app.post<{Params:{id:string};Body:{accessToken:string}}>('/api/office/:id/save-intents',{schema:{params,body:{type:'object',additionalProperties:false,required:['accessToken'],properties:{accessToken:{type:'string',pattern:'^[A-Za-z0-9_-]{43}$'}}}}},(request,reply)=>handle(request,reply,()=>{browser(request,true);return intents.issue(sessionCookie(request),request.params.id,request.body.accessToken);}));
  app.get<{Params:{id:string;tag:string}}>('/api/office/:id/save-intents/:tag',{schema:{params:{type:'object',required:['id','tag'],properties:{id:{type:'string',minLength:1,maxLength:128},tag:{type:'string',pattern:'^yourwiki-save-[A-Za-z0-9_-]{32}$'}}}}},(request,reply)=>handle(request,reply,()=>{browser(request);return intents.status(sessionCookie(request),request.params.id,request.params.tag);}));
  // Narrow revocation control: the opaque bearer authorizes its own deletion, including after cookie expiry.

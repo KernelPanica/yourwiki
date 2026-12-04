@@ -81,7 +81,11 @@ export class DeliveryAttempts {
  markWriting(attempt:DeliveryAttempt,now=Date.now()):void{transaction(this.db,()=>{const row=this.owned(attempt,now);this.scope(row);if(row.state!=='prepared')fail('CONFLICT');this.db.prepare("UPDATE provider_delivery_attempts SET state='writing',updated_at=? WHERE id=?").run(now,row.id);this.db.prepare("INSERT INTO events(kind,document_id,payload,created_at) VALUES('provider.source-delivery',?,'{}',?)").run(row.document_id,now);});}
  recordOutcome(attempt:DeliveryAttempt,state:'unknown'|'retryable'|'conflict'|'blocked',code:string,now=Date.now()):void{
   if(!['unknown','retryable','conflict','blocked'].includes(state)||!['SOURCE_SAVE_UNSUPPORTED','PROVIDER_UNKNOWN','PROVIDER_CONFLICT','PROVIDER_UNAVAILABLE','ACCESS_DENIED','PROVIDER_CONFIG_CHANGED','PROVIDER_SOURCE_CHANGED'].includes(code))fail('INVALID_REQUEST');
-  transaction(this.db,()=>{const row=this.owned(attempt,now);if(!['prepared','writing','unknown'].includes(row.state))fail('CONFLICT');if(row.state==='prepared'&&['unknown','retryable'].includes(state))fail('CONFLICT');this.db.prepare('UPDATE provider_delivery_attempts SET state=?,error_code=?,updated_at=? WHERE id=?').run(state,code,now,row.id);});
+  transaction(this.db,()=>{const row=this.owned(attempt,now);if(!['prepared','writing','unknown'].includes(row.state))fail('CONFLICT');if(row.state==='prepared'&&['unknown','retryable'].includes(state))fail('CONFLICT');
+   // A failed read-back cannot disprove the divergence already seen after upload.
+   // Confirmation or an authoritative reconciliation outcome resolves it.
+   this.db.prepare("UPDATE provider_delivery_attempts SET state=?,error_code=CASE WHEN state='unknown' AND error_code='PROVIDER_CONFLICT' AND ?='unknown' AND ?='PROVIDER_UNKNOWN' THEN error_code ELSE ? END,updated_at=? WHERE id=?").run(state,state,code,code,now,row.id);
+  });
  }
  /** Atomically release processing authority with its durable outcome/backoff. */
  settle(attempt:DeliveryAttempt,state:'unknown'|'retryable'|'conflict'|'blocked',code:string,now=Date.now()):void{

@@ -1,6 +1,6 @@
+import {DatabaseBusyError,withDatabaseRetry} from '../database-contention.ts';
 import {UserPurge} from './user-purge.ts';
 import {FolderMoves} from './folder-move.ts';
-import {PasswordResets} from '../auth/password-reset.ts';
 import {ensureGoogleDocumentTrash} from '../providers/google-trash-jobs.ts';
 import {GoogleFolderTrashRequests} from '../providers/google-folder-trash.ts';
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify';
@@ -15,21 +15,23 @@ import {errorEnvelope} from '../errors.ts';
 export function registerAdministration(app:FastifyInstance,db:Database,publicUrl:string,options:{fileDashboard?:boolean;googleTrash?:GoogleTrashRequests}={}){
  if(options.googleTrash)ensureGoogleDocumentTrash(db);
  const service=new Administration(db),origin=new URL(publicUrl).origin;
- function fail(error:unknown,request:FastifyRequest,reply:FastifyReply){if(!(error instanceof DocumentError))throw error;return reply.code(({SESSION_REQUIRED:401,ACCESS_DENIED:403,NOT_FOUND:404,INVALID_REQUEST:400,CONFLICT:409,LAST_GIGA:409,PARENT_TRASHED:409,INVITATION_INVALID:400,INVITATION_REQUIRED:409,RATE_LIMITED:429,REMOTE_TRASH_REQUIRED:409,PURGE_RETENTION_REQUIRED:409,TREE_TOO_LARGE:409,FOLDER_PROTECTED:409,INVALID_MOVE:400,DOCUMENT_BUSY:409,TRASH_PENDING:409,SOURCE_AMBIGUOUS:409,PROVIDER_CONFIG_CHANGED:409,TRASH_LIMIT:429} as Record<string,number>)[error.code]??500).send(errorEnvelope(error.code,request.id));}
- async function handle(request:FastifyRequest,reply:FastifyReply,mutation:boolean,action:(id:string)=>unknown){const actor=authenticateSession(db,sessionCookie(request));if(!actor)return reply.code(401).send(errorEnvelope('SESSION_REQUIRED',request.id));if(mutation&&(request.headers.origin!==origin||typeof request.headers['x-csrf-token']!=='string'||!validCsrf(actor,request.headers['x-csrf-token'])))return reply.code(403).send(errorEnvelope('CSRF_REJECTED',request.id));try {return await action(actor.userId);}catch(error){return fail(error,request,reply);}}
+ function fail(error:unknown,request:FastifyRequest,reply:FastifyReply){if(!(error instanceof DocumentError))throw error;return reply.code(({SESSION_REQUIRED:401,ACCESS_DENIED:403,NOT_FOUND:404,INVALID_REQUEST:400,CONFLICT:409,LAST_GIGA:409,PARENT_TRASHED:409,RATE_LIMITED:429,REMOTE_TRASH_REQUIRED:409,PURGE_RETENTION_REQUIRED:409,TREE_TOO_LARGE:409,FOLDER_PROTECTED:409,INVALID_MOVE:400,DOCUMENT_BUSY:409,TRASH_PENDING:409,SOURCE_AMBIGUOUS:409,PROVIDER_CONFIG_CHANGED:409,TRASH_LIMIT:429} as Record<string,number>)[error.code]??500).send(errorEnvelope(error.code,request.id));}
+ async function handle(request:FastifyRequest,reply:FastifyReply,mutation:boolean,action:(id:string)=>unknown,retryDatabase=false){
+  const run=()=>{const actor=authenticateSession(db,sessionCookie(request));if(!actor)return reply.code(401).send(errorEnvelope('SESSION_REQUIRED',request.id));if(mutation&&(request.headers.origin!==origin||typeof request.headers['x-csrf-token']!=='string'||!validCsrf(actor,request.headers['x-csrf-token'])))return reply.code(403).send(errorEnvelope('CSRF_REJECTED',request.id));return action(actor.userId);};
+  try{return await (retryDatabase?withDatabaseRetry(db,run):run());}catch(error){
+   if(error instanceof DatabaseBusyError)return reply.code(503).send(errorEnvelope('SERVER_BUSY',request.id));
+   if(retryDatabase&&!(error instanceof DocumentError)){const code=error instanceof Error&&'code' in error&&typeof error.code==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)?error.code:'UNKNOWN';console.error(JSON.stringify({event:'administration.error',code,route:request.routeOptions.url,requestId:request.id}));}
+   return fail(error,request,reply);
+  }
+ }
  const param=(r:FastifyRequest,key:string)=>text(object(r.params)[key]);
- app.get('/api/admin/overview',(r,p)=>handle(r,p,false,id=>service.overview(id)));
- app.post('/api/admin/users',(r,p)=>handle(r,p,true,id=>service.createUser(id,r.body,()=>{const current=authenticateSession(db,sessionCookie(r));if(!current||current.userId!==id)throw new DocumentError('SESSION_REQUIRED');})));
- app.patch('/api/admin/users/:id',(r,p)=>handle(r,p,true,id=>service.updateUser(id,param(r,'id'),r.body,()=>{const current=authenticateSession(db,sessionCookie(r));if(!current||current.userId!==id)throw new DocumentError('SESSION_REQUIRED');})));
- app.post('/api/admin/users/:id/password-reset',{bodyLimit:4096},(r,p)=>handle(r,p,true,id=>new PasswordResets(db).create(id,param(r,'id'),object(r.body).baseRevision)));
- app.put('/api/admin/users/:id/groups',(r,p)=>handle(r,p,true,id=>service.membership(id,param(r,'id'),r.body)));
- app.get('/api/admin/groups/:id',(r,p)=>handle(r,p,false,id=>service.memberGroup(id,param(r,'id'))));
- app.put('/api/admin/groups/:id/members',(r,p)=>handle(r,p,true,id=>service.saveGroupMembers(id,param(r,'id'),r.body)));
+ app.get('/api/admin/overview',(r,p)=>handle(r,p,false,id=>service.overview(id),true));
+ app.patch('/api/admin/users/:id',(r,p)=>handle(r,p,true,id=>service.updateUser(id,param(r,'id'),r.body,()=>{const current=authenticateSession(db,sessionCookie(r));if(!current||current.userId!==id)throw new DocumentError('SESSION_REQUIRED');}),true));
+ app.put('/api/admin/users/:id/groups',(r,p)=>handle(r,p,true,id=>service.membership(id,param(r,'id'),r.body),true));
+ app.get('/api/admin/groups/:id',(r,p)=>handle(r,p,false,id=>service.memberGroup(id,param(r,'id')),true));
+ app.put('/api/admin/groups/:id/members',(r,p)=>handle(r,p,true,id=>service.saveGroupMembers(id,param(r,'id'),r.body),true));
  app.post('/api/admin/groups',(r,p)=>handle(r,p,true,id=>service.group(id,undefined,r.body)));
  app.put('/api/admin/groups/:id',(r,p)=>handle(r,p,true,id=>service.group(id,param(r,'id'),r.body)));
- app.post('/api/admin/invitations',(r,p)=>handle(r,p,true,id=>{service.actor(id);return service.invitation(id,r.body);}));
- app.get('/api/invitations',(r,p)=>handle(r,p,false,id=>service.ownInvitations(id)));
- app.post('/api/invitations',(r,p)=>handle(r,p,true,id=>service.invitation(id,r.body)));
 
  app.put('/api/admin/site-settings',{bodyLimit:32768},(r,p)=>handle(r,p,true,id=>service.settings(id,r.body)));
  app.get('/api/admin/resources/:id/acl',(r,p)=>handle(r,p,false,id=>service.readAcl(id,param(r,'id'))));

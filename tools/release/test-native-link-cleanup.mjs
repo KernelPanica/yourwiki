@@ -43,14 +43,15 @@ function driveFixture(){
   ['general',{id:'general',name:'0.General',mimeType:'application/vnd.google-apps.folder',parents:['wiki']}],
   ['old-doc',{id:'old-doc',name:'Файл',mimeType:'application/vnd.google-apps.document',parents:['general'],version:'1'}],
   ['new-doc',{id:'new-doc',name:'Файл [YourWiki UUID].docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',parents:['general'],version:'1'}],
- ]);const writes=[];
+ ]);const writes=[],shares=new Map();
  const http={async call(method,path,query,body,scope){
+  if(method==='GET'&&path.endsWith('/permissions'))return {permissions:shares.get(path.slice(6,-12))??[{id:'owner',role:'owner'}]};
   if(method==='GET'&&path==='files'){const parent=query.q.match(/^'([^']+)' in parents/)?.[1],name=query.q.match(/name = '([^']+)'/)?.[1];return {files:[...files.values()].filter(f=>f.parents?.includes(parent)&&f.name===name)};}
   if(method==='GET')return structuredClone(files.get(path.slice(6)));
   await scope.beforeDispatch();writes.push({method,path,query,body});
   if(method==='POST'){const file={id:'folder-'+writes.length,...body};files.set(file.id,file);return structuredClone(file);}
   const file=files.get(path.slice(6));file.parents=[query.addParents];file.version=String(Number(file.version??0)+1);return structuredClone(file);
- }};return {files,writes,http};
+ }};return {files,writes,http,shares};
 }
 test('moves only confirmed, unbound native originals and preserves relative path and binary copy',async()=>{
  const f=driveFixture(),mover=new NativeOriginalMover(f.http,'wiki',()=>false),plan=await mover.plan('old-doc','new-doc');
@@ -144,4 +145,20 @@ test('a binding established while fetching an OAuth token fences the actual move
 });
 test('plain text punctuation following an unquoted Google link is preserved',()=>{
  assert.equal(rewriteGoogleLinks('https://docs.google.com/document/d/old-doc/edit,прочитай',mapping).text,'https://drive.google.com/file/d/new-doc/view,прочитай');
+});
+
+
+test('shared native originals cannot be moved out of inherited access',async()=>{
+ const f=driveFixture();f.shares.set('old-doc',[{id:'owner',role:'owner'},{id:'member',role:'reader'}]);
+ const mover=new NativeOriginalMover(f.http,'wiki',()=>false);
+ await assert.rejects(mover.plan('old-doc','new-doc'),/SHARED_ORIGINAL_MOVE_BLOCKED/);assert.equal(f.writes.length,0);
+});
+test('sharing added after preview blocks a move before any folder or file mutation',async()=>{
+ const f=driveFixture(),mover=new NativeOriginalMover(f.http,'wiki',()=>false),plan=await mover.plan('old-doc','new-doc');
+ f.shares.set('old-doc',[{id:'owner',role:'owner'},{id:'group',role:'writer'}]);
+ await assert.rejects(mover.move(plan,true),/SHARED_ORIGINAL_MOVE_BLOCKED/);assert.equal(f.writes.length,0);
+});
+test('unverified permission responses never authorize a move',async()=>{
+ const f=driveFixture();f.shares.set('old-doc',[]);
+ await assert.rejects(new NativeOriginalMover(f.http,'wiki',()=>false).plan('old-doc','new-doc'),/ORIGINAL_PERMISSIONS_UNVERIFIED/);assert.equal(f.writes.length,0);
 });

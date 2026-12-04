@@ -1,0 +1,39 @@
+/* Shared YourSpace appbar: original classes and rules from YourSpace/public/style.css. */
+.appbar{--appbar-h:52px;--primary:#0c5cab;--panel-solid:var(--surface);--hover:var(--surface-inset);--text-2:var(--muted);--text-3:var(--muted);--accent:var(--accent-ink);--accent-soft:var(--accent-wash);--t-xs:.75rem;--t-md:1rem;--shadow-lg:var(--shadow-float);--duration-fast:160ms;--ease:ease-out}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.appbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px;height:var(--appbar-h);padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel-solid)}
+.appswitch{position:relative}
+.appswitch-trigger{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px 4px 6px;border:1px solid transparent;border-radius:4px;color:var(--text);font-size:var(--t-md);font-weight:600;cursor:pointer;list-style:none;user-select:none}
+.appswitch-trigger::-webkit-details-marker{display:none}.appswitch-trigger::marker{content:""}
+.appswitch .appswitch-trigger::before{content:none}.appswitch[open]>.appswitch-trigger{margin-bottom:0}.appswitch .appswitch-trigger{flex-wrap:nowrap}
+.appswitch-trigger:hover,.appswitch[open]>.appswitch-trigger{background:var(--hover);border-color:var(--line)}
+.appswitch-logo{display:block;flex:none;border-radius:6px}
+.appswitch-chevron{width:16px;height:16px;color:var(--text-3);transition:transform var(--duration-fast) var(--ease)}
+.appswitch[open] .appswitch-chevron{transform:rotate(180deg)}
+.appswitch-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:min(320px,calc(100vw - 32px));padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-solid);box-shadow:var(--shadow-lg)}
+.appswitch-title{padding:4px 8px 8px;color:var(--text-3);font-size:var(--t-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.appswitch-menu ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.appswitch-item{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:4px;color:var(--text);text-decoration:none}
+.appswitch-item:hover,.appswitch-item:focus-visible{background:var(--hover);color:var(--text)}
+.appswitch-item[aria-current]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--primary)}
+.appswitch-text{display:grid;min-width:0}.appswitch-name{font-weight:600}.appswitch-desc{color:var(--text-2);font-size:var(--t-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appswitch-check{color:var(--accent)}
+.appbar-end{display:flex;align-items:center;gap:8px;margin-left:auto}.appbar-end:empty{display:none}
+/* The switcher already names the site: the header's own logo would repeat it. */
+
+/* Integration with Wiki's viewport editor and its existing header, details and icon rules. */
+.with-appbar #root{height:calc(100dvh - 52px)}
+:root .with-appbar .site-header>.brand,.with-appbar .login>.brand{display:none}
+.with-appbar .appbar{z-index:60;flex-shrink:0;height:52px}
+.appswitch .i{display:block;flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.appswitch .appswitch-chevron{width:16px;height:16px}
+.appswitch .appswitch-title{margin:0}
+.appswitch .appswitch-trigger::after{content:none}
+.appswitch .appswitch-item{color:var(--text)}
+.appswitch .appswitch-trigger{margin:0}
+.appswitch-menu{max-height:calc(100dvh - 68px);overflow:auto}
+:root[data-animations=off] .appswitch-chevron{transition:none}
+@media(prefers-reduced-motion:reduce){.appswitch-chevron{transition:none}}
+
+/* Compatibility with an already built Wiki client during a scoped rollout. */
+.with-appbar #root .skip{display:none}

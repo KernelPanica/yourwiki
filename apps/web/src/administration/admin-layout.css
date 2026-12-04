@@ -1,0 +1,16 @@
+/* Keep member edits reachable after choosing a person in a long list. */
+.member-editor{scroll-margin-block:20px}
+:root .member-editor-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px 16px}
+:root .member-editor-groups label.check{display:flex;align-items:flex-start;gap:8px;margin:0;min-width:0;overflow-wrap:anywhere}
+:root .member-editor-groups input[type=checkbox]{flex:0 0 20px;width:20px;margin-top:3px}
+:root .resource-settings{max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain}
+:root .resource-settings .group-access-form fieldset{gap:12px;padding:12px}
+:root .resource-settings .permission-row{gap:8px 12px;padding:8px 0}
+:root .resource-settings .permission-row strong{min-width:0;overflow-wrap:anywhere}
+:root .resource-settings .group-permission-table :is(th,td){overflow-wrap:anywhere}
+:root .resource-settings .group-permission-table select{max-width:100%;min-width:0}
+@media(max-width:600px){
+ :root .resource-settings{padding:16px}
+ :root .resource-settings>header{gap:12px;margin-bottom:16px}
+ :root .resource-settings .group-permission-table :is(th,td){padding:8px}
+}

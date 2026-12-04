@@ -10,6 +10,28 @@ type Options={documentId?:string;renderMetrics?:()=>string;resolveReference?:(id
 export function renderGithubMarkdown(source:string,options:Options={}){
  if(Buffer.byteLength(source)>4*1024**2)throw new Error('PAYLOAD_TOO_LARGE');
  const md:any=new MarkdownIt({html:true,linkify:true,typographer:false,highlight:(code,language):string=>{if(language==='mermaid')return '<pre class="mermaid-source"><code>'+md.utils.escapeHtml(code.slice(0,50000))+'</code></pre>';if(language&&hljs.getLanguage(language))try{return hljs.highlight(code,{language,ignoreIllegals:true}).value;}catch{}return '';}}).use(footnote).use(emoji).use(texmath,{engine:katex,delimiters:'dollars',katexOptions:{trust:false,throwOnError:false,maxExpand:500,maxSize:10,strict:'ignore'}});
+ // Keep the alternate (label)[url] spelling local to the inline parser, so
+ // code blocks, inline code and stored Markdown remain untouched.
+ md.inline.ruler.before('text','alternate_link',(state:any,silent:boolean)=>{
+  if(state.linkLevel>0||state.src[state.pos]!=='(')return false;
+  const match=/^\(([^()\[\]\n]{1,512})\)\[([^\[\]\s()]{1,2048})\]/.exec(state.src.slice(state.pos,state.posMax));
+  if(!match)return false;
+  const raw=match[2],href=md.normalizeLink(/^https?:\/\//i.test(raw)?raw:'https://'+raw);
+  try{const url=new URL(href);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname.includes('.')||!md.validateLink(href))return false;}catch{return false;}
+  if(!silent){const open=state.push('link_open','a',1);open.attrSet('href',href);const label=state.push('text','',0);label.content=match[1];state.push('link_close','a',-1);}
+  state.pos+=match[0].length;
+  return true;
+ });
+ // The stock text scanner treats '(' as plain text. Stop there to give the
+ // alternate link rule a chance; the parser consumes unmatched '(' literally.
+ md.inline.ruler.at('text',(state:any,silent:boolean)=>{
+  let end=state.pos;
+  while(end<state.posMax&&!/[\n!#$%&*+\-:<=>@\[\\\]\^_`{}~(]/.test(state.src[end]))end++;
+  if(end===state.pos)return false;
+  if(!silent)state.pending+=state.src.slice(state.pos,end);
+  state.pos=end;
+  return true;
+ });
  const renderFence=md.renderer.rules.fence;
  let renderedMetrics=false;
  md.renderer.rules.fence=(tokens:any,index:number,options_:any,env:any,self:any)=>{

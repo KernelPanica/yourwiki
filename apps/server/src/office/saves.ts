@@ -52,6 +52,10 @@ export class OfficeSaves {
    context.assertCurrent();
    return context.commit(()=>this.committed(received.id,this.journal.commit(context.userId,received.id)));
   });}catch(error){
+   // A conflict can be detected before withPrepared acquires its continuation
+   // lease. Keep the received bytes and expose the reason on their recovery row.
+   const code=error instanceof OfficeError||error instanceof DocumentError?error.code:'OFFICE_SAVE_INTERRUPTED';
+   this.db.prepare("UPDATE office_ingress SET error_code=? WHERE id=? AND state='prepared' AND digest IS NOT NULL").run(code,received.id);
    if(error instanceof OfficeWriteError)throw error;
    throw new OfficeWriteError(error instanceof OfficeError||error instanceof DocumentError?error.code:'OFFICE_SAVE_INTERRUPTED',undefined,received.id);
   }

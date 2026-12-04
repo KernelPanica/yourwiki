@@ -43,6 +43,7 @@ export class OfficeConnection {
  private failed(error:unknown){
   if(!this.current())return;this.stopReadiness();const code=error instanceof ApiError?error.code:'NETWORK_ERROR';
   if(code==='SESSION_REQUIRED'){blockSession();this.options.onSessionLost?.();return;}
+  if(['CONFLICT','PROVIDER_CONFLICT'].includes(code))this.markSourceChanged();
   if(['ACCESS_DENIED','NOT_FOUND'].includes(code)){this.bridge?.pause(code);this.stopStatus();this.update({phase:'paused'});}else this.bridge?.saveFailed(code);
   this.update({errorCode:code,...(!this.state.bootstrap?{phase:'failed' as const}:{})});
  }
@@ -74,7 +75,7 @@ export class OfficeConnection {
    if(!this.current()||this.state.phase!=='open')return false;
    const clean=this.bridge.snapshot().loaded&&!this.bridge.snapshot().needsRecovery&&!this.bridge.pendingSave();
    if(!record(value)||value.sessionId!==id||value.documentId!==this.options.documentId||typeof value.recovery!=='boolean'||!this.bridge.status(value))throw new ApiError('INVALID_OFFICE_STATUS');
-   if(value.changed===true)this.markSourceChanged();
+   if(value.changed===true||value.errorCode==='CONFLICT'||value.errorCode==='PROVIDER_CONFLICT')this.markSourceChanged();
    this.update({errorCode:this.bridge.snapshot().errorCode,...(clean&&value.changed===true&&!value.expired&&this.state.bootstrap?.write===false?{reloadRequested:true}:{})});return true;
   }catch(error){if(this.state.phase==='open')this.failed(error);return false;}finally{this.checking=false;this.scheduleStatus();}
  }

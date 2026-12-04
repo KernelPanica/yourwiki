@@ -1,3 +1,4 @@
+import {hiddenByCutover} from '../rclone/cutover-policy.ts';
 import {recoverSyncAction} from './sync-actions.ts';
 import {transaction,type Database} from '../database.ts';
 import {JobQueue} from '../jobs.ts';
@@ -21,7 +22,7 @@ export class IngressScheduler {
     recoverSyncAction(this.db,row.document_id,now);
     const interval=row.watch_healthy?(row.active?15000:60000):(row.active?2000:30000);
     const dueAt=row.active&&row.checked_at!==null?Math.min(row.due_at??0,row.checked_at+interval):row.due_at;
-    if(!row.enabled||row.trashed||dueAt!==null&&dueAt>now||row.state==='queued'||row.state==='running')continue;
+    if(!row.enabled||row.trashed||hiddenByCutover(this.db,row.document_id)||dueAt!==null&&dueAt>now||row.state==='queued'||row.state==='running')continue;
     const sequence=(row.sequence??0)+1;if(!Number.isSafeInteger(sequence))throw new Error('Provider poll sequence exhausted');
     const jobId=this.queue.enqueue({kind:'provider.pull',key:`${row.document_id}:${sequence}`,payload:{documentId:row.document_id}},now);
     this.db.prepare('INSERT INTO provider_sync_checks VALUES(?,?,?,?) ON CONFLICT(document_id) DO UPDATE SET sequence=excluded.sequence,due_at=excluded.due_at,job_id=excluded.job_id').run(row.document_id,sequence,now+interval,jobId);queued++;

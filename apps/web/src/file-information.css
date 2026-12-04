@@ -1,0 +1,33 @@
+:root dialog.file-information {
+  width: min(540px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+.file-information::backdrop { background: rgb(0 0 0 / 35%); }
+.file-information-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:root .file-information-heading h2 { margin: 0; font-size: 18px; }
+.file-information-name { margin: 4px 0 12px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.file-information .document-facts { display: block; margin: 0 0 16px; }
+.file-information-actions { display: grid; gap: 12px; }
+.file-information-actions :is(.source-delivery-options,.office-recovery) { margin: 0; }
+.file-information-actions .source-delivery-options>summary { cursor: pointer; }
+.file-information-actions .recovery-panel { margin-top: 8px; max-height: none; }
+.file-information .source-delivery-options { width: auto; min-width: 0; }
+.file-information .source-delivery-actions, .file-information .recovery-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.file-information .source-delivery-options[open]>.source-delivery-actions { margin-top: 8px; }
+:root .file-information button { width: auto; min-height: 34px; margin: 0; font: inherit; font-size: 13px; }
+:root .file-information-heading .icon-button { flex: 0 0 34px; width: 34px; padding: 6px; }
+.file-information .recovery-item { overflow-wrap: anywhere; }
+.file-information-actions .office-recovery {
+  padding: 0;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+}
+.file-information-actions .source-delivery-options { padding-inline: 0; }

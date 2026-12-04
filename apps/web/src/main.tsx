@@ -1,3 +1,4 @@
+import '@yourworkspace/tokens/styles.css';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './styles.css';
@@ -5,4 +6,8 @@ import './enterprise.css';
 import './layout-spacing.css';
 import './workspace-motion.css';
 import './terminal-theme.css';
+import './site-switcher.css';
+import './scrollbars.css';
+import {installSiteSwitcher} from './site-switcher.ts';
+installSiteSwitcher();
 createRoot(document.getElementById('root')!).render(<App/>);

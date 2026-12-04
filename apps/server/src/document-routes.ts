@@ -1,3 +1,4 @@
+import {documentBreadcrumbs} from './resource-breadcrumbs.ts';
 import {GoogleActivity} from './providers/google-activity.ts';
 import {GoogleOriginals} from './providers/google-grant-sync.ts';
 import {SyncActions} from './providers/sync-actions.ts';
@@ -60,7 +61,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   function visible(userId: string, id: string) {
     const document = service.getAvailable(userId, id);
     const storagePending=!!db.prepare("SELECT 1 FROM google_storage_exports WHERE document_id=? AND state!='confirmed'").get(id);
-    return document ? { ...document,...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format), ...(googleTrashConfigured&&db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id)?{googleTrash:true}:{}),write: !storagePending && access.allows(userId, id, 'write'), export: access.allows(userId, id, 'export') } } : null;
+    return document ? { ...document,breadcrumbs:documentBreadcrumbs(db,userId,id,access),...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format), ...(googleTrashConfigured&&db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id)?{googleTrash:true}:{}),write: !storagePending && access.allows(userId, id, 'write'), export: access.allows(userId, id, 'export') } } : null;
   }
   app.get<{Querystring:{after?:string;limit?:string}}>('/api/recent', (request,reply)=>{
     const actor=identity(request,reply);if(!actor)return;
@@ -85,6 +86,25 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   app.get<{ Params: { id: string } }>('/api/documents/:id', { schema: { params: idSchema } }, async (request, reply) => {
     const actor = identity(request, reply); if (!actor) return;
     return visible(actor.userId, request.params.id) ?? notFound(request, reply);
+  });
+  app.patch<{ Params: { id: string }; Body: {title?: unknown; baseTitle?: unknown} | null }>('/api/documents/:id', {
+    bodyLimit: 32768,
+    schema: {params: idSchema},
+  }, (request, reply) => {
+    const actor = identity(request, reply, true);
+    if (!actor) return;
+    try {
+      const {title, baseTitle} = request.body ?? {};
+      if (typeof title !== 'string' || typeof baseTitle !== 'string' || baseTitle.length > 4096) {
+        throw new DocumentError('INVALID_REQUEST');
+      }
+      return service.rename(actor.userId, request.params.id, title, baseTitle);
+    } catch (error) {
+      if (error instanceof DocumentError && error.code === 'CONFLICT') {
+        return reply.code(409).send(errorEnvelope('CONFLICT', request.id));
+      }
+      return fail(error, request, reply);
+    }
   });
   app.get<{ Params: { id: string } }>('/api/documents/:id/processing', { schema: { params: idSchema } }, async (request, reply) => {
     const actor = identity(request, reply); if (!actor) return;

@@ -86,7 +86,17 @@ export class PreviewWorker {
   }
   async run(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
-      const result = await this.runOnce(signal);
+      let result: Awaited<ReturnType<PreviewWorker['runOnce']>>;
+      try { result = await this.runOnce(signal); }
+      catch (error) {
+        if (signal.aborted) return;
+        // A failed BEGIN IMMEDIATE has not claimed a job. Yield before retrying.
+        if (!this.busy && error && typeof error === 'object' && 'code' in error && error.code === 'SQLITE_BUSY') {
+          try { await delay(250, undefined, {signal}); } catch { if (!signal.aborted) throw error; }
+          continue;
+        }
+        throw error;
+      }
       if (result === 'idle') { try { await delay(250, undefined, { signal }); } catch { if (!signal.aborted) throw new Error('Worker polling failed'); } }
     }
   }

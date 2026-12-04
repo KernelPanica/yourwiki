@@ -1,0 +1,12 @@
+/* Scroll areas retain wheel, touch and keyboard input without browser chrome. */
+:root,
+:root * {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+:root::-webkit-scrollbar,
+:root *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

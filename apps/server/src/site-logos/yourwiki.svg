@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="pages" viewBox="0 0 32 32">
+  <style>
+    .book-turn { opacity: 0; transform-origin: 16px 16px; }
+    @media (prefers-reduced-motion: no-preference) {
+      svg:target .book-turn { animation: turn-page 0.9s ease-in-out; }
+    }
+    @keyframes turn-page {
+      0% { opacity: 0; transform: scaleX(1); }
+      12% { opacity: 1; transform: scaleX(1); }
+      60% { opacity: 1; transform: scaleX(-0.92); }
+      90%, 100% { opacity: 0; transform: scaleX(-1); }
+    }
+  </style>
+  <rect width="32" height="32" rx="7" fill="#0C5CAB"/>
+  <g stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 7h6a4 4 0 0 1 4 4v14a5 5 0 0 0-5-4H6z M26 7h-6a4 4 0 0 0-4 4v14a5 5 0 0 1 5-4h5z" fill="none"/>
+    <path class="book-turn" d="M26 7h-6a4 4 0 0 0-4 4v14a5 5 0 0 1 5-4h5z" fill="#0C5CAB"/>
+  </g>
+</svg>

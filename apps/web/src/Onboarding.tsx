@@ -62,10 +62,16 @@ export function GuideHint({topic,children}:{topic:keyof typeof tips;children?:Re
  </aside>;
 }
 
-export function GuidePreferences(){
+export function GuidePreferences({variant}:{variant?:'profile'}={}){
  const state=useContext(Onboarding);
  if(!state)return null;
  const {ru,progress,save}=state;
+ if(variant==='profile')return <section aria-label={ru?'Подсказки по инструменту':'Tool tips'} className="account-profile-tips">
+  <h3>{ru?'Подсказки по инструменту':'Tool tips'}</h3>
+  <label className="check"><input type="checkbox" checked={!progress.disabled} onChange={event=>save({...progress,disabled:!event.target.checked})}/>{ru?'Показывать подсказки при знакомстве с функциями':'Show tips when discovering features'}</label>
+  <p className="muted account-profile-hint">{ru?'Настройка для вашего аккаунта в этом браузере. Esc закрывает текущую подсказку.':'Saved for your account in this browser. Esc dismisses the current tip.'}</p>
+  <button type="button" onClick={()=>save(initial)}>{ru?'Показать подсказки заново':'Show tips again'}</button>
+ </section>;
  return <section aria-label={ru?'Подсказки':'Tips'} className="onboarding-actions">
   <button type="button" onClick={()=>save({...progress,disabled:!progress.disabled})}>
    {progress.disabled?(ru?'Включить подсказки':'Turn on tips'):(ru?'Выключить подсказки':'Turn off tips')}

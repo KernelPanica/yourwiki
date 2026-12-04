@@ -1,0 +1,22 @@
+{
+  "version": "1.3.3",
+  "commit": null,
+  "packageVersions": {
+    "@yourworkspace/core": "1.0.0",
+    "@yourworkspace/tokens": "1.3.0",
+    "@yourworkspace/ui": "1.5.2",
+    "@yourworkspace/markdown-editor": "1.0.1",
+    "@yourworkspace/storage-core": "1.0.0",
+    "@yourworkspace/storage-local": "1.0.0",
+    "@yourworkspace/storage-rclone": "1.0.0"
+  },
+  "packages": [
+    "yourworkspace-core-1.0.0.tgz",
+    "yourworkspace-tokens-1.3.0.tgz",
+    "yourworkspace-ui-1.5.2.tgz",
+    "yourworkspace-markdown-editor-1.0.1.tgz",
+    "yourworkspace-storage-core-1.0.0.tgz",
+    "yourworkspace-storage-local-1.0.0.tgz",
+    "yourworkspace-storage-rclone-1.0.0.tgz"
+  ]
+}

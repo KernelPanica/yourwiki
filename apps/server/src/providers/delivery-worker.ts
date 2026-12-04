@@ -44,7 +44,9 @@ export class DeliveryWorker {
    if(!attempt){const raw=(error as any)?.code;if(raw==='PROVIDER_BUSY')this.queue.fail(job,'PROVIDER_UNAVAILABLE',now,1000);else this.queue.reject(job,safe.code,now);return 'deferred';}
    try{
     const unknown=attempt.state==='unknown'||writing&&dispatched&&(!(error instanceof ProviderError)||error.outcome==='unknown');
-    if(unknown){this.attempts.settle(attempt,'unknown','PROVIDER_UNKNOWN',now);return 'unknown';}
+    // Unknown delivery does not erase a verified external-version mismatch.
+    // Keep read-back mandatory while exposing the conflict to open editors.
+    if(unknown){this.attempts.settle(attempt,'unknown',safe.code==='PROVIDER_CONFLICT'?'PROVIDER_CONFLICT':'PROVIDER_UNKNOWN',now);return 'unknown';}
     if(!writing&&safe.code==='PROVIDER_UNAVAILABLE'){this.attempts.reschedulePrepared(attempt,now);return 'deferred';}
     const state=safe.code==='PROVIDER_CONFLICT'?'conflict':writing&&['PROVIDER_UNAVAILABLE','PROVIDER_CANCELLED'].includes(safe.code)?'retryable':'blocked';
     const code=state==='conflict'?'PROVIDER_CONFLICT':state==='retryable'?'PROVIDER_UNAVAILABLE':['SOURCE_SAVE_UNSUPPORTED','ACCESS_DENIED','PROVIDER_CONFIG_CHANGED','PROVIDER_SOURCE_CHANGED'].includes(safe.code)?safe.code:'PROVIDER_SOURCE_CHANGED';this.attempts.settle(attempt,state,code,now);return state;

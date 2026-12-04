@@ -112,7 +112,9 @@ tempCodeRunnerFile.py
 /tests/
 /apps/server/test/*
 !/apps/server/test/site-switcher.test.ts
-/apps/web/test/
+!/apps/server/test/office-source-guard.test.ts
+/apps/web/test/*
+!/apps/web/test/office-source-notification.test.ts
 /apps/server/README.md
 /apps/web/README.md
 /tools/prototype.ts
@@ -178,3 +180,8 @@ yarn-error.log*
 .eslintcache
 .cache/
 .turbo/
+
+# Version replayable acceptance scenarios, not private browser state.
+!/tests/
+/tests/*
+!/tests/acceptance/

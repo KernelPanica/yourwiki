@@ -1,3 +1,4 @@
+import {hiddenByCutover} from '../rclone/cutover-policy.ts';
 import {googleLifecyclePending} from './google-lifecycle-guard.ts';
 import type {Database} from '../database.ts';
 import {DocumentError} from '../document-errors.ts';
@@ -7,7 +8,7 @@ import {officeOpeningBlocksExternalChange} from '../office/openings.ts';
 export type IngressBaseline={document_id:string;connection_id:string;connection_revision:number;binding_generation:number;base_local_revision:number;base_provider_revision:number;base_digest:string;base_fingerprint:string};
 /** Trusted mirror capability only; never imports provider ACL or impersonates a user. */
 export function ingressContext(db:Database,id:string){
- try{const doc=providerOriginContext(db,id),binding=db.prepare('SELECT b.connection_id,b.generation,b.fingerprint,c.enabled,c.revision FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE b.document_id=?').get(id) as any;if(!binding?.enabled||doc.provider_revision===null)throw new Error();const version=db.prepare('SELECT digest FROM document_versions WHERE document_id=? AND revision=?').get(id,doc.local_revision) as {digest:string}|undefined;if(!version)throw new Error();return {...doc,connection_id:binding.connection_id,binding_generation:binding.generation,fingerprint:binding.fingerprint,connection_revision:binding.revision,digest:version.digest};}catch{throw new DocumentError('INGRESS_SCOPE_CHANGED');}
+ try{if(hiddenByCutover(db,id))throw new Error();const doc=providerOriginContext(db,id),binding=db.prepare('SELECT b.connection_id,b.generation,b.fingerprint,c.enabled,c.revision FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE b.document_id=?').get(id) as any;if(!binding?.enabled||doc.provider_revision===null)throw new Error();const version=db.prepare('SELECT digest FROM document_versions WHERE document_id=? AND revision=?').get(id,doc.local_revision) as {digest:string}|undefined;if(!version)throw new Error();return {...doc,connection_id:binding.connection_id,binding_generation:binding.generation,fingerprint:binding.fingerprint,connection_revision:binding.revision,digest:version.digest};}catch{throw new DocumentError('INGRESS_SCOPE_CHANGED');}
 }
 /** Drive changes take priority; immutable local versions and Office recoveries remain retained. */
 export function googleIngressPriority(db:Database,documentId:string):boolean{

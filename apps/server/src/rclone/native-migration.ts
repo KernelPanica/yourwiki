@@ -1,3 +1,4 @@
+import {officeOnly} from './cutover-policy.ts';
 import {createHash} from 'node:crypto';
 import {transaction,type Database} from '../database.ts';
 import type {BlobStore} from '../storage/blobs.ts';
@@ -24,7 +25,7 @@ export class NativeMigration {
  async migrate(id:string,client:Pick<RcloneClient,'stat'|'upload'|'list'>,scope:ProviderCheck,knownEntries?:RcloneEntry[]){
   await scope.check();const existing=this.db.prepare('SELECT * FROM rclone_native_migrations WHERE document_id=?').get(id) as Journal|undefined;
   if(existing?.committed_at!==null&&existing?.committed_at!==undefined)return 'already';
-  const start=this.snapshot(id),inventory=knownEntries??await client.list(scope),original=inventory.find(e=>e.ID===start.reference);
+  const start=this.snapshot(id);if(officeOnly(this.db,start.connection_id)||this.db.prepare('SELECT 1 FROM rclone_cutover_exclusions WHERE connection_id=? AND original_reference=?').get(start.connection_id,start.reference))throw new ProviderError('SOURCE_SAVE_UNSUPPORTED');const inventory=knownEntries??await client.list(scope),original=inventory.find(e=>e.ID===start.reference);
   if(!original||rcloneNativeFormat(original)!==start.format||rcloneFingerprint(original)!==start.fingerprint)throw new ProviderError('PROVIDER_CONFLICT');
   if(rcloneFingerprint(await client.stat(original.Path,scope))!==start.fingerprint)throw new ProviderError('PROVIDER_CONFLICT');
   if(!await this.store.verify({digest:start.digest,size:start.size},scope.signal))throw new ProviderError('PROVIDER_SOURCE_CHANGED');

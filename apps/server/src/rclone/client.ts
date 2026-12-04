@@ -23,6 +23,7 @@ export function rcloneEntry(value:unknown):RcloneEntry{const e=value as RcloneEn
  if(mime.startsWith('application/vnd.google-apps.')&&!e.IsDir){if(!rcloneNativeFormat(clean)||e.Size!==-1)throw new ProviderError('SOURCE_SAVE_UNSUPPORTED');return {...clean,Hashes:{}};}if(!e.IsDir&&(e.Size<0||e.Size>4*1024**3||!e.Hashes||!/^[a-f0-9]{32}$/i.test(e.Hashes.md5)))throw new ProviderError('PROVIDER_SOURCE_CHANGED');return clean;}
 export function rcloneFingerprint(e:RcloneEntry){return rcloneNativeFormat(e)?JSON.stringify(['rclone-drive-native-v1',e.ID,e.MimeType,e.ModTime,'rclone-cat-v1']):JSON.stringify(['rclone-drive-v1',e.ID,String(e.Size),e.Hashes.md5.toLowerCase(),e.ModTime]);}
 export class RcloneClient{
+ get hasAmbiguousPaths(){return this.ambiguousPaths.size>0;}
  readonly runtime:RcloneRuntime;private mountId:string;private directories=new Map<string,string>();private ambiguousPaths=new Set<string>();
  constructor(runtime:RcloneRuntime,directories?:Map<string,string>){if(directories)this.directories=new Map(directories);if(!Object.values(runtime).every(v=>typeof v==='string'&&isAbsolute(v)))throw new ProviderError('PROVIDER_CONFIG_CHANGED');this.runtime={...runtime};this.mountId=assertRcloneMounted(runtime.mount);}
  check(){if(assertRcloneMounted(this.runtime.mount)!==this.mountId)throw new ProviderError('PROVIDER_UNAVAILABLE');}

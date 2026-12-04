@@ -1,0 +1,518 @@
+{
+  "packages": [
+    {
+      "name": "@yourworkspace/core",
+      "version": "1.0.0",
+      "entryPoints": [
+        "."
+      ],
+      "exports": [
+        {
+          "name": "avatarInitials",
+          "kind": "value"
+        },
+        {
+          "name": "esc",
+          "kind": "value"
+        },
+        {
+          "name": "html",
+          "kind": "value"
+        },
+        {
+          "name": "Html",
+          "kind": "value"
+        },
+        {
+          "name": "InitialsStrategy",
+          "kind": "type"
+        },
+        {
+          "name": "isRecord",
+          "kind": "value"
+        },
+        {
+          "name": "raw",
+          "kind": "value"
+        }
+      ]
+    },
+    {
+      "name": "@yourworkspace/markdown-editor",
+      "version": "1.0.0",
+      "entryPoints": [
+        ".",
+        "./styles.css"
+      ],
+      "exports": [
+        {
+          "name": "markdownAction",
+          "kind": "value"
+        },
+        {
+          "name": "MarkdownAction",
+          "kind": "type"
+        },
+        {
+          "name": "MarkdownEditor",
+          "kind": "value"
+        },
+        {
+          "name": "MarkdownEditorAdapters",
+          "kind": "type"
+        },
+        {
+          "name": "MarkdownEditorProps",
+          "kind": "type"
+        },
+        {
+          "name": "MarkdownSuggestion",
+          "kind": "type"
+        },
+        {
+          "name": "markdownTableFromTSV",
+          "kind": "value"
+        },
+        {
+          "name": "SavedReply",
+          "kind": "type"
+        }
+      ]
+    },
+    {
+      "name": "@yourworkspace/tokens",
+      "version": "1.3.0",
+      "entryPoints": [
+        ".",
+        "./styles.css",
+        "./fonts/raleway-cyrillic.ttf",
+        "./fonts/raleway-cyrillic-italic.ttf"
+      ],
+      "exports": [
+        {
+          "name": "Theme",
+          "kind": "type"
+        },
+        {
+          "name": "themeAttribute",
+          "kind": "value"
+        },
+        {
+          "name": "themes",
+          "kind": "value"
+        }
+      ]
+    },
+    {
+      "name": "@yourworkspace/ui",
+      "version": "1.5.2",
+      "entryPoints": [
+        ".",
+        "./styles.css"
+      ],
+      "exports": [
+        {
+          "name": "AppShell",
+          "kind": "value"
+        },
+        {
+          "name": "AppShellProps",
+          "kind": "type"
+        },
+        {
+          "name": "Badge",
+          "kind": "value"
+        },
+        {
+          "name": "BadgeProps",
+          "kind": "type"
+        },
+        {
+          "name": "Banner",
+          "kind": "value"
+        },
+        {
+          "name": "BannerProps",
+          "kind": "type"
+        },
+        {
+          "name": "BannerTone",
+          "kind": "type"
+        },
+        {
+          "name": "BreadcrumbItem",
+          "kind": "type"
+        },
+        {
+          "name": "Breadcrumbs",
+          "kind": "value"
+        },
+        {
+          "name": "BreadcrumbsProps",
+          "kind": "type"
+        },
+        {
+          "name": "Button",
+          "kind": "value"
+        },
+        {
+          "name": "ButtonProps",
+          "kind": "type"
+        },
+        {
+          "name": "Card",
+          "kind": "value"
+        },
+        {
+          "name": "CardProps",
+          "kind": "type"
+        },
+        {
+          "name": "Checkbox",
+          "kind": "value"
+        },
+        {
+          "name": "CheckboxProps",
+          "kind": "type"
+        },
+        {
+          "name": "CollectionView",
+          "kind": "value"
+        },
+        {
+          "name": "CollectionViewProps",
+          "kind": "type"
+        },
+        {
+          "name": "ConfirmAction",
+          "kind": "value"
+        },
+        {
+          "name": "ConfirmActionProps",
+          "kind": "type"
+        },
+        {
+          "name": "CreateRecordForm",
+          "kind": "value"
+        },
+        {
+          "name": "CreateRecordFormProps",
+          "kind": "type"
+        },
+        {
+          "name": "Dialog",
+          "kind": "value"
+        },
+        {
+          "name": "DialogProps",
+          "kind": "type"
+        },
+        {
+          "name": "getPagination",
+          "kind": "value"
+        },
+        {
+          "name": "ListPage",
+          "kind": "value"
+        },
+        {
+          "name": "Menu",
+          "kind": "value"
+        },
+        {
+          "name": "MenuItem",
+          "kind": "type"
+        },
+        {
+          "name": "MenuProps",
+          "kind": "type"
+        },
+        {
+          "name": "NavigationItem",
+          "kind": "type"
+        },
+        {
+          "name": "ObjectHeader",
+          "kind": "value"
+        },
+        {
+          "name": "ObjectHeaderProps",
+          "kind": "type"
+        },
+        {
+          "name": "OptionPicker",
+          "kind": "value"
+        },
+        {
+          "name": "OptionPickerProps",
+          "kind": "type"
+        },
+        {
+          "name": "PageProps",
+          "kind": "type"
+        },
+        {
+          "name": "PageState",
+          "kind": "type"
+        },
+        {
+          "name": "Pagination",
+          "kind": "value"
+        },
+        {
+          "name": "PaginationInput",
+          "kind": "type"
+        },
+        {
+          "name": "PaginationProps",
+          "kind": "type"
+        },
+        {
+          "name": "PickerOption",
+          "kind": "type"
+        },
+        {
+          "name": "RecordSubmission",
+          "kind": "type"
+        },
+        {
+          "name": "RecordSubmissionOptions",
+          "kind": "type"
+        },
+        {
+          "name": "RecordSubmissionOutcome",
+          "kind": "type"
+        },
+        {
+          "name": "RecordSubmissionState",
+          "kind": "type"
+        },
+        {
+          "name": "Select",
+          "kind": "value"
+        },
+        {
+          "name": "SelectProps",
+          "kind": "type"
+        },
+        {
+          "name": "SettingsPage",
+          "kind": "value"
+        },
+        {
+          "name": "TabItem",
+          "kind": "type"
+        },
+        {
+          "name": "Table",
+          "kind": "value"
+        },
+        {
+          "name": "TableProps",
+          "kind": "type"
+        },
+        {
+          "name": "Tabs",
+          "kind": "value"
+        },
+        {
+          "name": "TabsProps",
+          "kind": "type"
+        },
+        {
+          "name": "TextField",
+          "kind": "value"
+        },
+        {
+          "name": "TextFieldProps",
+          "kind": "type"
+        },
+        {
+          "name": "usePagination",
+          "kind": "value"
+        },
+        {
+          "name": "useRecordSubmission",
+          "kind": "value"
+        }
+      ]
+    },
+    {
+      "name": "@yourworkspace/storage-core",
+      "version": "1.0.0",
+      "entryPoints": [
+        "."
+      ],
+      "exports": [
+        {
+          "name": "deadline",
+          "kind": "value"
+        },
+        {
+          "name": "guardedStream",
+          "kind": "value"
+        },
+        {
+          "name": "ObjectStat",
+          "kind": "type"
+        },
+        {
+          "name": "Storage",
+          "kind": "type"
+        },
+        {
+          "name": "StorageError",
+          "kind": "value"
+        },
+        {
+          "name": "StorageErrorCode",
+          "kind": "type"
+        },
+        {
+          "name": "storageKey",
+          "kind": "value"
+        },
+        {
+          "name": "storageLimits",
+          "kind": "value"
+        },
+        {
+          "name": "StorageLimits",
+          "kind": "type"
+        },
+        {
+          "name": "StorageWriteReason",
+          "kind": "type"
+        }
+      ]
+    },
+    {
+      "name": "@yourworkspace/storage-local",
+      "version": "1.0.0",
+      "entryPoints": [
+        "."
+      ],
+      "exports": [
+        {
+          "name": "LocalStorage",
+          "kind": "value"
+        },
+        {
+          "name": "LocalStorageOptions",
+          "kind": "type"
+        }
+      ]
+    }
+  ],
+  "examples": [
+    "account-label.ts",
+    "breadcrumbs.tsx",
+    "confirm-action.tsx",
+    "create-ticket.tsx",
+    "list-page.tsx",
+    "markdown-field.tsx",
+    "object-heading.tsx",
+    "read-event.ts",
+    "searchable-list.tsx",
+    "store-attachment.ts"
+  ],
+  "recipes": [
+    {
+      "task": "Создать или изменить запись, удержать черновик и повторить запрос",
+      "example": "create-ticket.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "CreateRecordForm",
+        "OptionPicker",
+        "useRecordSubmission"
+      ],
+      "application": "Приложение передаёт поля, правила и функцию записи. Переход на созданный объект выполняется после успешного ответа."
+    },
+    {
+      "task": "Показать список с поиском, фильтрами и состояниями загрузки",
+      "example": "searchable-list.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "CollectionView",
+        "usePagination",
+        "Pagination"
+      ],
+      "application": "Приложение выбирает поля поиска и разрешённые записи. Для серверных данных передайте total и обрабатывайте новую страницу в onPageChange."
+    },
+    {
+      "task": "Подтвердить удаление с отменой и повторной попыткой",
+      "example": "confirm-action.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "ConfirmAction"
+      ],
+      "application": "Приложение проверяет разрешения и закрывает диалог после успеха."
+    },
+    {
+      "task": "Собрать оболочку страницы и показать ошибку с действием",
+      "example": "list-page.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "AppShell",
+        "ListPage",
+        "Banner"
+      ],
+      "application": "Передайте маршруты и действия своего продукта."
+    },
+    {
+      "task": "Редактировать Markdown и видеть результат рядом",
+      "example": "markdown-field.tsx",
+      "package": "@yourworkspace/markdown-editor",
+      "exports": [
+        "MarkdownEditor"
+      ],
+      "application": "Передайте предпросмотр, состояние текста и сохранение."
+    },
+    {
+      "task": "Показать имя и инициалы в серверном HTML",
+      "example": "account-label.ts",
+      "package": "@yourworkspace/core",
+      "exports": [
+        "avatarInitials",
+        "html"
+      ],
+      "application": "Выберите стратегию инициалов для продукта."
+    },
+    {
+      "task": "Проверить структуру входящего сообщения",
+      "example": "read-event.ts",
+      "package": "@yourworkspace/core",
+      "exports": [
+        "isRecord"
+      ],
+      "application": "Проверяйте тип и значение каждого используемого поля."
+    },
+    {
+      "task": "Сохранить вложение через провайдер и получить размер",
+      "example": "store-attachment.ts",
+      "package": "@yourworkspace/storage-local",
+      "exports": [
+        "LocalStorage"
+      ],
+      "application": "Приложение проверяет доступ и выбирает серверный каталог или иной провайдер."
+    },
+    {
+      "task": "Показать путь к документу или пространству",
+      "example": "breadcrumbs.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "Breadcrumbs"
+      ],
+      "application": "Продукт определяет доступных предков и маршруты. Передайте renderLink при использовании своего маршрутизатора."
+    },
+    {
+      "task": "Собрать шапку документа, профиля или списка",
+      "example": "object-heading.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "ObjectHeader"
+      ],
+      "application": "Продукт задаёт заголовок, метаданные, разрешённые действия и уровень заголовка. Для серверной страницы используйте те же CSS-классы из tokens/styles.css."
+    }
+  ]
+}

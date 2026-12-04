@@ -39,10 +39,12 @@ export class JobQueue {
     const args = kind === undefined ? [] : typeof kind === 'string' ? [kind] : [...kind];
     if (kind !== undefined && (!args.length || args.length > 16 || new Set(args).size !== args.length || args.some(value => typeof value !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}$/.test(value)))) throw new Error('Invalid job kind');
     const filter = kind === undefined ? '' : ' AND kind IN (' + args.map(() => '?').join(',') + ')';
+    // Explicit active-only indexes avoid history scans even with stale planner statistics.
+    const activeIndex = args.length === 1 ? 'jobs_active_kind_order' : 'jobs_active_order';
     return transaction(this.db, () => {
-      this.db.prepare(`UPDATE jobs SET state='failed',lease_token=NULL,lease_until=NULL,error_code='RETRY_EXHAUSTED'
-        WHERE attempts>=max_attempts AND (state='queued' OR (state='running' AND lease_until<=?))${filter}`).run(now, ...args);
-      const row = this.db.prepare(`SELECT * FROM jobs WHERE attempts<max_attempts
+      this.db.prepare(`UPDATE jobs INDEXED BY ${activeIndex} SET state='failed',lease_token=NULL,lease_until=NULL,error_code='RETRY_EXHAUSTED'
+        WHERE state IN ('queued','running') AND attempts>=max_attempts AND (state='queued' OR (state='running' AND lease_until<=?))${filter}`).run(now, ...args);
+      const row = this.db.prepare(`SELECT * FROM jobs INDEXED BY ${activeIndex} WHERE state IN ('queued','running') AND attempts<max_attempts
         AND ((state='queued' AND available_at<=?) OR (state='running' AND lease_until<=?))${filter}
         ORDER BY created_at,id LIMIT 1`).get(now, now, ...args) as JobRow | undefined;
       if (!row) return null;

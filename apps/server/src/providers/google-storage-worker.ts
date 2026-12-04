@@ -34,7 +34,7 @@ export class GoogleStorageWorker{
      if(!folder){const id=randomUUID();this.db.prepare("INSERT INTO resources(id,kind,parent_id,owner_id,group_id) VALUES(?,'folder',?,?,?)").run(id,head.parentId,mount.actor_id,mount.group_id);this.db.prepare('INSERT INTO provider_google_folders VALUES(?,?,?,?,?)').run(id,mount.connection_id,file.id,file.name.slice(0,200),now);folder={resource_id:id,trashed:0};}
      else this.db.prepare('UPDATE provider_google_folders SET title=? WHERE resource_id=?').run(file.name.slice(0,200),folder.resource_id);
      if(!queue.some(item=>item.reference===file.id))queue.push({reference:file.id,parentId:folder.resource_id,depth:head.depth+1,previous:null});
-    }else{
+    }else if(file.kind==='binary'){
      if(this.db.prepare('SELECT 1 FROM google_storage_exports WHERE connection_id=? AND reference=?').get(mount.connection_id,file.id))continue;
      if(this.db.prepare('SELECT 1 FROM provider_source_bindings WHERE connection_id=? AND reference=?').get(mount.connection_id,file.id))continue;
      if(this.db.prepare("SELECT 1 FROM provider_google_imports WHERE connection_id=? AND reference=? AND (state IN ('queued','receiving','staged') OR updated_at>?)").get(mount.connection_id,file.id,now-60000))continue;

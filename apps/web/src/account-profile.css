@@ -1,0 +1,61 @@
+/* Account-only port of YourTask's personal-settings rows and motion switch. */
+:root .account-hub {max-width:76rem}
+:root .account-hub .account-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+:root .account-hub .account-settings {display:grid;gap:16px}
+:root .account-hub .account-identity {position:static}
+:root .account-hub .account-identity .profile-card {flex-direction:row;align-items:center}
+:root .account-hub .account-identity dl {grid-template-columns:minmax(0,42%) minmax(0,1fr);font-size:14px}
+:root .account-hub .account-identity,:root .account-hub .account-settings {min-width:0;overflow-wrap:anywhere}
+:root .account-hub .account-space-link {display:flex;align-items:center;min-height:44px;padding:12px 20px;border-top:1px solid var(--line);font-size:14px}
+:root .account-settings .onboarding-hint {margin:0}
+:root .account-hub .account-settings :is(.account-profile-settings,.account-profile-photo) {background:var(--surface);padding:16px;border:1px solid var(--line);border-radius:12px;box-shadow:none}
+:root .account-hub :is(.account-profile-settings,.account-profile-photo) header {margin-bottom:16px}
+:root .account-hub :is(.account-profile-settings,.account-profile-photo) header h2 {margin:0;font-size:20px}
+:root .account-hub :is(.account-profile-settings,.account-profile-photo) fieldset {display:block;margin:0;padding:0;border:0;min-inline-size:0}
+:root .account-profile-settings .account-profile-row {min-width:0;padding-block:12px;border-top:1px solid var(--line)}
+:root .account-profile-settings .account-profile-row:last-child {padding-bottom:0}
+:root .account-profile-settings .account-profile-select {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+:root .account-hub .account-profile-settings .account-profile-select :is(label,span) {margin:0;font-weight:600;flex:1 1 160px}
+:root .account-profile-settings .account-profile-select select {width:auto;flex:0 1 220px;min-width:0;max-width:100%}
+:root .account-hub .account-profile-settings label.account-profile-motion {display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-weight:600;cursor:pointer}
+:root .account-profile-settings .account-profile-hint {margin:4px 0 0;font-size:14px;line-height:1.5}
+:root .account-profile-motion + .account-profile-hint {padding-inline-start:48px}
+:root body .account-profile-settings input.account-profile-switch {appearance:none;display:grid;flex:none;align-items:center;inline-size:36px;block-size:20px;min-height:20px;margin:0;padding:2px;border:1px solid var(--control-line);border-radius:999px;background:var(--surface-inset);color:var(--muted);cursor:pointer;box-shadow:none}
+:root .account-profile-switch::before {inline-size:14px;block-size:14px;border-radius:50%;background:currentColor;content:''}
+:root body .account-profile-settings input.account-profile-switch:checked {border-color:var(--accent);background:var(--accent);color:#fff}
+:root .account-profile-switch:checked::before {transform:translateX(16px)}
+:root body .account-profile-settings input.account-profile-switch:disabled {opacity:.56;cursor:default}
+:root .account-profile-tips {display:grid;justify-items:start;gap:8px}
+:root .account-profile-tips h3 {font-size:16px;margin:0}
+:root .account-profile-settings .account-profile-tips label.check {margin:0;gap:12px;font-weight:400}
+:root .account-profile-settings .account-profile-tips .account-profile-hint {margin:0}
+:root .account-hub .account-profile-photo .account-photo-row {display:flex;align-items:flex-start;gap:16px;border:0;padding:0}
+:root .account-hub .account-profile-photo .account-photo-row>div {min-width:0}
+:root .account-hub .account-profile-photo .account-photo-placeholder {flex:0 0 64px;height:64px}
+:root .account-hub .account-profile-photo .profile-avatar {flex:none;width:64px;height:64px}
+:root .account-hub .account-profile-photo .account-photo-save {margin-top:8px}
+:root .account-profile-settings .account-save {margin-top:16px;padding-top:16px}
+@media(max-width:900px) {
+ :root .account-hub .account-layout {grid-template-columns:minmax(0,1fr);gap:16px}
+ :root .account-hub .account-identity {position:static}
+ :root .account-hub .account-identity .profile-card {flex-direction:row;align-items:center}
+}
+@media(max-width:600px) {
+ :root .account-hub .account-settings :is(.account-profile-settings,.account-profile-photo) {padding:16px}
+ :root .account-profile-settings .account-profile-select {gap:8px}
+ :root .account-hub .account-profile-settings .account-profile-select :is(label,span) {flex-basis:100%}
+ :root .account-profile-settings .account-profile-select select {flex-basis:100%;width:100%}
+}
+@media(forced-colors:active) {
+ :root body .account-profile-settings input.account-profile-switch {appearance:auto}
+ :root .account-profile-switch::before {content:none}
+}
+
+:root .account-hub .account-language-switcher {display:inline-flex;flex:none;border:1px solid var(--line);border-radius:8px;background:var(--surface-inset)}
+:root .account-hub .account-language-switcher button {min-width:44px;min-height:44px;margin:0;padding:0 16px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-weight:600;box-shadow:none}
+:root .account-hub .account-language-switcher button:hover {color:var(--text);background:var(--accent-wash)}
+:root .account-hub .account-language-switcher button[aria-pressed=true] {background:var(--accent);color:#fff}
+:root .account-hub .account-profile-photo .account-photo-row p {margin:0 0 8px}
+:root .account-session-list {list-style:none;padding:0;margin:16px 0}
+:root .account-session-list li {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+:root .account-session-list p {margin:4px 0;color:var(--muted)}

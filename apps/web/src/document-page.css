@@ -1,0 +1,95 @@
+.document-masthead {
+  flex: none;
+  padding: 3px clamp(12px, 2vw, 24px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.document-masthead-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.document-identity, .document-header-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.document-identity .document-name { min-width: 0; }
+:root .document-masthead .document-title-heading h1 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.document-format-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex: none;
+  color: var(--muted);
+}
+:root .document-header-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+}
+.document-header-actions button[aria-expanded=true] { background: var(--surface-inset); }
+.document-breadcrumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-x: auto;
+}
+.document-breadcrumbs li { flex: none; display: inline-flex; gap: 6px; align-items: center; }
+.document-breadcrumbs a { color: inherit; text-underline-offset: 2px; padding-block: 2px; }
+.document-breadcrumbs a:hover, .document-breadcrumbs a:focus-visible { color: var(--accent-ink); }
+.document-sidebar dl.document-facts { display: block; }
+:root .document-page .file-action-row,
+:root .document-page .text-editor-toolbar { padding: 3px 12px; min-height: 0; gap: 4px; }
+:root .document-page .file-action-row :is(button, .source-delivery-options>summary),
+:root .document-page .text-editor-toolbar button { min-height: 32px; height: auto; padding: 3px 8px; }
+:root .document-page .telegraph-paper { padding-block: 14px; }
+@media (max-width: 650px) {
+  .document-masthead-row { gap: 4px; }
+  .document-masthead:has(.document-rename-form) .document-header-actions { display: none; }
+  .document-masthead:has(.document-rename-form) .document-masthead-row { grid-template-columns: minmax(0, 1fr); }
+  .document-masthead .document-header-actions span { display: none; }
+  :root .document-header-actions button { min-width: 38px; min-height: 38px; padding: 0; }
+  :root .document-masthead .document-title-heading h1 { font-size: 16px; }
+}
+.document-facts { margin: 6px 0 16px; }
+.document-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.document-facts dt { color: var(--muted); }
+.document-facts dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.document-panel-actions { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+:root .document-page .text-editor-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}

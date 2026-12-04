@@ -3,6 +3,7 @@ import LoadingSkeleton from '../LoadingSkeleton.tsx';
 import {useEffect,useRef} from 'react';
 import {publishChanges} from '../live-updates.ts';
 import {Notice,tr,useWorkspace} from './shared.tsx';
+import './admin-layout.css';
 import AccessEditor from './AccessEditor.tsx';
 export default function ResourceSettings({item,csrf,onClose,onSessionLost}:{item:{id:string;title:string;kind:string};csrf:string;onClose:()=>void;onSessionLost:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),s=useWorkspace<{groups:{id:string;name:string}[];users:{id:string;displayName:string}[]}>('/api/admin/overview',onSessionLost);

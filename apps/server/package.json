@@ -13,6 +13,8 @@
     "provider-worker": "node --max-old-space-size=128 src/providers/worker-main.ts"
   },
   "dependencies": {
+    "@yourworkspace/storage-core": "file:../../vendor/sdk/yourworkspace-storage-core-1.0.0.tgz",
+    "@yourworkspace/storage-local": "file:../../vendor/sdk/yourworkspace-storage-local-1.0.0.tgz",
     "better-sqlite3": "13.0.3",
     "fastify": "5.12.7",
     "highlight.js": "11.12.0",

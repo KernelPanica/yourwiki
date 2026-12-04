@@ -1,0 +1,52 @@
+name: ${YOURWIKI_PROJECT:-yourwiki-standalone}
+x-runtime: &runtime
+  image: ${YOURWIKI_IMAGE:?Set a versioned YourWiki image or digest}
+  user: "10001:10001"
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:mode=1777,size=512m"]
+  stop_grace_period: 45s
+  volumes: [workspace:/data]
+services:
+  web:
+    <<: *runtime
+    security_opt: [no-new-privileges:true, seccomp=./seccomp-sandbox.json, apparmor=unconfined]
+    command: [web]
+    restart: unless-stopped
+    env_file: ./runtime.env
+    volumes:
+      - workspace:/data
+      - ./secrets/oidc-client:/run/secrets/oidc-client:ro
+    ports: ["127.0.0.1:${YOURWIKI_PORT:-3100}:3100"]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/ready/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+  provider:
+    <<: *runtime
+    command: [provider]
+    restart: unless-stopped
+    depends_on:
+      web: {condition: service_healthy}
+  conversion:
+    <<: *runtime
+    security_opt: [no-new-privileges:true, seccomp=./seccomp-sandbox.json, apparmor=unconfined]
+    command: [conversion]
+    restart: unless-stopped
+    pids_limit: 128
+    mem_limit: 1536m
+    depends_on:
+      web: {condition: service_healthy}
+  maintenance:
+    <<: *runtime
+    profiles: [maintenance]
+    command: [verify-backup, /backups/snapshot]
+    volumes:
+      - workspace:/data
+      - ./backups:/backups
+      - ./config:/config:ro
+volumes:
+  workspace:

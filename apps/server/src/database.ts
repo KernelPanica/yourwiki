@@ -1,3 +1,4 @@
+import {performance} from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync } from 'node:fs';
 import Sqlite from 'better-sqlite3';
@@ -6,12 +7,21 @@ export type Database = Sqlite.Database;
 
 function executeTransaction<T>(db: Database, action: () => T, mode: 'immediate' | 'deferred'): T {
   if (Object.prototype.toString.call(action) === '[object AsyncFunction]') throw new Error('Database transaction callbacks must be synchronous');
+  const timing = process.env.YOURWIKI_SLOW_TRANSACTIONS === '1', started = timing ? performance.now() : 0;
+  let entered = 0;
   const run = db.transaction(() => {
+    if (timing) entered = performance.now();
     const value = action();
     if (value && typeof (value as any).then === 'function') throw new Error('Database transaction callbacks must be synchronous');
     return value;
   });
-  return mode === 'immediate' ? run.immediate() : run.deferred();
+  try { return mode === 'immediate' ? run.immediate() : run.deferred(); }
+  finally {
+    if (timing) {
+      const ended = performance.now();
+      if (ended - started >= 500) console.warn(JSON.stringify({slowTransaction: true, mode, waitMs: Math.round((entered || ended) - started), heldMs: entered ? Math.round(ended - entered) : 0, callsite: new Error().stack?.split('\n').slice(2, 6)}));
+    }
+  }
 }
 
 export function transaction<T>(db: Database, action: () => T): T {

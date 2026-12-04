@@ -2,6 +2,7 @@ FROM rclone/rclone:1.76.0 AS rclone-binary
 
 FROM node:24-bookworm-slim AS web-build
 WORKDIR /app/apps/web
+COPY vendor/sdk /app/vendor/sdk
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY apps/web ./
@@ -12,6 +13,7 @@ RUN npm run typecheck && npm run build
 FROM node:24-bookworm-slim AS server-build
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+COPY vendor/sdk /app/vendor/sdk
 COPY apps/server/package.json apps/server/package-lock.json ./apps/server/
 RUN npm_config_nodedir=/usr/local npm ci --prefix apps/server
 COPY apps/server/src ./apps/server/src

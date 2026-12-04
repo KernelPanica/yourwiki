@@ -11,5 +11,5 @@ export class ProviderLoop {
    for(let offset=0;offset<this.workers.length;offset++){if(signal?.aborted)return 'idle';if(await this.workers[(first+offset)%this.workers.length].runOnce(signal)!=='idle')return 'worked';}return 'idle';
   }finally{this.busy=false;}
  }
- async run(signal:AbortSignal):Promise<void>{while(!signal.aborted){if(await this.tick(signal)==='idle')try{await delay(250,undefined,{signal});}catch{if(!signal.aborted)throw new Error('Provider polling failed');}}}
+ async run(signal:AbortSignal):Promise<void>{while(!signal.aborted){const result=await this.tick(signal);if(signal.aborted)return;try{await delay(result==='idle'?250:10,undefined,{signal});}catch{if(!signal.aborted)throw new Error('Provider polling failed');}}}
 }

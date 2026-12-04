@@ -10,9 +10,8 @@ export class UserPurge{
    const recipient=identity.email.toLowerCase();this.db.prepare("INSERT INTO user_google_purge_cleanup(user_id,recipient,created_at) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING").run(id,recipient,Date.now());
    this.db.prepare("UPDATE provider_google_grants SET desired_role='',state=CASE WHEN state='unknown' THEN state ELSE 'pending' END,checked_at=0 WHERE recipient=?").run(recipient);
   }
-  for(const table of ['sessions','office_tokens','provider_google_identity_states','provider_google_original_sessions','provider_google_connect_states','google_registration_attempts','memberships','user_invite_groups','user_preferences','document_presence','document_visits','provider_google_identities'])this.db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(id);
+  for(const table of ['sessions','office_tokens','provider_google_identity_states','provider_google_original_sessions','provider_google_connect_states','google_registration_attempts','memberships','user_preferences','document_presence','document_visits','provider_google_identities'])this.db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(id);
   this.db.prepare('DELETE FROM password_reset_links WHERE user_id=? OR creator_id=?').run(id,id);
-  this.db.prepare('UPDATE invitations SET revoked=1 WHERE creator_id=?').run(id);
   const path='$.'+JSON.stringify(id);this.db.prepare('UPDATE resources SET user_policies=json_remove(user_policies,?) WHERE json_type(user_policies,?) IS NOT NULL').run(path,path);
   this.db.prepare("UPDATE local_trash SET name='Deleted user',details='{}' WHERE kind='user' AND object_id=?").run(id);
   this.db.exec('UPDATE app_state SET acl_epoch=acl_epoch+1 WHERE id=1');

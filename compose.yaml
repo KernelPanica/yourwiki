@@ -29,6 +29,7 @@ services:
     restart: unless-stopped
     environment:
       YOURWIKI_PUBLIC_URL: ${YOURWIKI_PUBLIC_URL:-http://127.0.0.1:3000}
+      YOURWIKI_YOURSPACE_INTEGRATION_BEARER: ${YOURWIKI_YOURSPACE_INTEGRATION_BEARER:-0}
       YOURWIKI_DRIVE_TRANSPORT: ${YOURWIKI_DRIVE_TRANSPORT:-rclone}
       COLLABORA_URL: ${COLLABORA_URL:-}
       COLLABORA_INTERNAL_URL: ${COLLABORA_INTERNAL_URL:-}
@@ -47,7 +48,6 @@ services:
     command: [provider]
     environment:
       YOURWIKI_DRIVE_TRANSPORT: ${YOURWIKI_DRIVE_TRANSPORT:-rclone}
-      YOURWIKI_RCLONE_AUTO_MIGRATE_NATIVE: ${YOURWIKI_RCLONE_AUTO_MIGRATE_NATIVE:-0}
     restart: unless-stopped
     mem_limit: 384m
     depends_on:

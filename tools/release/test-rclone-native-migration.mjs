@@ -114,23 +114,7 @@ test("changed source snapshot cannot create a migration receipt", async (t) => {
   assert.equal(f.uploads(), 0);
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM rclone_native_migrations").get().n, 0);
 });
-import { drainNativeMigrations } from "../../apps/server/src/rclone/storage-worker.ts";
-test("background queue commits verified files and defers conflicts without blocking the whole batch", async (t) => {
-  const f = await fixture(t), id = f.created.documentId;
-  f.db.prepare("INSERT INTO rclone_native_queue(document_id,requested_at) VALUES(?,?)").run(id, Date.now());
-  f.original.ModTime = "2026-11-14T01:00:00Z";
-  await drainNativeMigrations(f.db, f.store, f.client, f.scope, f.entries, "drive");
-  const deferred = f.db.prepare("SELECT * FROM rclone_native_queue WHERE document_id=?").get(id);
-  assert.equal(deferred.error_code, "PROVIDER_CONFLICT");
-  assert(deferred.next_attempt_at > Date.now());
-  f.original.ModTime = "2026-11-14T00:00:00Z";
-  f.db.prepare("UPDATE rclone_native_queue SET next_attempt_at=0").run();
-  await drainNativeMigrations(f.db, f.store, f.client, f.scope, f.entries, "drive");
-  assert.equal(f.db.prepare("SELECT 1 FROM rclone_native_queue").get(), void 0);
-  assert.equal(f.uploads(), 1);
-});
 import { publishRcloneCatalogue } from "../../apps/server/src/rclone/storage-worker.ts";
-import { NativeMigrationWorker } from "../../apps/server/src/rclone/native-worker.ts";
 test("an older concurrent catalogue cannot erase a new migration binding; remote renames still work", async (t) => {
   const f = await fixture(t), id = f.created.documentId;
   await f.migration.migrate(id, f.client, f.scope);
@@ -139,15 +123,6 @@ test("an older concurrent catalogue cannot erase a new migration binding; remote
   const target = f.entries[1], moved = { ...target, Path: "Renamed.docx" }, replacement = { ...target, ID: "another-file" };
   publishRcloneCatalogue(f.db, "drive", [f.original, moved, replacement]);
   assert.equal(f.db.prepare("SELECT path FROM rclone_drive_entries WHERE reference='binary-copy'").get().path, "Renamed.docx");
-});
-test("migration worker never consumes or releases the ordinary save/sync lease", async (t) => {
-  const f = await fixture(t);
-  f.db.prepare("INSERT INTO rclone_native_queue(document_id,requested_at) VALUES(?,?)").run(f.created.documentId, Date.now());
-  f.db.prepare("INSERT INTO worker_slots VALUES('provider-source','ordinary-save',?)").run(Date.now() + 3e4);
-  f.db.exec("INSERT INTO google_storage_mounts(connection_id,actor_id,group_id,connection_revision) VALUES('drive','admin','g',1)");
-  assert.equal(await new NativeMigrationWorker(f.db, f.store).runOnce(), "deferred");
-  assert.equal(f.db.prepare("SELECT token FROM worker_slots WHERE name='provider-source'").get().token, "ordinary-save");
-  assert.equal(f.db.prepare("SELECT 1 FROM worker_slots WHERE name='native-migration'").get(), void 0);
 });
 test("a destination already bound to another wiki document cannot be adopted", async (t) => {
   const f = await fixture(t), other = await f.docs.create({ userId: "writer", groupId: "g", parentId: null, title: "Other", format: "docx" }, bytes(await blankOfficeSource("docx"))), upload = f.client.upload;
@@ -158,26 +133,4 @@ test("a destination already bound to another wiki document cannot be adopted", a
   };
   await assert.rejects(f.migration.migrate(f.created.documentId, f.client, f.scope), { code: "PROVIDER_CONFLICT" });
   assert.equal(f.db.prepare("SELECT reference FROM provider_source_bindings WHERE document_id=?").get(f.created.documentId).reference, f.original.ID);
-});
-
-import {queueImportedNativeMigration} from '../../apps/server/src/rclone/native-auto-migration.ts';
-test('new native imports migrate only with opt-in; retry state survives repeated imports',async t=>{
- const f=await fixture(t),id=f.created.documentId;
- assert.equal(queueImportedNativeMigration(f.db,id,false),false);
- assert.equal(f.db.prepare('SELECT count(*) n FROM rclone_native_queue').get().n,0);
- assert.equal(queueImportedNativeMigration(f.db,id,true),true);
- f.db.prepare("UPDATE rclone_native_queue SET next_attempt_at=999999,error_code='PROVIDER_CONFLICT'").run();
- assert.equal(queueImportedNativeMigration(f.db,id,true),false);
- assert.equal(f.db.prepare('SELECT next_attempt_at FROM rclone_native_queue').get().next_attempt_at,999999);
-});
-test('auto migration never queues trashed, disabled or binary sources',async t=>{
- const f=await fixture(t),id=f.created.documentId;
- f.db.prepare('UPDATE resources SET trashed=1 WHERE id=?').run(id);
- assert.equal(queueImportedNativeMigration(f.db,id,true),false);
- f.db.prepare('UPDATE resources SET trashed=0 WHERE id=?').run(id);
- f.db.prepare('UPDATE provider_connections SET enabled=0').run();
- assert.equal(queueImportedNativeMigration(f.db,id,true),false);
- f.db.prepare('UPDATE provider_connections SET enabled=1').run();
- await f.migration.migrate(id,f.client,f.scope);
- assert.equal(queueImportedNativeMigration(f.db,id,true),false);
 });

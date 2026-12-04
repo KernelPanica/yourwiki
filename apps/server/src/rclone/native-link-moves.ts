@@ -22,6 +22,13 @@ export class NativeOriginalMover{
   const result=await this.http.call('GET','files',{q:quoted(parent)+' in parents and trashed = false and name = '+quoted(name),fields:'nextPageToken,files('+fields+')',pageSize:'100'},undefined,this.scope());
   if(result.nextPageToken||!Array.isArray(result.files))throw Error('AMBIGUOUS_DRIVE_PATH');return result.files as File[];
  }
+ /** Moving a My Drive file can discard inherited grants. Do not relocate a
+  * shared original until an explicit access-preserving migration is provided. */
+ private async assertPrivateOriginal(id:string){
+  const result=await this.http.call('GET','files/'+id+'/permissions',{fields:'nextPageToken,permissions(id,role)',pageSize:'100'},undefined,this.scope(id));
+  if(result.nextPageToken||!Array.isArray(result.permissions)||!result.permissions.length)throw Error('ORIGINAL_PERMISSIONS_UNVERIFIED');
+  if(result.permissions.some((p:unknown)=>!p||typeof p!=='object'||!('role' in p)||p.role!=='owner'))throw Error('SHARED_ORIGINAL_MOVE_BLOCKED');
+ }
  private guard(id:string){this.check();if(this.isBound(id))throw Error('ORIGINAL_STILL_BOUND');}
  async plan(originalId:string,targetId:string):Promise<MovePlan>{
   this.guard(originalId);const original=await this.get(originalId);
@@ -38,6 +45,7 @@ export class NativeOriginalMover{
    if(parent===this.sourceRoot)break;
    current=await this.get(parent);if(current.mimeType!==folderMime||current.driveId)throw Error('INVALID_SOURCE_FOLDER');folders.unshift(safeName(current.name));
   }
+  await this.assertPrivateOriginal(original.id);
   let parent:string|undefined=root.id;
   for(const name of folders){if(!parent)break;const matches=await this.children(parent,name);if(matches.length>1||matches.some(f=>f.mimeType!==folderMime))throw Error('AMBIGUOUS_DESTINATION');parent=matches[0]?.id;if(parent===this.sourceRoot)throw Error('DESTINATION_INSIDE_YOURWIKI');}
   if(parent&&(await this.children(parent,original.name)).length)throw Error('DESTINATION_EXISTS');

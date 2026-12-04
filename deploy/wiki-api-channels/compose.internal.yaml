@@ -1,0 +1,13 @@
+# The deployment owner creates the shared network once before starting services.
+services:
+  web:
+    networks:
+      default: {}
+      yourworkspace-internal:
+        aliases:
+          - yourwiki-internal
+
+networks:
+  yourworkspace-internal:
+    external: true
+    name: ${YOURWORKSPACE_INTERNAL_NETWORK:?Set the existing YourWorkspace internal network name}

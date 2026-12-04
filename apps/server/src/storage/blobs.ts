@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { link, mkdir, open, realpath, stat, unlink, rm, opendir, readFile, lstat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import type { Readable } from 'node:stream';
+import { basename, dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { StorageError } from '@yourworkspace/storage-core';
+import { LocalStorage } from '@yourworkspace/storage-local';
 
 export class BlobTooLargeError extends Error {
   constructor() { super('File exceeds the configured size limit'); }
@@ -182,6 +184,21 @@ export class BlobStore {
     if (range && (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end)
       || range.start < 0 || range.end < range.start || range.end >= info.size)) throw new Error('Invalid byte range');
     return createReadStream(this.path(digest), range);
+  }
+
+  /** Full attachment exports only. The prefix bucket and opaque leaf are
+   * derived from an existing, validated CAS digest. */
+  async readForExport(ref: BlobRef): Promise<Readable> {
+    if (this.backend !== 'local' || process.platform !== 'linux') return this.read(ref.digest);
+    const path = this.path(ref.digest);
+    const info = await lstat(path).catch(() => { throw new StorageError('UNAVAILABLE'); });
+    if (!info.isFile() || info.size !== ref.size) throw new StorageError('UNAVAILABLE');
+    // Adoption can leave a trusted immutable blob linked to its staging namespace.
+    if (info.nlink !== 1) return this.read(ref.digest);
+    const bucket = new LocalStorage({root:dirname(path), maxBytes:ref.size, timeoutMs:10_000});
+    const stream = await bucket.get(basename(path));
+    // The DOM and Node declarations differ on BYOB typing; this uses a default reader.
+    return Readable.fromWeb(stream as unknown as import('node:stream/web').ReadableStream<Uint8Array>);
   }
 
   async verify(ref: BlobRef,signal?:AbortSignal): Promise<boolean> {

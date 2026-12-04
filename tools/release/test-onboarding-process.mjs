@@ -11,7 +11,7 @@ test('team guidelines are shared with members and editable only by admins',async
  const app=buildApp({database:db,publicUrl:origin});
  t.after(async()=>{await app.close();db.close();});
  function session(id,role){
-  db.prepare('INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES(?,?,?,?,?)').run(id,id,id,'unused',role);
+  db.prepare('INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES(?,?,?,?,?)').run(id,id,id,'!',role);
   const {token,csrf,maxAge}=createSession(db,id);
   return {cookie:sessionCookieHeader(origin,token,maxAge).split(';')[0],origin,'x-csrf-token':csrf};
  }

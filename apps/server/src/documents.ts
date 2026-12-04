@@ -110,6 +110,27 @@ export class DocumentService {
     if (!Number.isSafeInteger(input.baseRevision) || input.baseRevision < 0) throw new DocumentError('INVALID_REQUEST');
     this.writable(input);
   }
+
+  rename(userId: string, documentId: string, title: string, baseTitle: string) {
+    const next = title.trim();
+    if (!next || next.length > 200 || /[\u0000-\u001f\u007f/\\]/.test(title)) {
+      throw new DocumentError('INVALID_REQUEST');
+    }
+    return transaction(this.db, () => {
+      const current = this.getAvailable(userId, documentId);
+      if (!current) throw new DocumentError('NOT_FOUND');
+      if (!this.access.allows(userId, documentId, 'write') ||
+        this.db.prepare('SELECT 1 FROM dashboard_local_file WHERE ? IN (document_id,previous_document_id)').get(documentId)) {
+        throw new DocumentError('ACCESS_DENIED');
+      }
+      if (current.title === next) return {id: documentId, title: next};
+      if (current.title !== baseTitle) throw new DocumentError('CONFLICT');
+      this.db.prepare('UPDATE documents SET title=? WHERE id=?').run(next, documentId);
+      this.db.prepare("INSERT INTO events(kind,document_id,payload,created_at) VALUES('document.renamed',?,'{}',?)")
+        .run(documentId, this.clock());
+      return {id: documentId, title: next};
+    });
+  }
   private effectiveMax():number {return Math.min(this.maxBytes,(this.db.prepare('SELECT document_limit_bytes FROM administration_state WHERE id=1').get() as {document_limit_bytes:number}).document_limit_bytes);}
   private prepared(blob: BlobRef): void {
     if (!/^[a-f0-9]{64}$/.test(blob.digest) || !Number.isSafeInteger(blob.size) || blob.size < 0 || blob.size > this.effectiveMax()) throw new DocumentError('INVALID_REQUEST');

@@ -1,7 +1,8 @@
+import {isRecord as record} from '@yourworkspace/core';
 type Frame={postMessage:(message:string,origin:string)=>void};
 type Options={engine?:'collabora'|'onlyoffice';origin:string;frame:Frame;write:boolean;exportAllowed:boolean;exportFormat:'docx'|'xlsx'|'pptx'};
 export type OfficeSnapshot={phase:'loading'|'ready'|'modified'|'saving'|'saved'|'failed'|'conflict'|'paused';loaded:boolean;saving:boolean;localRevision:number|null;write:boolean;exportAllowed:boolean;engineModified:boolean;needsRecovery:boolean;leaveRequested:boolean;errorCode:string|null};
-const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
+
 /** Trusted-frame protocol only. Engine modified=false is deliberately not a local-save receipt. */
 export class OfficeBridge {
  private generation=0;private pending:{tag:string;generation:number;baseRevision:number}|undefined;private proof:{revision:number;currentRevision:number}|undefined;
@@ -26,7 +27,7 @@ export class OfficeBridge {
    if(values.Status==='Document_Loaded')this.update({loaded:true,...(this.state.phase==='loading'?{phase:'ready' as const}:{})});return true;
   }
   if(message.MessageId==='Edit_Notification'&&this.options.engine==='onlyoffice'){
-   if(!this.state.loaded||!this.state.write)return false;this.generation++;this.update({engineModified:true,needsRecovery:true,phase:'modified'});return true;
+   if(!this.state.loaded||!this.state.write)return false;this.generation++;this.update({engineModified:true,needsRecovery:true,...(['conflict','failed'].includes(this.state.phase)?{}:{phase:'modified' as const})});return true;
   }
   if(message.MessageId==='Doc_ModifiedStatus'){
    if(typeof values.Modified!=='boolean'||!this.state.loaded||!this.state.write)return false;

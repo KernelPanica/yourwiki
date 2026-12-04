@@ -1,9 +1,8 @@
 import {onlyofficeConfig} from './onlyoffice-config.ts';
 import {officePresentation} from './office-presentation.ts';
-import {FileActionBar,FilePanelToggle,FileChromeContext} from './FileChrome.tsx';
+import {FileInfoToggle,FilePanelToggle,FileChromeContext} from './FileChrome.tsx';
 import {googleFileError} from './google-errors.ts';
-import OfficeRecoveryPanel from './OfficeRecoveryPanel.tsx';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useContext,useEffect,useId,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import type {DocumentView} from './api.ts';
 import {OfficeConnection} from './office-connection.ts';
@@ -15,6 +14,8 @@ import {languageFor} from './i18n.ts';
 import {officeLabels} from './office-i18n.ts';
 const language=languageFor(navigator.language),t=officeLabels[language];
 export default function OfficeWorkspace({view,csrf,children,onSessionLost,sourcePanel}:{view:DocumentView;csrf:string;children:ReactNode;sourcePanel?:ReactNode;onSessionLost:()=>void}){
+ const chrome=useContext(FileChromeContext);
+ const openFileInfo=chrome?.openFileInfo;
  const frame=useRef<HTMLIFrameElement>(null),form=useRef<HTMLFormElement>(null),connection=useRef<OfficeConnection|null>(null),openingRevision=useRef(view.document.revision),restarting=useRef<OfficeConnection|null>(null);
  const name='yourwiki-office-'+useId().replace(/[^a-z0-9_-]/gi,'');
  const [state,setState]=useState<OfficeConnectionSnapshot>({phase:'idle',bootstrap:null,errorCode:null,readiness:'waiting'}),[editor,setEditor]=useState<OfficeSnapshot|null>(null),[full,setFull]=useState(()=>matchMedia('(max-width:850px)').matches),[openingEpoch,setOpeningEpoch]=useState(0),[closeHeld,setCloseHeld]=useState(false);
@@ -61,15 +62,16 @@ export default function OfficeWorkspace({view,csrf,children,onSessionLost,source
  const warning=state.errorCode==='OFFICE_RELEASE_UNCERTAIN'?t.release:paused?t.paused:editor?.phase==='conflict'||state.errorCode==='CONFLICT'?t.conflict:editor?.phase==='failed'?t.uncertain:state.errorCode?t.unavailable:state.readiness==='delayed'?t.delayed:'';
  const presentation=officePresentation(state,editor),status=presentation.status==='ready'?(state.bootstrap?.engine==='onlyoffice'?'OnlyOffice':'Collabora'):t[presentation.status];
  useEffect(()=>{if(!full)return;const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setFull(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[full]);
+ useEffect(()=>{if(state.phase==='open'&&(editor?.phase==='conflict'||editor?.phase==='failed'))openFileInfo?.(true);},[state.phase,editor?.phase,openFileInfo]);
  return <section className={'office-workspace'+(full?' office-fullscreen':'')} data-loaded={loaded} data-loading={presentation.loading} data-readiness={state.readiness} aria-label={view.document.title}>
-  <div className="office-file-details">{sourcePanel}</div><FileActionBar recovery={<OfficeRecoveryPanel documentId={view.document.id} csrf={csrf} onSessionLost={onSessionLost} autoOpen={state.phase==='open'&&(editor?.phase==='conflict'||editor?.phase==='failed')}/>}/><div className="office-toolbar"><p role="status" aria-live="polite">{status}</p>{loaded&&<>
+  <div className="office-file-details">{sourcePanel}</div><div className="office-toolbar"><p role="status" aria-live="polite">{status}</p>{loaded&&<>
    {connection.current?.bridge?.pendingSave()&&<button type="button" disabled={closing||paused||editor?.phase==='conflict'} onClick={()=>void connection.current?.save?.checkNow()}>{t.check}</button>}
 
-  </>}<button type="button" aria-pressed={full} onClick={()=>{setFull(value=>!value);}}>{full?t.restore:t.fullscreen}</button><FilePanelToggle fullscreen={full} onExitFullscreen={()=>setFull(false)}/></div>
-  {warning&&<p className="notice" role="alert">{warning}</p>}
-  {state.sourceChanged&&!paused&&<div className="office-source-changed file-source-banner" role="status"><p>{language==='ru'?`Оригинал изменён ${googleSource?'в Google':'в хранилище'}. Редактор оставлен открытым, автосохранение остановлено. Новая версия откроется после перезагрузки страницы. Перед этим скопируйте несохранённые правки или сохраните разрешённую копию.`:`The original changed in ${googleSource?'Google':'storage'}. The editor remains open and autosave has stopped. Reload the page to open the new version. Copy your unsaved changes or save an allowed copy first.`}</p></div>}
+  </>}<button type="button" aria-pressed={full} onClick={()=>{setFull(value=>!value);}}>{full?t.restore:t.fullscreen}</button>{full&&<FileInfoToggle fullscreen/>}<FilePanelToggle fullscreen={full} onExitFullscreen={()=>setFull(false)}/></div>
+  {warning&&!(state.sourceChanged&&warning===t.conflict)&&<p className="notice" role="alert">{warning}</p>}
+  {state.sourceChanged&&<p className="office-source-changed file-source-banner notice" role="alert" data-office-source-conflict="true">{language==='ru'?`Конфликт версий с оригиналом ${googleSource?'в Google Drive':'в хранилище'}. Сохранение остановлено. Скопируйте несохранённые правки перед выходом.`:`Version conflict with the original ${googleSource?'in Google Drive':'in storage'}. Saving has stopped. Copy your unsaved changes before leaving.`}</p>}
   {closeHeld&&<p className="notice" role="status">{language==='ru'?'Редактор оставлен открытым, чтобы сохранить ваши правки. Перед выходом скопируйте их или сохраните разрешённую копию.':'The editor remains open to preserve your changes. Copy them or save an allowed copy before leaving.'}</p>}
-  {editor?.errorCode&&<p className="notice" role="alert">{googleFileError(editor.errorCode,language==='ru')}</p>}
+  {editor?.errorCode&&!(state.sourceChanged&&['CONFLICT','PROVIDER_CONFLICT'].includes(editor.errorCode))&&<p className="notice" role="alert">{googleFileError(editor.errorCode,language==='ru')}</p>}
 
   <div className="office-stage">
    <div className="office-preview" hidden={loaded}>{state.phase==='failed'?<FileChromeContext.Provider value={null}>{children}</FileChromeContext.Provider>:presentation.loading?<p className="loading" role="status">{t.loading}</p>:null}</div>

@@ -1,9 +1,9 @@
+import {registerLinkedDocuments} from './integrations/routes.ts';
+import {SiteProducts,type SiteProductsOptions} from './site-products.ts';
 import {registerYourspaceLogin} from './auth/yourspace-login.ts';
 import type {YourspaceLoginOptions} from './auth/yourspace-oidc.ts';
 import {registerPlugins} from './plugins/routes.ts';
 import {registerMonitoring} from './monitoring/routes.ts';
-import {GoogleRegistration} from './auth/google-registration.ts';
-import {registerGoogleRegistration} from './auth/google-registration-routes.ts';
 import {registerGoogleWatch} from './providers/google-watch.ts';
 import {registerStorageRoutes} from './providers/storage-routes.ts';
 import {registerBackupRoutes} from './backups/routes.ts';
@@ -48,13 +48,14 @@ import type { BlobStore } from './storage/blobs.ts';
 import { registerAuth } from './auth/routes.ts';
 
 export interface AppOptions {
+  siteProducts?: SiteProductsOptions;
+  siteProductsOrigin?: string;
   yourspaceLogin?: YourspaceLoginOptions;
   officeFontsRoot?: string;
   contentSecrets?: SecretConfigs;
   drawioRoot?: string;
   googleLifecycle?: GoogleLifecycle;
   googleIdentities?: GoogleIdentities;
-  googleRegistration?:GoogleRegistration;
   googleImports?: GoogleImportRequests;
   googleTrash?: GoogleTrashRequests;
   googleDiscovery?: GoogleDiscoveryRequests;
@@ -115,13 +116,10 @@ export function buildApp(options: AppOptions = {}) {
     }
     return reply.code(500).send(errorEnvelope('INTERNAL_ERROR', request.id));
   });
-  if(options.googleRegistration&&(!options.googleIdentities||!options.database||!options.googleRegistration.belongsToDatabase(options.database,options.publicUrl??'http://localhost:3100')))throw new Error('Registration requires matching database and public origin');
-  const registration=options.googleRegistration??(options.database&&options.contentSecrets&&options.googleIdentities?new GoogleRegistration(options.database,options.contentSecrets,options.publicUrl??'http://localhost:3100'):undefined);
-  if(options.database)registerGoogleRegistration(app,options.database,new URL(options.publicUrl??'http://localhost:3100').origin,registration);
   if(options.database&&options.storage&&options.contentSecrets&&options.providerConnections){registerStorageRoutes(app,options.database,options.storage,options.contentSecrets,options.publicUrl??'http://localhost:3100');if(options.workspacePath)registerBackupRoutes(app,options.database,options.contentSecrets,options.workspacePath,options.publicUrl??'http://localhost:3100');}
   if(options.database&&options.providerConnections)registerProviderConnections(app,options.database,options.providerConnections);
   if(options.database&&options.googleConnect)registerGoogleConnect(app,options.database,options.googleConnect,options.publicUrl??'http://localhost:3100');
-  if (options.database) registerAuth(app, options.database, options.publicUrl ?? 'http://localhost:3100', {providerStorage:!!(options.contentSecrets&&options.providerConnections&&options.storage),providerBackups:!!(options.contentSecrets&&options.providerConnections&&options.storage&&options.workspacePath),googleConnect:!!options.googleConnect,googleDiscovery:!!options.googleDiscovery,googleImport:!!options.googleImports,googleTrash:!!options.googleTrash,googleIdentity:!!options.googleIdentities,googleLifecycle:!!options.googleLifecycle,...(options.yourspaceLogin?{yourspace:options.yourspaceLogin.issuer}:{})});
+  if (options.database) registerAuth(app, options.database, options.publicUrl ?? 'http://localhost:3100', {providerStorage:!!(options.contentSecrets&&options.providerConnections&&options.storage),providerBackups:!!(options.contentSecrets&&options.providerConnections&&options.storage&&options.workspacePath),googleConnect:!!options.googleConnect,googleDiscovery:!!options.googleDiscovery,googleImport:!!options.googleImports,googleTrash:!!options.googleTrash,googleIdentity:!!options.googleIdentities,googleLifecycle:!!options.googleLifecycle,...(options.yourspaceLogin&&options.yourspaceLogin.mode!=='oidc'?{yourspace:options.yourspaceLogin.issuer}:{})});
   if(options.database&&options.storage)registerMigrationRecovery(app,options.database,options.storage);
   if(options.database&&options.storage)registerTextDocuments(app,options.database,options.storage,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.storage)registerContentParity(app,options.database,options.storage,options.publicUrl??'http://localhost:3100',{secrets:options.contentSecrets,drawioRoot:options.drawioRoot});
@@ -130,10 +128,11 @@ export function buildApp(options: AppOptions = {}) {
   if (options.database) registerAdministration(app,options.database,options.publicUrl??'http://localhost:3100',{fileDashboard:!!options.storage,googleTrash:options.googleTrash});
   if (options.database) registerHistorySettings(app,options.database,options.publicUrl??'http://localhost:3100');
   if (options.database) registerChanges(app, options.database, options.publicUrl ?? 'http://localhost:3100', options.changesPollMs);
+  if(options.database)registerLinkedDocuments(app,options.database,options.publicUrl??'http://localhost:3100',options.yourspaceLogin);
   if (options.database && options.storage) registerDocuments(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', options.maxFileBytes, !!options.office, !!options.googleTrash, !!options.googleIdentities);
   if(options.database&&options.storage)registerProviderSync(app,options.database,options.storage,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleLifecycle)registerGoogleLifecycle(app,options.database,options.googleLifecycle,options.publicUrl??'http://localhost:3100');
-  if(options.database&&options.googleIdentities)registerGoogleAccess(app,options.database,options.googleIdentities,options.publicUrl??'http://localhost:3100',registration);
+  if(options.database&&options.googleIdentities)registerGoogleAccess(app,options.database,options.googleIdentities,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleTrash)registerGoogleTrash(app,options.database,options.googleTrash,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleImports)registerGoogleImports(app,options.database,options.googleImports,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleDiscovery)registerGoogleDiscovery(app,options.database,options.googleDiscovery,options.publicUrl??'http://localhost:3100');
@@ -145,7 +144,10 @@ export function buildApp(options: AppOptions = {}) {
   if (options.database && options.storage) registerUploads(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', { maxFileBytes: options.maxFileBytes, maxPendingBytes: options.maxPendingUploadBytes, chunkBytes: options.uploadChunkBytes });
   if(options.database&&options.storage&&options.office)registerOffice(app,options.database,options.storage,options.publicUrl??'http://localhost:3100',options.office,{maxFileBytes:options.maxFileBytes,maxPendingBytes:options.maxPendingUploadBytes});
   registerOfficeFonts(app,options.publicUrl??'http://localhost:3100',options.officeFontsRoot);
-  if (options.webRoot) registerWeb(app, options.webRoot, options.office?.publicUrl);
+  const products=new SiteProducts(options.siteProductsOrigin??options.yourspaceLogin?.issuer??process.env.YOURWIKI_YOURSPACE_ISSUER??'https://space.ageofsilence.net',options.publicUrl??'http://localhost:3100',{...options.siteProducts,standalone:options.yourspaceLogin?.mode==='oidc'});
+  app.get('/api/products',async(_request,reply)=>reply.header('cache-control','no-store').send({products:await products.get()}));
+  app.addHook('onClose',()=>products.close());
+  if (options.webRoot) registerWeb(app, options.webRoot, options.office?.publicUrl,products);
   app.get('/health/', async () => ({ status: 'ok', service: 'yourwiki' }));
   app.get('/ready/', async (request, reply) => {
     let ready = false;

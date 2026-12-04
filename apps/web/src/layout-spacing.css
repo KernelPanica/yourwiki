@@ -334,3 +334,8 @@
 :root .file-action-row .google-original>span{flex:1 1 160px;min-width:0;max-width:32ch;font-size:12px;line-height:1.4}
 :root .resource-settings .loading-skeleton{padding:0;min-height:144px}
 :root .resource-settings .loading-caption{margin-bottom:16px}
+/* Shared creation forms own their title/selectors/actions grouping. */
+:root .file-create .yws-create-record-fields{grid-template-columns:minmax(0,1fr)}
+:root .folder-create-form.yws-create-record-form{display:grid;grid-template-columns:minmax(0,1fr)}
+:root .folder-create-form .yws-create-record-fields{min-width:0;margin:0;padding:0;border:0}
+:root .folder-create-form .yws-field{max-width:480px;min-width:0}
