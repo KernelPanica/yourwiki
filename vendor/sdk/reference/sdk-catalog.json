@@ -81,7 +81,7 @@
     },
     {
       "name": "@yourworkspace/tokens",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "entryPoints": [
         ".",
         "./styles.css",
@@ -105,7 +105,7 @@
     },
     {
       "name": "@yourworkspace/ui",
-      "version": "1.5.2",
+      "version": "1.6.0",
       "entryPoints": [
         ".",
         "./styles.css"

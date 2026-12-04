@@ -1,5 +1,5 @@
 /* Shared YourSpace appbar: original classes and rules from YourSpace/public/style.css. */
-.appbar{--appbar-h:52px;--primary:#0c5cab;--panel-solid:var(--surface);--hover:var(--surface-inset);--text-2:var(--muted);--text-3:var(--muted);--accent:var(--accent-ink);--accent-soft:var(--accent-wash);--t-xs:.75rem;--t-md:1rem;--shadow-lg:var(--shadow-float);--duration-fast:160ms;--ease:ease-out}
+.appbar{--appbar-h:52px;--primary:var(--yws-color-primary);--panel-solid:var(--surface);--hover:var(--surface-inset);--text-2:var(--muted);--text-3:var(--muted);--accent:var(--accent-ink);--accent-soft:var(--accent-wash);--t-xs:.75rem;--t-md:1rem;--shadow-lg:var(--shadow-float);--duration-fast:160ms;--ease:ease-out}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .appbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px;height:var(--appbar-h);padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel-solid)}
 .appswitch{position:relative}
