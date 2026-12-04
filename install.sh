@@ -20,7 +20,7 @@ configure_swap=1
 collabora=1
 collabora_enabled=0
 install_document_fonts=0
-rclone_drive=1
+rclone_drive=0
 tls_email=${YOURWIKI_TLS_EMAIL:-}
 public_tls=0
 tls_ready=0
@@ -49,7 +49,7 @@ while [ -n "$remaining" ]; do
  if [ "$candidate" = "$remaining" ]; then break; fi
  remaining=${remaining#*:}
 done
-case ${YOURWIKI_DRIVE_TRANSPORT:-$file_transport} in api|"'api'"|'"api"') rclone_drive=0 ;; esac
+case ${YOURWIKI_DRIVE_TRANSPORT:-$file_transport} in rclone|'"rclone"'|"'rclone'") rclone_drive=1 ;; ""|api|"'api'"|'"api"') rclone_drive=0 ;; *) echo "Invalid YOURWIKI_DRIVE_TRANSPORT" >&2; exit 1 ;; esac
 rclone_data=${YOURWIKI_RCLONE_DATA:-$(env_value YOURWIKI_RCLONE_DATA)}
 rclone_runtime=${YOURWIKI_RCLONE_RUNTIME:-$(env_value YOURWIKI_RCLONE_RUNTIME)}
 for setting in data runtime; do
@@ -97,7 +97,7 @@ Options:
                      Accept https://corefonts.sourceforge.net/eula.htm and install
                      Impact / Times New Roman (including Cyrillic) for Collabora
   --rclone            Enable containerized rclone (Linux, local rootful Docker, FUSE)
-  --no-rclone         Use the Google API adapter instead of the default rclone transport
+  --no-rclone         Use the Google API adapter (default for Google Drive)
   -h, --help          Show this help
 
 Existing unrelated .env settings, including Collabora configuration, are kept.
@@ -131,6 +131,19 @@ while [ "$#" -gt 0 ]; do
   *) printf '%s\n' "[ERROR] Unknown option: $1" >&2; usage >&2; exit 1 ;;
  esac
 done
+
+storage_providers=${YOURWIKI_STORAGE_PROVIDERS:-$(env_value YOURWIKI_STORAGE_PROVIDERS)}
+case $storage_providers in \'*\') storage_providers=${storage_providers#\'}; storage_providers=${storage_providers%\'} ;; \"*\") storage_providers=${storage_providers#\"}; storage_providers=${storage_providers%\"} ;; esac
+if [ "$rclone_drive" -eq 1 ]; then
+ YOURWIKI_DRIVE_TRANSPORT=rclone
+ storage_providers=${storage_providers:-google}
+ case ",$storage_providers," in *,google,*) ;; *) echo 'rclone requires google in YOURWIKI_STORAGE_PROVIDERS' >&2; exit 1 ;; esac
+else
+ YOURWIKI_DRIVE_TRANSPORT=api
+ storage_providers=${storage_providers:-local}
+fi
+printf '%s\n' "$storage_providers" | awk -F, '{for(i=1;i<=NF;i++) if($i !~ /^(local|smb|sftp|google|onedrive|github)$/ || seen[$i]++) exit 1}' || { echo 'Invalid or duplicate storage provider' >&2; exit 1; }
+export YOURWIKI_STORAGE_PROVIDERS="$storage_providers" YOURWIKI_DRIVE_TRANSPORT
 
 if [ "$setup" -eq 1 ] || [ "$start" -eq 1 ]; then
  case $port in
@@ -301,7 +314,7 @@ write_configuration() {
  if [ -f .env ]; then
   while IFS= read -r line || [ -n "$line" ]; do
    case $line in
-    YOURWIKI_PUBLIC_URL=*|YOURWIKI_PORT=*|YOURWIKI_DRIVE_TRANSPORT=*|YOURWIKI_RCLONE_DATA=*|YOURWIKI_RCLONE_RUNTIME=*|COMPOSE_FILE=*) ;;
+    YOURWIKI_PUBLIC_URL=*|YOURWIKI_PORT=*|YOURWIKI_STORAGE_PROVIDERS=*|YOURWIKI_DRIVE_TRANSPORT=*|YOURWIKI_RCLONE_DATA=*|YOURWIKI_RCLONE_RUNTIME=*|COMPOSE_FILE=*) ;;
     COLLABORA_URL=*|COLLABORA_WOPI_URL=*) if [ "$collabora_enabled" -eq 0 ]; then printf '%s\n' "$line"; fi ;;
     *) printf '%s\n' "$line" ;;
    esac
@@ -309,6 +322,7 @@ write_configuration() {
  fi
  drive_transport=api
  if [ "$rclone_drive" -eq 1 ]; then drive_transport=rclone; fi
+ printf 'YOURWIKI_STORAGE_PROVIDERS=%s\n' "$storage_providers" >> "$temporary"
  printf 'YOURWIKI_PUBLIC_URL=%s\nYOURWIKI_PORT=%s\nYOURWIKI_DRIVE_TRANSPORT=%s\n' "$public_url" "$port" "$drive_transport" >> "$temporary"
  printf "YOURWIKI_RCLONE_DATA='%s'\nYOURWIKI_RCLONE_RUNTIME='%s'\n" "$rclone_data" "$rclone_runtime" >> "$temporary"
  if [ "$collabora_enabled" -eq 1 ]; then

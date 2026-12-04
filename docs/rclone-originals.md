@@ -11,6 +11,8 @@ Local storage contains the application database, keys, ACL/settings, independent
 - Local YourWiki version history disabled. The database prevents enabling local history together with direct-original mode. Cloud version history is unaffected.
 - A protected metadata backup, including encryption key, installation configuration and deployment environment.
 
+For the approved OnlyOffice/office-only policy and script exclusions, see [WK-01 cutover](wk01-rclone-cutover.md). The cutover is per connection and is not enabled by this storage mode.
+
 Native Google documents must complete the existing native-to-binary cutover before their local payload can be evicted. Unconfirmed or unavailable originals are retained.
 
 ## Activation

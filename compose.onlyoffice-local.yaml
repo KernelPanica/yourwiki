@@ -1,7 +1,19 @@
 # Isolated local test installation. Never combine with production Compose files.
 name: yourwiki-onlyoffice
+x-yourworkspace:
+  caching:
+    type: &cache-type ${YOURWIKI_CACHE_TYPE:-${YWS_CACHE_TYPE:-integrated}}
+    url: &cache-url ${YOURWIKI_CACHE_URL:-${YWS_CACHE_URL:-}}
+    url_file: &cache-url-file ${YOURWIKI_CACHE_URL_FILE:-${YWS_CACHE_URL_FILE:-}}
 x-app: &app
-  build: .
+  build:
+    context: .
+    args:
+      YOURWIKI_STORAGE_PROVIDERS: ${YOURWIKI_STORAGE_PROVIDERS:-local}
+      YOURWIKI_DRIVE_TRANSPORT: ${YOURWIKI_DRIVE_TRANSPORT:-api}
+      YWS_CACHE_TYPE: *cache-type
+      YWS_PALETTE: ${YOURWIKI_PALETTE:-${YWS_PALETTE:-olive}}
+      YWS_COLOR_MODE: ${YOURWIKI_COLOR_MODE:-${YWS_COLOR_MODE:-adaptive}}
   image: yourwiki:onlyoffice-local
   user: "10001:10001"
   volumes: [workspace:/data]
@@ -12,6 +24,9 @@ services:
     <<: *app
     command: [web]
     environment:
+      YWS_CACHE_TYPE: *cache-type
+      YWS_CACHE_URL: *cache-url
+      YWS_CACHE_URL_FILE: *cache-url-file
       YOURWIKI_PUBLIC_URL: http://127.0.0.1:3010
       YOURWIKI_OFFICE_ENGINE: onlyoffice
       ONLYOFFICE_URL: http://127.0.0.1:8082

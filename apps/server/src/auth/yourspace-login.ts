@@ -13,6 +13,9 @@ const stateCookie='yourwiki_yourspace_state';
 const localPath=(value:unknown)=>typeof value==='string'&&value.length<=2048&&/^\/(?![\/\\])/.test(value)&&!/[\x00-\x20\x7f\\]/.test(value)&&!value.startsWith('/api/')?value:'/';
 function cookie(request:FastifyRequest,name:string){const all=(request.headers.cookie??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(name+'='));return all.length===1?all[0].slice(name.length+1):'';}
 export function registerYourspaceLogin(app:FastifyInstance,db:Database,secrets:SecretConfigs,origin:string,config:YourspaceLoginOptions){
+ const configuredMax=process.env.YOURWIKI_SESSION_MAX_HOURS;
+ const maxHours=configuredMax===undefined?720:Number(configuredMax);
+ if(!Number.isSafeInteger(maxHours)||maxHours<1||maxHours>720)throw new Error('YOURWIKI_SESSION_MAX_HOURS must be an integer from 1 to 720');
  const oidc=new YourspaceOidc(config),callback=origin+'/api/auth/yourspace/callback',secure=origin.startsWith('https:');
  const stateHeader=(value:string,age:number)=>`${stateCookie}=${value}; Path=/api/auth/yourspace; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
  const inFlight=new Map<string,Promise<void>>();
@@ -58,7 +61,7 @@ export function registerYourspaceLogin(app:FastifyInstance,db:Database,secrets:S
    if(typeof context.verifier!=='string'||typeof context.nonce!=='string')throw new YourspaceError('invalid');
    const identity=await oidc.exchange(query.code,context.verifier,context.nonce,callback);
    const session=transaction(db,()=>{const user=provisionYourspaceUser(db,oidc.issuer,identity.subject,identity.profile);if(user.admin_role!=='member'&&!identity.mfa)throw new YourspaceError('mfa_required');
-    const hours=(db.prepare('SELECT session_hours FROM app_state WHERE id=1').get() as {session_hours:number}).session_hours;const lifetime=identity.refreshToken?Math.min(hours,12)*3600000:Math.floor(identity.expiresAt-Date.now());if(lifetime<1000)throw new YourspaceError('invalid');const value=createSession(db,user.id,Date.now(),lifetime);
+    const hours=(db.prepare('SELECT session_hours FROM app_state WHERE id=1').get() as {session_hours:number}).session_hours;const identityLifetime=identity.refreshToken?Math.min(hours,12)*3600000:Math.floor(identity.expiresAt-Date.now());const lifetime=Math.min(identityLifetime,maxHours*3600000);if(lifetime<1000)throw new YourspaceError('invalid');const value=createSession(db,user.id,Date.now(),lifetime);
     db.prepare('INSERT INTO yourspace_sessions VALUES(?,?,?,?,?)').run(tokenHash(value.token),oidc.issuer,identity.subject,secrets.encrypt({token:identity.accessToken,refresh:identity.refreshToken??'',nonce:context.nonce,expires:identity.expiresAt,mfa:identity.mfa}),Date.now());
     if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='administration_audit'").get())db.prepare('INSERT INTO administration_audit(actor_id,action,target,created_at) VALUES(?,?,?,?)').run(user.id,'login.yourspace',user.id,Date.now());
     if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='security_log'").get())db.prepare('INSERT INTO security_log(created_at,action,actor_id,subject_id,details) VALUES(?,?,?,?,?)').run(Date.now(),'login.yourspace',user.id,user.id,'{}');return value;

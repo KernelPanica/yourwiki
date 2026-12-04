@@ -1,0 +1,16 @@
+{
+  "name": "yourspace-card-acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test", "test:wiki": "playwright test wiki-fixture.spec.mjs wiki-cutover.spec.mjs",
+    "list": "playwright test --list",
+    "inventory": "node scripts/inventory.mjs",
+    "validate": "node scripts/inventory.mjs --check",
+    "report": "playwright show-report .private/report",
+    "plans": "node scripts/replay-plans.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

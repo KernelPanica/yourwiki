@@ -1,0 +1,7 @@
+{
+  "name": "yourworkspace-cache-driver",
+  "private": true,
+  "dependencies": {
+    "@redis/client": "6.4.0"
+  }
+}

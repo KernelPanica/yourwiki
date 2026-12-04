@@ -1,0 +1,3660 @@
+[
+  {
+    "id": "WK-01",
+    "title": "Хотфикс: YourWiki без дублей файлов",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "WK-01:AC1",
+        "text": "После переключения новые офисные копии не создаются; открытие и правка 20 документов не меняют число файлов на Диске",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC1",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC2",
+        "text": "После переключения гугл-документ, положенный в папку YourWiki, в YourWiki не появляется и не копируется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC2",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC3",
+        "text": "Участник без доступа к Диску открывает и правит офисный документ в YourWiki",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC3",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC4",
+        "text": "Документ, который участник создал в YourWiki, на Диске принадлежит аккаунту-владельцу Диска; в YourWiki его автором указан участник",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC4",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC5",
+        "text": "Правка в Collabora сохраняется в тот же файл на Диске; правка этого файла владельцем в Google Docs видна в YourWiki",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC5",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC6",
+        "text": "Одновременная правка в Collabora и Google Docs даёт конфликт, а не тихую перезапись",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC6",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC7",
+        "text": "Офисный файл, созданный владельцем копией шаблона в папке YourWiki, появляется в YourWiki без перезагрузки за ≤ 30 с (оценка, уточнить по замеру); файл вне папки не появляется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC7",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC8",
+        "text": "Дерево раздела из 1000 файлов ≤ 0,5 с; открытие на просмотр ≤ 1 с; созданный в YourWiki документ в дереве и открыт ≤ 1 с",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC8",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC9",
+        "text": "Запуск редактора по «Править» не медленнее замера «до»; если дольше 1 с — в отчёте замера причина и что ускорить",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC9",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC10",
+        "text": "До переключения гугл-оригиналы, YNAW и текущее копирование работают без изменений",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC10",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC11",
+        "text": "Инструмент переключения на тестовой папке обновляет существующие копии без новых файлов, создаёт офисный файл для оригинала без копии, пропускает таблицы из описи скриптов и убирает их копии из YourWiki; отчёт показывает расхождения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC11",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC12",
+        "text": "Кэш на сервере не превышает лимит из настроек",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC12",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      },
+      {
+        "id": "WK-01:AC13",
+        "text": "После перезапуска сервиса изменения, сделанные на Диске за время простоя, появляются в YourWiki",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-01:AC13",
+        "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+      }
+    ],
+    "demo": {
+      "text": "Замер до → файл из шаблона на Диске появляется в YourWiki → правка в YourWiki видна в Google Docs → прогон переключения на тестовой папке → новый гугл-документ в папке больше не копируется и не появляется → замер после.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › WK-01:DEMO",
+      "reason": "Requires disposable Google Drive owner folder, OnlyOffice, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive"
+    }
+  },
+  {
+    "id": "WK-02",
+    "title": "API состояния документа для YourTask",
+    "supplementalTests": [
+      "metadata fixture",
+      "anonymous text/metadata rejection"
+    ],
+    "criteria": [
+      {
+        "id": "WK-02:AC1",
+        "text": "Переименование в YourWiki сразу видно в ответе API",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-02:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-02:AC2",
+        "text": "Документ в корзине отдаётся как «в корзине», после восстановления — снова «есть»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-02:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-02:AC3",
+        "text": "Запрос доступа доходит до тех, кто выдаёт права на раздел в YourWiki",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-02:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-02:AC4",
+        "text": "Текст документа без доступа не отдаётся",
+        "status": "passed-local",
+        "automation": "implemented",
+        "test": "specs/wiki-fixture.spec.mjs › WK-02:AC04",
+        "reason": "Local isolated fixture passed; see evidence/wk/browser.txt"
+      },
+      {
+        "id": "WK-02:AC5",
+        "text": "Ответ о состоянии документа — до 0,5 с (текст для помощника в этот порог не входит)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-02:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Ссылка в тикете → переименование → удаление в корзину → восстановление → запрос доступа.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › WK-02:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "WK-03",
+    "title": "Приглашение в YourWiki по ссылке",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "WK-03:AC1",
+        "text": "Админ создаёт одну ссылку на General + Game Design с доступом «просмотр»; новый человек входит по ней и видит оба раздела и их подпапки, но не видит Core",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC2",
+        "text": "Лид без права «приглашать» на Directorate не может включить его в ссылку",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC3",
+        "text": "Ссылка с правом «правка» не создаётся автором, у которого только «просмотр»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC4",
+        "text": "Режим «После одобрения»: вошедший не видит разделы, пока админ не нажал «Пустить»; автор ссылки получил уведомление",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC5",
+        "text": "Лимит 15: шестнадцатый вход получает «Попросите новое приглашение»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC6",
+        "text": "Истёкшая и отозванная ссылки не пускают и не показывают названия разделов",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC7",
+        "text": "Отзыв ссылки не забирает доступ у вошедших; «Снять доступ у всех вошедших» — забирает",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC8",
+        "text": "Участник с правкой в General, войдя по ссылке «просмотр», сохраняет правку",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC9",
+        "text": "Заблокированный аккаунт по ссылке не входит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC9",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC10",
+        "text": "Срок в проекте у нового участника считается с даты регистрации по ссылке",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC10",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC11",
+        "text": "Каждое создание, вход, одобрение и отзыв есть в журнале",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC11",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-03:AC12",
+        "text": "Ссылка открывается и проходит вход в Telegram на телефоне",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-03:AC12",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Админ создаёт ссылку на два раздела → кидает её в чат → новичок входит с телефона → админ одобряет → новичок видит разделы → админ отзывает ссылку → новый вход не проходит.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › WK-03:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "WK-04",
+    "title": "Обучение в YourWiki",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "WK-04:AC1",
+        "text": "Новый участник после первого входа заполняет профиль без помощи",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-04:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-04:AC2",
+        "text": "При первом документе без доступа подсказка объясняет «Запросить»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › WK-04:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "WK-04:AC3",
+        "text": "Подсказки выключаются одним нажатием и возвращаются в профиле",
+        "status": "passed-local",
+        "automation": "implemented",
+        "test": "specs/wiki-fixture.spec.mjs › WK-04:AC03",
+        "reason": "Local isolated fixture passed; see evidence/wk/browser.txt"
+      }
+    ],
+    "demo": {
+      "text": "Первый вход → профиль → документ без доступа → запрос.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › WK-04:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YS-01",
+    "title": "Аккаунт YourSpace: вход, привязка Google и восстановление пароля",
+    "supplementalTests": [
+      "local OIDC discovery",
+      "password form"
+    ],
+    "criteria": [
+      {
+        "id": "YS-01:AC1",
+        "text": "Новый участник регистрируется логином и паролем на устройстве, где Google недоступен, и входит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC1",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC2",
+        "text": "После первого входа предлагается привязать Google; без привязки работа доступна, суперадмин видит человека в списке непривязанных",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC2",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC3",
+        "text": "Участник с привязанным Google входит через Google без пароля",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC3",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC4",
+        "text": "Попытка привязать Google-аккаунт, уже привязанный к другому участнику, отклоняется с понятным сообщением",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC4",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC5",
+        "text": "«Забыли пароль» присылает ссылку и на корпоративную, и на личную почту; повторно и через 30 минут ссылка не срабатывает",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC5",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC6",
+        "text": "Форма отвечает одинаково для существующего и несуществующего адреса; после лимита попыток — блокировка на время",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC6",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC7",
+        "text": "Суперадмин выдаёт ссылку на смену пароля участнику без доступа к почте; действие есть в журнале безопасности",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC7",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC8",
+        "text": "После смены пароля сессии на других устройствах завершены, на почту пришло уведомление",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC8",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC9",
+        "text": "Админ не входит без второй проверки; код восстановления срабатывает один раз",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC9",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC10",
+        "text": "Тестовый клиент, собранный по описанию из техдоки, входит аккаунтом YourSpace; деактивированный участник им не входит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC10",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      },
+      {
+        "id": "YS-01:AC11",
+        "text": "Участник с привязанным Google не получает доступа к папке YourWiki на Диске",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-01:AC11",
+        "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+      }
+    ],
+    "demo": {
+      "text": "Регистрация без Google → привязка Google → выход → «Забыли пароль» → новый пароль по ссылке из почты → вход через Google → суперадмин открывает список непривязанных.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YS-01:DEMO",
+      "reason": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent"
+    }
+  },
+  {
+    "id": "YS-02",
+    "title": "Профиль участника и общий каталог",
+    "supplementalTests": [
+      "profile/directory fixture"
+    ],
+    "criteria": [
+      {
+        "id": "YS-02:AC1",
+        "text": "Импорт таблицы участников прошёл, в отчёте нет неразобранных строк",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC2",
+        "text": "Статус участия после импорта совпадает с таблицей активных участников; расхождения перечислены в отчёте",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC3",
+        "text": "Участник правит свои контакты, но не роль и не статус",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC4",
+        "text": "Чужой телефон без маски не отдаётся ни в интерфейсе, ни через API",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC5",
+        "text": "Деактивация закрывает вход аккаунтом YourSpace и отдаёт событие каталога",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC6",
+        "text": "API каталога описан в техдоке",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC7",
+        "text": "Срок в проекте показывается как «1 г 8 мес» и стоит на месте у заблокированного аккаунта",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-02:AC8",
+        "text": "Смена контактной почты не ломает вход; логины Gitea и Perforce и доступность сохраняются и отдаются API каталога",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-02:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Импорт таблицы → профиль глазами участника и глазами ПМа → деактивация.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YS-02:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YS-03",
+    "title": "Напоминания о днях рождения из каталога",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YS-03:AC1",
+        "text": "Участник меняет дату рождения в профиле — бот напоминает по новой дате, таблицу никто не правит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-03:AC2",
+        "text": "Новый участник, заведённый в каталоге, попадает в напоминания без правки таблицы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-03:AC3",
+        "text": "Ушедшему или деактивированному участнику напоминание не приходит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-03:AC4",
+        "text": "Ключ бота не получает телефон, почту и другие поля профиля",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-03:AC5",
+        "text": "После отзыва ключа бот не читает каталог; его обращения видны в журнале безопасности",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YS-03:AC6",
+        "text": "Бот переключён в тот же день, когда команда начинает вести данные в профилях",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YS-03:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Участник меняет дату рождения в профиле → бот на тестовой дате присылает напоминание по новой дате → ключ бота не видит телефон.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YS-03:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-01",
+    "title": "Каркас, вход и API",
+    "supplementalTests": [
+      "anonymous ticket API rejection"
+    ],
+    "criteria": [
+      {
+        "id": "YT-01:AC1",
+        "text": "Проект запускается по README на чистой машине без ручной настройки базы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC2",
+        "text": "Миграции применяются на чистой базе, повторный запуск ничего не ломает",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC3",
+        "text": "Вход аккаунтом YourSpace по логину и паролю и через привязанный Google работает; админ входит со второй проверкой; сессию можно отозвать",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC4",
+        "text": "API отдаёт тестовое пространство; ошибки в едином формате",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC5",
+        "text": "Интерфейс переключается RU ↔ EN",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC6",
+        "text": "Автотесты запускаются на каждое изменение кода",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-01:AC7",
+        "text": "Первые ADR записаны",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-01:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Чистая установка → вход аккаунтом YourSpace → пустое пространство → переключение языка.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-01:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-02",
+    "title": "Оргструктура, пространства и измерения",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-02:AC1",
+        "text": "Заведены три фичекоманды и шесть колодцев с ПМами и лидами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-02:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-02:AC2",
+        "text": "Человек может состоять в двух командах и ни в одном колодце",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-02:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-02:AC3",
+        "text": "Смена лида в карточке колодца сохраняется после перезагрузки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-02:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-02:AC4",
+        "text": "Есть стартовые пространства «Дирекция», «Core», «Инфраструктура» и «Производство»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-02:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-02:AC5",
+        "text": "Админ создаёт измерение-список с множественным выбором без разработчика",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-02:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Суперадмин заводит команду Жабы, колодец ГД с лидом и человека в двух командах.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-02:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-03",
+    "title": "Люди из общего каталога",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-03:AC1",
+        "text": "Новый участник, заведённый в каталоге, сразу доступен для назначения в YourTask",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-03:AC2",
+        "text": "Смена Telegram в профиле YourWiki видна в карточке человека в YourTask",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-03:AC3",
+        "text": "Деактивация в YourWiki сразу закрывает вход в YourTask; история тикетов с его именем цела",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-03:AC4",
+        "text": "Его открытые тикеты появляются у ПМа в списке «без исполнителя»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-03:AC5",
+        "text": "ПМ не видит телефон и дату рождения участника без маски",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-03:AC6",
+        "text": "Отчёт сопоставления людей с каталогом без неразобранных строк",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-03:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Админ заводит человека в YourWiki → ПМ назначает его в YourTask → деактивация → вход закрыт, история цела.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-03:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-04",
+    "title": "Конструктор типов, полей, шаблонов и оценок",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-04:AC1",
+        "text": "Админ создаёт тип «Веха» с цветом, иконкой и своим полем без разработчика",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-04:AC2",
+        "text": "У стори можно завести два шаблона; предпросмотр показывает структуру каждого",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-04:AC3",
+        "text": "Рядом с оценкой M виден ориентир в днях из конвертера",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-04:AC4",
+        "text": "У стори две оценки — M и 6 дней; обе видны, свёртка родителя считается в выбранной шкале",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-04:AC5",
+        "text": "Ограничитель подчинения включается по пространству и выключен по умолчанию",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-04:AC6",
+        "text": "Стартовые типы и шаблоны есть сразу после установки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-04:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Админ создаёт тип «Веха», шаблон и свою шкалу оценки, открывает предпросмотр стори по шаблону «Стори».",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-04:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-05",
+    "title": "Статусные схемы и исходы",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-05:AC1",
+        "text": "Схемы стори, бага, задачи, эпика, цели и реквеста из R-5.1 есть после установки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-05:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-05:AC2",
+        "text": "Админ добавляет статус с категорией и признаком «ожидание», настраивает обязательное поле на входе",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-05:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-05:AC3",
+        "text": "Нельзя сохранить статус без категории и завершённый статус без исхода",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-05:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-05:AC4",
+        "text": "Правила переходов, отмены и переноса статуса при смене типа покрыты модульными тестами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-05:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Админ открывает схему стори, показывает категории и статусы-буферы, добавляет обязательное поле на входе в To Do.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-05:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-06",
+    "title": "Карточка тикета",
+    "supplementalTests": [
+      "ticket fixture UI/API",
+      "opt-in title/version conflict mutation"
+    ],
+    "criteria": [
+      {
+        "id": "YT-06:AC1",
+        "text": "Тикет создаётся по шаблону и открывается кликом по любой свободной части карточки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC2",
+        "text": "Все поля сохраняются и видны после перезагрузки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC3",
+        "text": "Ключи идут подряд и не переиспользуются (проверено тестом)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC4",
+        "text": "Некорректный Markdown не ломает страницу, скрипты в описании не выполняются",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC5",
+        "text": "Незаполненное обязательное поле блокирует переход с понятной ошибкой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC6",
+        "text": "Отменённый тикет получает исход «отменено»; архивный пропадает из выборок и возвращается с прежним статусом",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-06:AC7",
+        "text": "Две параллельные правки одного тикета не теряют данные молча",
+        "status": "pending",
+        "automation": "implemented-opt-in",
+        "test": "specs/local.spec.mjs › YT-06:AC7 @mutation",
+        "reason": "Requires explicit mutation opt-in and dedicated user/space/ticket fixture; runtime not executed"
+      },
+      {
+        "id": "YT-06:AC8",
+        "text": "Карточка с длинным названием и описанием остаётся удобной",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-06:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "ПМ создаёт стори по шаблону «Стори» → заполняет поля и чеклист → назначает двух исполнителей → двигает статус → отменяет другую стори с причиной.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-06:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-07",
+    "title": "История, комментарии и упоминания",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-07:AC1",
+        "text": "Каждая правка полей, статуса, людей и дат видна во вкладке «Действия» с автором, временем, «было» и «стало»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-07:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-07:AC2",
+        "text": "Удаление участника из тикета не портит историю и не удаляет профиль",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-07:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-07:AC3",
+        "text": "API не даёт изменить или удалить запись журнала",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-07:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-07:AC4",
+        "text": "Из истории выгружается последовательность статусов тикета с датами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-07:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-07:AC5",
+        "text": "Упоминание человека и тикета в комментарии работает и ведёт по ссылке",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-07:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Несколько правок тикета → вкладка «Действия» → комментарий с упоминанием → задача из комментария.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-07:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-08",
+    "title": "Права, профили и видимость",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-08:AC1",
+        "text": "Участник Жаб правит тикет Жаб, но не меняет видимость и не удаляет чужой тикет в работе",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC2",
+        "text": "Лид ГД правит описание тикета стрима ГД в команде Хрюшки, но не меняет его исполнителя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC3",
+        "text": "Смена лида колодца в справочнике сразу переносит его права",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC4",
+        "text": "В режиме «только заголовок» посторонний видит название эпика, а запрос его содержимого через API получает отказ",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC5",
+        "text": "Профиль, собранный в конструкторе, выдаётся на ветку и работает",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC6",
+        "text": "«Смотреть как» показывает интерфейс глазами выбранной роли",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC7",
+        "text": "Тесты прав покрывают каждую строку R-5.2",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-08:AC8",
+        "text": "Суперадмин включает «Режим показа» с ролью «Участник»: API не отдаёт тикеты «Дирекции» ни в одном запросе, на экране плашка «Режим показа: Участник»; выключение возвращает полный доступ",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-08:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Продюсер скрывает содержимое эпика → смотрит как участник → видит только заголовок. Лид ГД правит тикет своего стрима в чужой команде.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-08:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-09",
+    "title": "Иерархия и дерево",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-09:AC1",
+        "text": "Дерево глубиной 6 уровней создаётся и отображается",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC2",
+        "text": "Тикет с двумя родителями виден под обоими и правится в одном месте",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC3",
+        "text": "Система отказывает, если тикет пытаются сделать своим предком",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC4",
+        "text": "«Обернуть в родителя»: три стори эпика переезжают под новый тикет, тот встаёт под эпик, история сохранена",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC5",
+        "text": "Самому верхнему тикету добавляется родитель выше",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC6",
+        "text": "Охват тикета с двумя целями среди предков равен 2",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC7",
+        "text": "Перенос ветки из 50 тикетов выполняется одной операцией",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC8",
+        "text": "Из тикета онбординга в «Core» одной строкой создаётся ребёнок «Договор» в «Дирекции» — без перехода и модального окна",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC9",
+        "text": "Участник «Core» видит у онбординга строку «Связанный тикет недоступен»; ключ и название договора не видны ни в карточке, ни в дереве, ни через API",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC9",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-09:AC10",
+        "text": "Созданный ребёнок или родитель появляется в дереве и в карточке исходного тикета в пределах R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-09:AC10",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Эпик со стори → вставка уровня между ними → тикет получает второго родителя → над эпиком появляется цель.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-09:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-10",
+    "title": "Свёртки",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-10:AC1",
+        "text": "Первый ребёнок ушёл в работу → эпик в In Progress, в истории пометка «свёртка»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC2",
+        "text": "Все дети закрыты → на эпике флаг, сам эпик не закрыт; ребёнка вернули в работу → эпик тоже",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC3",
+        "text": "Общий ребёнок двигает обоих родителей",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC4",
+        "text": "Эпик с тремя детьми и двумя самостоятельными пунктами чеклиста показывает верный процент; ребёнок из чеклиста не считается дважды",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC5",
+        "text": "Отменённый ребёнок не тянет прогресс вниз",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC6",
+        "text": "Даты родителя = самое раннее начало и самый поздний конец детей; ручные даты хранятся отдельно, расхождение подсвечено",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC7",
+        "text": "Пересчёт после правки дерева из 1 000 тикетов укладывается в R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-10:AC8",
+        "text": "Ребёнок в другом пространстве двигает свёртку родителя; смотрящий без доступа к ребёнку видит итоговый прогресс, но не видит самого ребёнка",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-10:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Эпик с детьми → один уходит в работу → все закрыты → флаг «закрыть?» → ПМ закрывает эпик.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-10:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-11",
+    "title": "Номер в потоке",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-11:AC1",
+        "text": "Вставка стори перед 1.3 даёт ей 1.3, бывшая 1.3 становится 1.4, номера её детей пересчитаны",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-11:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-11:AC2",
+        "text": "В истории сдвинутых тикетов строка «номер 1.3 → 1.4, вставлен AOS-…», уведомлений нет",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-11:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-11:AC3",
+        "text": "У тикета с двумя родителями в карточке два номера",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-11:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-11:AC4",
+        "text": "Ссылки по ключу после пересчёта ведут на те же тикеты",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-11:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-11:AC5",
+        "text": "Пересчёт дерева из 1 000 тикетов укладывается в R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-11:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Поток из 10 задач → вставка двух в середину → номера пересчитаны, ссылки целы.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-11:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-12",
+    "title": "Связи и ссылки",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-12:AC1",
+        "text": "«Блокирует» видна с обеих сторон и меняется на «связан с» одним действием",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC2",
+        "text": "Удаление связи не удаляет тикеты",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC3",
+        "text": "Баг связывается со стори как «вызван» и не становится ребёнком",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC4",
+        "text": "Переименование документа в YourWiki меняет название ссылки в тикете",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC5",
+        "text": "Документ, удалённый в YourWiki, показывается в тикете как «в корзине»; «Открыть оригинал» виден только тому, у кого есть доступ в источнике, и ведёт в исходный сервис",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC6",
+        "text": "Пользователь без доступа к документу видит «нет доступа» и кнопку «Запросить»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC7",
+        "text": "Ссылка на внешний сайт показывает заголовок страницы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-12:AC8",
+        "text": "Связь «связан с» между тикетом «Core» и тикетом «Дирекции» видна участнику «Core» строкой «Связанный тикет недоступен», без ключа и названия",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-12:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Стори блокирует другую → баг «вызван» стори → ссылка на ГДД в YourWiki с живым названием → пользователь без доступа запрашивает его.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-12:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-13",
+    "title": "Вложения",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-13:AC1",
+        "text": "Видео прикрепляется, проигрывается в карточке и вставляется в описание",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC2",
+        "text": "Файл больше лимита или запрещённого типа отклоняется понятной ошибкой до начала загрузки — без 413 и таймаутов",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC3",
+        "text": "Загрузка большого видео после обрыва связи продолжается с места обрыва",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC4",
+        "text": "Файл с подменённым расширением отклоняется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC5",
+        "text": "Прямая ссылка на файл без прав на тикет возвращает отказ",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC6",
+        "text": "Админ меняет лимит без перезапуска системы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-13:AC7",
+        "text": "Загрузка и удаление вложения видны в истории",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-13:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Загрузка видео и скриншота → вставка в описание → попытка загрузить слишком большой файл.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-13:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-14",
+    "title": "Корзина и удаление",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-14:AC1",
+        "text": "Удалённый тикет восстанавливается из корзины со всеми связями",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-14:AC2",
+        "text": "При удалении эпика система спрашивает про детей; по умолчанию дети остаются без этой связи",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-14:AC3",
+        "text": "parentTrace() находит всех бывших детей; «Связать заново» привязывает их одним действием",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-14:AC4",
+        "text": "После очистки корзины след и ключ сохраняются, ключ не выдаётся снова",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-14:AC5",
+        "text": "Участник не удаляет чужой тикет в работе; лид удаляет тикет своего стрима, ПМ получает уведомление",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-14:AC6",
+        "text": "Досрочная очистка доступна только суперадмину",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-14:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Удаление эпика → «оставить детей» → восстановление из корзины. Второй сценарий: окончательное удаление и пересвязка детей по следу.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-14:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-15",
+    "title": "TQL и поиск",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-15:AC1",
+        "text": "Каждый пример из R-5.3 возвращает ожидаемый результат",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC2",
+        "text": "Запрос, собранный чипами, переключается в текст и обратно без изменений",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC3",
+        "text": "Ошибка в тексте подсвечена с понятной подсказкой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC4",
+        "text": "Скрытые от пользователя тикеты не попадают в результат и счётчики",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC5",
+        "text": "Поиск по 100 000 тикетов укладывается в R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC6",
+        "text": "Общий фильтр, сохранённый ПМом, открывается у участника",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-15:AC7",
+        "text": "В «Режиме показа» поиск не находит тикеты, скрытые от выбранной роли",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-15:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Лид собирает чипами «стрим = ГД или колодец исполнителя = ГД» → переключает в текст → сохраняет для всех.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-15:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-16",
+    "title": "Доска и зоны",
+    "supplementalTests": [
+      "board fixture UI"
+    ],
+    "criteria": [
+      {
+        "id": "YT-16:AC1",
+        "text": "Доска Жаб и доска лида ГД — одна сущность с разными фильтрами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC2",
+        "text": "У нового пользователя есть личная доска «Мои задачи» с его тикетами в работе и в очереди",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC3",
+        "text": "Шапка Discovery / Delivery / Done разворачивается до зон и статусов и сворачивается обратно; у других пользователей доска не меняется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC4",
+        "text": "Перетаскивание стори в «Производство» предлагает выбрать Creation или Implementation",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC5",
+        "text": "Баг нельзя бросить в «Проработку», где у него нет статусов; причина объяснена",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC6",
+        "text": "Статус без зоны попадает в «Не сопоставлено» с предупреждением",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC7",
+        "text": "Просроченная карточка заметна не только по цвету",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC8",
+        "text": "Доска с 500 активными карточками открывается в пределах R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-16:AC9",
+        "text": "Изменения другого пользователя появляются без перезагрузки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-16:AC9",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Рабочий поток из 15–20 реальных задач: создание → перенос по зонам → детализация шапки → завершение.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-16:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-17",
+    "title": "Дорожки, чипы и ссылка на доску",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-17:AC1",
+        "text": "Лид ГД видит дорожки по всем командам и «Без фичекоманды» и выключает чип «Жабы» без перехода",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-17:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-17:AC2",
+        "text": "Тикет с двумя родителями стоит в двух дорожках, счётчик колонки считает его один раз",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-17:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-17:AC3",
+        "text": "Ссылка на доску открывает у коллеги те же фильтр, чипы и дорожки в пределах его прав",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-17:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-17:AC4",
+        "text": "Срочная дорожка по фильтру priority = Urgent держится сверху",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-17:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-17:AC5",
+        "text": "Состояние чипов сохраняется после перезагрузки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-17:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Доска лида ГД → дорожки по командам → выключение чипа → дорожки по стриму → ссылка коллеге.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-17:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-18",
+    "title": "Уведомления в колокольчике",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-18:AC1",
+        "text": "Наблюдатель получает событие о смене статуса и новом комментарии",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-18:AC2",
+        "text": "Упомянутый в комментарии получает уведомление со ссылкой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-18:AC3",
+        "text": "Массовая правка 30 тикетов даёт одно уведомление на получателя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-18:AC4",
+        "text": "Отключённый в профиле вид событий не приходит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-18:AC5",
+        "text": "Тестовый адаптер очереди получает те же события, что колокольчик",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-18:AC6",
+        "text": "В «Режиме показа» уведомление о тикете «Дирекции» не всплывает и не видно в колокольчике",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-18:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "ПМ меняет статус → у наблюдателя загорается колокольчик → массовая правка → одно сгруппированное уведомление.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-18:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-19",
+    "title": "WIP-лимиты и перегруз",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-19:AC1",
+        "text": "Зона с лимитом 3 и четырьмя карточками показывает «4 / 3» и красный заголовок",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC2",
+        "text": "Человек в двух командах считается по сумме; тикеты в статусах «ожидание» не считаются",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC3",
+        "text": "Стори в Test считается у всех её исполнителей и тестировщика",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC4",
+        "text": "Баннер видят только сам человек, его ПМы и лиды; админ — панель; остальные не видят ни баннера, ни плашек",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC5",
+        "text": "Трое перегруженных — один баннер с перечнем по тяжести; больше трети команды — текст «Перегружена команда»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC6",
+        "text": "В режиме запрета назначение на перегруженного не проходит; админ обходит запрет с причиной в истории",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC7",
+        "text": "Уведомление о перегрузе приходит один раз на вход и не повторяется в течение дня",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC7",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-19:AC8",
+        "text": "overloaded() в TQL находит тикеты перегруженных",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-19:AC8",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Перегружаем двух людей → баннеры у ПМа и лида, у остальных ничего → включаем запрет → попытка назначения → обход админом.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-19:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-20",
+    "title": "Клоны, дубли и массовые операции",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-20:AC1",
+        "text": "Клон стори с детьми создаётся одним действием и связан «клонирован из»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-20:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-20:AC2",
+        "text": "После слияния ключ дубля открывает главный тикет; комментарии и старые номера обоих сохранены",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-20:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-20:AC3",
+        "text": "Массовая смена родителя у 40 тикетов проходит одной операцией и видна в истории каждого",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-20:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-20:AC4",
+        "text": "Ошибка на одном тикете отменяет весь пакет с понятной причиной",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-20:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-20:AC5",
+        "text": "Без права «Массовые операции» множественные действия недоступны",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-20:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Два дубля → слияние → ключ дубля ведёт на главный. Выделение 20 карточек → смена родителя.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-20:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-21",
+    "title": "Шаблоны досок и пространств, закреплённые ссылки",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-21:AC1",
+        "text": "Новая фичекоманда получает доску из шаблона в один клик, фильтр уже на её команду",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-21:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-21:AC2",
+        "text": "Новое пространство из шаблона получает типы, схемы и доски",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-21:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-21:AC3",
+        "text": "Правка шаблона не трогает уже созданные доски",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-21:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-21:AC4",
+        "text": "Закреплённая ссылка на ГДД видна в навигации пространства (желательно)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-21:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Создаём команду «Тестовая» → доска из шаблона → закрепляем ГДД.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-21:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-22",
+    "title": "Опции статусов, стартовая настройка и теги",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-22:AC1",
+        "text": "После установки условия входа и роли из R-5.1 уже настроены; админ меняет условие входа в To Do без разработчика",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-22:AC2",
+        "text": "Стори в Test показывает, что ждёт тестировщика; тестировщик получил уведомление без сообщения в чате",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-22:AC3",
+        "text": "В статусе с заморозкой описание не правится напрямую; «Изменить требования» с причиной пишется в историю и уведомляет исполнителей",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-22:AC4",
+        "text": "Любой участник создаёт новый тег; при вводе «веха» подсказывается существующий «Веха»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-22:AC5",
+        "text": "Админ сливает два тега, тикеты обоих получают один тег",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-22:AC6",
+        "text": "Доска переключает сортировку колонки со срока на ручную",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-22:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Админ меняет условие входа → стори проходит статусы с подсказкой, чего ждёт статус → заморозка и «Изменить требования» → слияние тегов.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-22:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-23",
+    "title": "Баги из теста и доработка без возвратов",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-23:AC1",
+        "text": "QA создаёт баг из стори в Test, заполнив два поля; владелец фичи получает уведомление с тремя кнопками решения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-23:AC2",
+        "text": "«До приёмки» назначает баг исполнителям стори, у них он вверху «Моих задач»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-23:AC3",
+        "text": "«Позже» не мешает принять стори; баг остаётся в Backlog со связью со стори",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-23:AC4",
+        "text": "Стори с багом без решения или «до приёмки» не переводится в Done; сообщение называет эти баги",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-23:AC5",
+        "text": "«Не прошло» без комментария недоступно; с комментарием счётчик кругов доработки увеличивается на 1, статус бага не меняется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-23:AC6",
+        "text": "Стори можно перевести из Creation Done сразу в Done, если тест не нужен",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-23:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Стори в Test → «Нашёл проблему» → ГД жмёт «До приёмки» → у кодера блок доработки → «Исправлено» → «Не прошло» → второй круг → баг закрыт → стори в Done.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-23:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-24",
+    "title": "Общие задачи нескольких команд",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-24:AC1",
+        "text": "Общий билд с частями в Жабах и Хрюшках виден на обеих досках в дорожке «Общие»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-24:AC2",
+        "text": "involvedTeams обновляется сам, когда появляется часть в Ящерах",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-24:AC3",
+        "text": "Координатор меняет срок билда; ПМ Жаб правит только часть Жаб",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-24:AC4",
+        "text": "В счётчиках и WIP общий билд считается один раз",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-24:AC5",
+        "text": "Билд уходит «в работу», когда первая команда взяла свою часть, и предлагает закрыться, когда закрыты все части",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-24:AC6",
+        "text": "ПМы участвующих команд получают уведомление о переносе срока билда",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-24:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Координатор создаёт билд → кнопкой создаёт части для трёх команд → билд на досках всех трёх → одна команда закрыла часть → прогресс билда вырос.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-24:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-25",
+    "title": "Отсутствия как тикеты",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-25:AC1",
+        "text": "Участник заводит себе отпуск на 18–22.11 одной формой; ПМ и лид получают уведомление",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-25:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-25:AC2",
+        "text": "Посторонний видит «Отсутствие: Арт·2, 18–22.11» без причины",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-25:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-25:AC3",
+        "text": "Отпуск не попадает в WIP и не виден на доске команды",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-25:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-25:AC4",
+        "text": "Запрос type = Absence and assignee = me() находит мои отсутствия",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-25:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Участник заводит отпуск → ПМ получает уведомление → посторонний видит отпуск без причины.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-25:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-26",
+    "title": "Ctrl+K и горячие клавиши",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-26:AC1",
+        "text": "Ctrl+K → «AOS-418» → открыт тикет",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-26:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-26:AC2",
+        "text": "Создание тикета и смена статуса доступны без мыши",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-26:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-26:AC3",
+        "text": "Список клавиш открывается по «?»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-26:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-26:AC4",
+        "text": "Тикет с заполненным старым номером находится по нему через Ctrl+K",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-26:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-26:AC5",
+        "text": "Ctrl+K → «+ ребёнок» создаёт ребёнка открытого тикета одной строкой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-26:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Работа с тикетом только с клавиатуры: найти, создать, сменить статус.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-26:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-27",
+    "title": "Базовая безопасность",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-27:AC1",
+        "text": "Чек-лист OWASP ASVS уровня 1 пройден, отчёт приложен к карточке",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-27:AC2",
+        "text": "HTTP перенаправляется на HTTPS, заголовок HSTS выставлен",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-27:AC3",
+        "text": "Резервная копия без ключа не читается",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-27:AC4",
+        "text": "Выдача прав, экспорт и окончательное удаление видны в журнале безопасности; обычный пользователь его не видит",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-27:AC5",
+        "text": "Сборка падает при критичной уязвимости в зависимостях",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-27:AC6",
+        "text": "«Выйти на всех устройствах» завершает все сессии",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-27:AC6",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Отчёт ASVS → журнал безопасности после выдачи прав и экспорта → выход на всех устройствах.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-27:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-28",
+    "title": "Подсказки новичку и инструкция",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-28:AC1",
+        "text": "Новый пользователь при первом открытии доски своей команды видит подсказки на её реальных карточках и создаёт первый тикет без помощи",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-28:AC1",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-28:AC2",
+        "text": "Админ меняет подсказку «Как у нас» к статусу без разработчика; подсказки про механику не ссылаются на наш регламент",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-28:AC2",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-28:AC3",
+        "text": "Отключённые подсказки не появляются и включаются в профиле",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-28:AC3",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-28:AC4",
+        "text": "Инструкция открывается из интерфейса на языке пользователя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-28:AC4",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      },
+      {
+        "id": "YT-28:AC5",
+        "text": "Человек, не участвовавший в разработке, по инструкции настраивает доску команды",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-28:AC5",
+        "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+      }
+    ],
+    "demo": {
+      "text": "Новичок впервые открывает доску команды → подсказки на его доске → создаёт тикет → выключает подсказки.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-28:DEMO",
+      "reason": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion"
+    }
+  },
+  {
+    "id": "YT-29",
+    "title": "Импорт из Taiga и роадмап-таблицы",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-29:AC1",
+        "text": "Тестовый экспорт Taiga импортируется без ручной правки базы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC1",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC2",
+        "text": "Повторный импорт не создаёт дублей",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC2",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC3",
+        "text": "Число тикетов, комментариев и вложений сверено автоматически, расхождения — в отчёте",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC3",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC4",
+        "text": "Выборочная сверка 30 тикетов не находит потерь обязательных полей",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC4",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC5",
+        "text": "Отсутствующие из роадмап-таблицы стали тикетами «Отсутствие»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC5",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC6",
+        "text": "Тикет со старым номером «General #57» находится поиском по этому номеру",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC6",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC7",
+        "text": "Строки роадмап-таблицы получили даты и оценку с пометкой «уточнить»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC7",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC8",
+        "text": "Тикеты Directorate и Рэднек Сенситив лежат в «Дирекции», Core — в «Core», Infra — в «Инфраструктуре», остальные — в «Производстве»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC8",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC9",
+        "text": "Карточки Roadmap стали эпиками; их связи со стори перенесены или перечислены в отчёте",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC9",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-29:AC10",
+        "text": "Тикеты Архив Narrative и Архив 2D в архиве с причиной «не размечено»; Hypotheses и Production перенесены так, как решила Катя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-29:AC10",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      }
+    ],
+    "demo": {
+      "text": "Импорт копии всех проектов Taiga → отчёт → сравнение пяти тикетов из разных проектов в Taiga и YourTask.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-29:DEMO",
+      "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+    }
+  },
+  {
+    "id": "YT-30",
+    "title": "Бэкапы, восстановление и нагрузка",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-30:AC1",
+        "text": "Тестовое восстановление из копии на чистый сервер укладывается в 4 часа",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-30:AC1",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-30:AC2",
+        "text": "Нагрузочный тест подтверждает цели R-3.4 или фиксирует отклонения с планом",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-30:AC2",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-30:AC3",
+        "text": "Обновление версии по инструкции проходит без потери данных",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-30:AC3",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-30:AC4",
+        "text": "Предупреждение о заканчивающемся месте приходит админу",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-30:AC4",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      },
+      {
+        "id": "YT-30:AC5",
+        "text": "Админ, не участвовавший в разработке, разворачивает обновление и восстанавливает копию по документации",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-30:AC5",
+        "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+      }
+    ],
+    "demo": {
+      "text": "Удаляем тестовую базу → восстанавливаем из копии → показываем отчёт нагрузочного теста.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-30:DEMO",
+      "reason": "Requires disposable import/restore infrastructure and measured load/recovery evidence"
+    }
+  },
+  {
+    "id": "YT-31",
+    "title": "MVP Gate: переезд с Taiga",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YT-31:AC1",
+        "text": "Чек-лист Gate закрыт, решение о переезде принял продюсер",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-31:AC1",
+        "reason": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence"
+      },
+      {
+        "id": "YT-31:AC2",
+        "text": "Финальный импорт выполнен, в отчёте нет неразобранных расхождений",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-31:AC2",
+        "reason": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence"
+      },
+      {
+        "id": "YT-31:AC3",
+        "text": "Все команды работают в YourTask; Taiga — только чтение",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-31:AC3",
+        "reason": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence"
+      },
+      {
+        "id": "YT-31:AC4",
+        "text": "Замечания пилота исправлены или заведены тикетами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YT-31:AC4",
+        "reason": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence"
+      }
+    ],
+    "demo": {
+      "text": "Итоги пилотной недели и отчёт финального импорта.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YT-31:DEMO",
+      "reason": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence"
+    }
+  },
+  {
+    "id": "YD-01",
+    "title": "Гант: просмотр",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-01:AC1",
+        "text": "Гант открывается с любой доски и показывает ту же выборку",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC2",
+        "text": "Строки группируются по родителю так же, как группы роадмап-таблицы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC3",
+        "text": "Тикет без дат с оценкой M показан полосой-оценкой нужной длины",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC4",
+        "text": "Конфликт (заблокированный начинается раньше конца блокирующего) подсвечен",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC5",
+        "text": "Эпик «только заголовок» у постороннего — одна полоса без детей",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC6",
+        "text": "Гант на 500 строк открывается в пределах R-3.4",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC6",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC7",
+        "text": "«Сводный роадмап» показывает эпики «Производства» и «Инфраструктуры» на одном Ганте; участник дирекции видит там и тикеты «Дирекции», остальные — нет",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC7",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-01:AC8",
+        "text": "В «Режиме показа» сводный роадмап не показывает тикетов «Дирекции» даже суперадмину",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-01:AC8",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Роадмап маркетинга на Ганте: группы, зависимости, просрочка.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-01:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-02",
+    "title": "Гант: правка и автосдвиг",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-02:AC1",
+        "text": "Перетаскивание полосы меняет даты тикета; правка видна в карточке, на доске и в истории",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-02:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-02:AC2",
+        "text": "С автосдвигом сдвиг блокирующего на 3 дня двигает цепочку; без него — только подсвечивает конфликт",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-02:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-02:AC3",
+        "text": "Пакет автосдвига откатывается одним действием",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-02:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-02:AC4",
+        "text": "Новая задача создаётся прямо в строке под нужным родителем",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-02:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-02:AC5",
+        "text": "Без права менять сроки полоса не перетаскивается",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-02:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "ПМ сдвигает задачу → цепочка едет за ней → откат одним действием.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-02:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-03",
+    "title": "Базовый план и критический путь",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-03:AC1",
+        "text": "Снимок «План на ноябрь» сохраняется и показывается под полосами",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC2",
+        "text": "Отклонение от плана видно в днях у каждой строки и родителя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC3",
+        "text": "Критический путь выделяется и пересчитывается при сдвиге",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC4",
+        "text": "Правка дат не меняет сохранённый снимок",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC5",
+        "text": "Тикет, срок которого двигали дважды, показывает «срок сдвигали 2 раза, +4 дн»; фильтр «только сдвинутые» оставляет его на Ганте",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC6",
+        "text": "Факт начала и конца берётся из истории статусов, даже если поля дат не заполнены",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC6",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-03:AC7",
+        "text": "Переключатель «Отклонения» выключается и запоминается для человека",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-03:AC7",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "План на месяц → сдвиг двух задач → отклонения и новый критический путь.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-03:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-04",
+    "title": "Отсутствия и риски на Ганте",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-04:AC1",
+        "text": "Отпуск Арт·2 18–22.11 виден строкой на Ганте; счётчик «отсутствующие» в эти дни — 1",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-04:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-04:AC2",
+        "text": "Тикет Арт·2 с датами 17–21.11 получает флаг риска; тикет, который он блокирует, — тоже",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-04:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-04:AC3",
+        "text": "Загрузка Арт·2 в эти дни — 0 при норме 3",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-04:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-04:AC4",
+        "text": "Посторонний видит «нет на месте» без причины",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-04:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Отпуск → строка на Ганте → риск на задаче → список рисков ПМа.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-04:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-05",
+    "title": "Метрики потока",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-05:AC1",
+        "text": "ПМ выбирает период, тип и два статуса и получает воспроизводимое время перехода и 85-й перцентиль",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-05:AC2",
+        "text": "DLT и PCT за период совпадают с ручным расчётом на 10 тикетах",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-05:AC3",
+        "text": "DCT сравнивает две выборки (например, команда до и после пилота)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-05:AC4",
+        "text": "CBR учитывает баги с исходом «не исправляем» и показывается отдельно по багам «после Done»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-05:AC5",
+        "text": "Дашборд показывает «M по факту 4–9 дней в 85% случаев» и предлагает обновить конвертер; обновляет человек",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-05:AC6",
+        "text": "Тикеты с неполной историей после импорта не искажают метрики",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-05:AC6",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Метрики Жаб за квартал: DLT, PCT, перцентили и CBR.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-05:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-06",
+    "title": "Дашборды и загрузка людей",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-06:AC1",
+        "text": "Виджеты «Количество задач по статусам» и «Задачи по ответственным» повторяют графики роадмап-таблицы без ручного ввода",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-06:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-06:AC2",
+        "text": "Загрузка по дням учитывает отсутствия и нормы",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-06:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-06:AC3",
+        "text": "Виджет не показывает и не считает скрытые от зрителя тикеты",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-06:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-06:AC4",
+        "text": "Дашборд сохраняется для пространства и открывается у коллег",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-06:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Дашборд ПМа Жаб: статусы, люди, просрочки, загрузка на две недели.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-06:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-07",
+    "title": "Переход с роадмап-таблицы",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-07:AC1",
+        "text": "Каждый пункт чек-листа закрыт в YourDash",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-07:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-07:AC2",
+        "text": "Неделю ПМы ведут роадмап только в YourDash, без возврата к таблице",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-07:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-07:AC3",
+        "text": "Роадмап-таблица переведена в режим только чтения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-07:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Роадмап на Ганте рядом с замороженной таблицей.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-07:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-08",
+    "title": "Обучение в YourDash",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-08:AC1",
+        "text": "При первом открытии Ганта подсказка про перетаскивание показывается на тикетах самого человека",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-08:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-08:AC2",
+        "text": "Пустой дашборд объясняет, как начать",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-08:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-08:AC3",
+        "text": "Подсказки выключаются одним нажатием и возвращаются в профиле",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-08:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "ПМ впервые открывает Гант → подсказки на его тикетах → пустой дашборд → первый виджет.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-08:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-09",
+    "title": "Тепловая карта активности",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-09:AC1",
+        "text": "Человек с задачей в Creation — «активен»; без тикетов в работе — «нет активной задачи»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC2",
+        "text": "ПМ с эпиком в работе без действий за день — «ведёт эпик»; с комментарием в тикете эпика — «активен»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC3",
+        "text": "Стори без дат начала и конца считается по истории статусов; будущих дней на карте нет",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC4",
+        "text": "День отсутствия показан как «отсутствует», а не как простой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC5",
+        "text": "Ушедший участник показан «не в команде» с даты ухода",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC6",
+        "text": "ПМ Жаб видит только людей Жаб; участник — только свою строку",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC6",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-09:AC7",
+        "text": "Карта на 120 человек за квартал открывается до 2 с",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-09:AC7",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Карта Жаб за месяц → клик по пустой клетке → тикеты дня → фильтр по колодцу.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-09:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "YD-10",
+    "title": "Справочник участников",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "YD-10:AC1",
+        "text": "Все колонки текущей таблицы участников на месте, данные совпадают с импортом YS-02",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC1",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-10:AC2",
+        "text": "Лид ГД видит только людей колодца ГД и не видит телефон и дату рождения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC2",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-10:AC3",
+        "text": "Суперадмин видит всех и все поля",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC3",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-10:AC4",
+        "text": "Экспорт недоступен без права; с правом — запись в журнале",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC4",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-10:AC5",
+        "text": "Возраст считается из даты рождения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC5",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      },
+      {
+        "id": "YD-10:AC6",
+        "text": "Колонка «В команде» — срок в проекте «1 г 8 мес»; у заблокированных заморожен с даты блокировки",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › YD-10:AC6",
+        "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+      }
+    ],
+    "demo": {
+      "text": "Лид открывает справочник → фильтр по городу → переход в профиль YourWiki → суперадмин выгружает таблицу.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › YD-10:DEMO",
+      "reason": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending"
+    }
+  },
+  {
+    "id": "AI-01",
+    "title": "Конструктор правил и авто-задачи",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-01:AC1",
+        "text": "Правило «стори в Test → задача QA по шаблону» создаётся без разработчика и срабатывает",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-01:AC2",
+        "text": "Правило раз в 3 месяца создаёт в «Дирекции» тикет «Акт ГПХ: человек, период» со списком его закрытых тикетов за период",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-01:AC3",
+        "text": "Пробный прогон показывает, что изменится, ничего не меняя",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-01:AC4",
+        "text": "Цепочка правил, запускающих друг друга, останавливается на лимите с записью в журнале",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC4",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-01:AC5",
+        "text": "Правило не делает того, на что у его автора нет прав",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC5",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-01:AC6",
+        "text": "В истории тикета видно «сделано правилом X»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-01:AC6",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Собираем два правила — по событию и по расписанию — и смотрим журнал срабатываний.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-01:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-02",
+    "title": "Модель и адаптер помощника",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-02:AC1",
+        "text": "Отчёт сравнения кандидатов на реальных протоколах приложен к карточке, модель выбрана",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-02:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-02:AC2",
+        "text": "Модель работает на отдельной машине; трекер не замедляется во время разбора",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-02:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-02:AC3",
+        "text": "Смена модели в адаптере не требует правок помощника",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-02:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-02:AC4",
+        "text": "Проверка сети подтверждает, что данные не уходят наружу",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-02:AC4",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-02:AC5",
+        "text": "Запрос без права «Запускать помощника» отклоняется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-02:AC5",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Один протокол через две модели-кандидата и сравнение результатов.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-02:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-03",
+    "title": "План изменений: применение и откат",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-03:AC1",
+        "text": "Запрос «перенеси все стори Жаб про HUD под эпик AOS-230» даёт план с ключами и названиями",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-03:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-03:AC2",
+        "text": "Снятый в плане пункт не применяется",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-03:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-03:AC3",
+        "text": "Пакет из 30 изменений применяется целиком или не применяется вовсе",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-03:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-03:AC4",
+        "text": "Откат возвращает все 30 тикетов в прежнее состояние",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-03:AC4",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-03:AC5",
+        "text": "Пункты без прав помечены и не применяются",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-03:AC5",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Запрос → план → правка → применение → откат.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-03:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-04",
+    "title": "Разбор протокола из YourWiki",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-04:AC1",
+        "text": "На пяти реальных протоколах помощник находит не меньше 80% решений, проверенных ПМом (оценка; порог уточняем в AI-02)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-04:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-04:AC2",
+        "text": "Неоднозначное сопоставление вызывает вопрос, а не угадывание",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-04:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-04:AC3",
+        "text": "Документ, к которому у пользователя нет доступа, не читается",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-04:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-04:AC4",
+        "text": "Каждый изменённый тикет ссылается на протокол",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-04:AC4",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Протокол планёрки → план изменений → применение.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-04:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-05",
+    "title": "Массовые операции помощником",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-05:AC1",
+        "text": "«Найди дубли в эпике AOS-201» даёт список пар с объяснением",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-05:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-05:AC2",
+        "text": "«Перевяжи бывших детей удалённого AOS-199 к AOS-240» использует след и даёт план",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-05:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-05:AC3",
+        "text": "Все операции проходят через план и откатываются",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-05:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Поиск дублей → слияние через план → перевязка по следу.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-05:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-06",
+    "title": "Рекомендация родителя",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-06:AC1",
+        "text": "На выборке из 50 тикетов верный родитель чаще всего попадает в тройку подсказок (порог фиксируем на пилоте)",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-06:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-06:AC2",
+        "text": "Подсказки появляются не дольше чем за 2 секунды и не блокируют создание",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-06:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-06:AC3",
+        "text": "Скрытые от пользователя тикеты не предлагаются",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-06:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Создание стори без родителя → подсказка → принятие одним кликом.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-06:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "AI-07",
+    "title": "Автоприменение",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "AI-07:AC1",
+        "text": "Без настройки план всегда ждёт подтверждения",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-07:AC1",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-07:AC2",
+        "text": "Включённое автоприменение работает только для выбранных операций и в пределах лимита",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-07:AC2",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      },
+      {
+        "id": "AI-07:AC3",
+        "text": "Автоприменённый пакет откатывается так же, как подтверждённый",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › AI-07:AC3",
+        "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+      }
+    ],
+    "demo": {
+      "text": "Включаем автоприменение для перепривязки → запрос → пакет применён сам → откат.",
+      "status": "pending",
+      "test": "specs/cards.spec.mjs › AI-07:DEMO",
+      "reason": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks"
+    }
+  },
+  {
+    "id": "NX-01",
+    "title": "Почта и подписки на фильтр",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-01:AC1",
+        "text": "Подписка на фильтр шлёт письмо о новых тикетах в выборке",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-01:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-01:AC2",
+        "text": "Окно 15 минут и утренняя сводка работают так же, как в колокольчике",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-01:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-01:AC3",
+        "text": "Скрытые от получателя тикеты в письма не попадают",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-01:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-02",
+    "title": "Telegram-бот",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-02:AC1",
+        "text": "Telegram привязывается к аккаунту YourSpace после входа",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-02:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-02:AC2",
+        "text": "Уведомления идут по тем же правилам, что и в колокольчике",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-02:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-02:AC3",
+        "text": "Создание тикета и смена статуса из бота проверяют права",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-02:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-03",
+    "title": "Git: Gitea и Perforce",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-03:AC1",
+        "text": "Коммит Gitea с AOS-N появляется во вкладке тикета со ссылкой",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-03:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-03:AC2",
+        "text": "Ченджлист Perforce с AOS-N появляется там же",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-03:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-03:AC3",
+        "text": "Смена статуса по ключевому слову проверяет права автора коммита",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-03:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-04",
+    "title": "Спринты",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-04:AC1",
+        "text": "Спринт включается на доске, не меняя схем статусов",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-04:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-04:AC2",
+        "text": "Незакрытые тикеты при закрытии спринта переносятся по выбору",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-04:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-04:AC3",
+        "text": "Итог спринта — выборка для YourDash",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-04:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-05",
+    "title": "Табличное представление",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-05:AC1",
+        "text": "Таблица строится по тому же фильтру TQL, что и доска",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-05:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-05:AC2",
+        "text": "Правка ячейки проверяет права и пишется в историю",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-05:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-05:AC3",
+        "text": "500 строк открываются ≤2 с",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-05:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-06",
+    "title": "Старение карточки",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-06:AC1",
+        "text": "Порог в днях настраивается на пространство",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-06:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-06:AC2",
+        "text": "Статусы «ожидание» стареют по отдельному порогу или не стареют",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-06:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-06:AC3",
+        "text": "Функция TQL находит «старые» тикеты",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-06:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-07",
+    "title": "Форма баг-репорта для плейтестов",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-07:AC1",
+        "text": "Отправка формы создаёт баг в выбранном пространстве по шаблону «Баг»",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-07:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-07:AC2",
+        "text": "Вложения подчиняются лимитам",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-07:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-07:AC3",
+        "text": "Форма не открывает доступа к трекеру",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-07:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  },
+  {
+    "id": "NX-08",
+    "title": "Мобильное приложение",
+    "supplementalTests": [],
+    "criteria": [
+      {
+        "id": "NX-08:AC1",
+        "text": "Вход аккаунтом YourSpace, права те же, что в вебе",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-08:AC1",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-08:AC2",
+        "text": "Ядро функций работает на iOS и Android",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-08:AC2",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      },
+      {
+        "id": "NX-08:AC3",
+        "text": "До старта заведена отдельная стори на каждый продукт",
+        "status": "pending",
+        "automation": "pending",
+        "test": "specs/cards.spec.mjs › NX-08:AC3",
+        "reason": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation"
+      }
+    ],
+    "demo": null
+  }
+]

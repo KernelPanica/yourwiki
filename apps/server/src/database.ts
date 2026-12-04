@@ -1,3 +1,4 @@
+import {providerNames,supportsDriveMounts} from './providers/installed-providers.ts';
 import {performance} from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync } from 'node:fs';
@@ -45,6 +46,15 @@ export function openDatabase(path: string): Database {
     const marker = db.pragma('application_id', { simple: true });
     if ((tables.length || marker !== 0 || db.pragma('user_version', { simple: true }) !== 0) && marker !== applicationId) {
       throw new Error('Refusing to modify a foreign or legacy database');
+    }
+    if (tables.some(table => (table as {name:string}).name === 'provider_connections')) {
+      const connected = db.prepare('SELECT DISTINCT provider FROM provider_connections WHERE enabled=1').all() as {provider:string}[];
+      const missing = connected.filter(row => !providerNames.some(name => name === row.provider));
+      if (missing.length) throw new Error('Storage drivers required by this workspace: ' + missing.map(row => row.provider).join(', '));
+    }
+    if (!supportsDriveMounts && tables.some(table => (table as {name:string}).name === 'rclone_drive_mounts')) {
+      const mount = db.prepare('SELECT 1 FROM rclone_drive_mounts m JOIN provider_connections p ON p.id=m.connection_id WHERE p.enabled=1 LIMIT 1').get();
+      if (mount) throw new Error('This workspace requires the Google Drive rclone transport');
     }
     db.pragma('foreign_keys = ON');
     db.pragma('busy_timeout = 5000');

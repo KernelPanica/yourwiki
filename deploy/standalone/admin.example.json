@@ -1,0 +1,7 @@
+{
+  "publicUrl": "https://wiki.example.org",
+  "username": "admin",
+  "displayName": "Administrator",
+  "issuer": "https://id.example.org/realms/team",
+  "subject": "exact-stable-sub-from-identity-provider"
+}

@@ -1,0 +1,161 @@
+{
+  "local": {
+    "label": "Папка сервера|Server folder",
+    "fields": [
+      {
+        "key": "root",
+        "label": "Корневая папка на сервере|Root folder on server",
+        "placeholder": "/srv/wiki-files"
+      }
+    ]
+  },
+  "github": {
+    "label": "GitHub",
+    "fields": [
+      {
+        "key": "repository",
+        "label": "Репозиторий|Repository",
+        "placeholder": "owner/repository"
+      },
+      {
+        "key": "branch",
+        "label": "Ветка|Branch",
+        "placeholder": "main"
+      },
+      {
+        "key": "root",
+        "label": "Папка в репозитории|Repository folder",
+        "optional": true
+      },
+      {
+        "key": "token",
+        "label": "Токен доступа|Access token",
+        "secret": true
+      }
+    ]
+  },
+  "onedrive": {
+    "label": "OneDrive",
+    "fields": [
+      {
+        "key": "root",
+        "label": "ID корневой папки|Root folder ID"
+      },
+      {
+        "key": "client_id",
+        "label": "ID приложения|Client ID"
+      },
+      {
+        "key": "client_secret",
+        "label": "Секрет приложения|Client secret",
+        "secret": true
+      },
+      {
+        "key": "refresh_token",
+        "label": "Токен обновления|Refresh token",
+        "secret": true
+      },
+      {
+        "key": "drive_id",
+        "label": "ID диска|Drive ID",
+        "optional": true
+      },
+      {
+        "key": "access_token",
+        "label": "Токен доступа|Access token",
+        "secret": true,
+        "optional": true
+      }
+    ]
+  },
+  "sftp": {
+    "label": "SFTP",
+    "fields": [
+      {
+        "key": "host",
+        "label": "Сервер|Host"
+      },
+      {
+        "key": "port",
+        "label": "Порт|Port",
+        "number": true,
+        "placeholder": "22",
+        "optional": true
+      },
+      {
+        "key": "root",
+        "label": "Корневая папка|Root folder",
+        "placeholder": "/files"
+      },
+      {
+        "key": "username",
+        "label": "Пользователь|Username"
+      },
+      {
+        "key": "host_key",
+        "label": "Ключ сервера|Host key"
+      },
+      {
+        "key": "password",
+        "label": "Пароль|Password",
+        "secret": true,
+        "optional": true
+      },
+      {
+        "key": "private_key",
+        "label": "Закрытый ключ|Private key",
+        "secret": true,
+        "optional": true
+      },
+      {
+        "key": "key_passphrase",
+        "label": "Пароль ключа|Key passphrase",
+        "secret": true,
+        "optional": true
+      }
+    ]
+  },
+  "smb": {
+    "label": "SMB",
+    "fields": [
+      {
+        "key": "host",
+        "label": "Сервер|Host"
+      },
+      {
+        "key": "port",
+        "label": "Порт|Port",
+        "number": true,
+        "placeholder": "445",
+        "optional": true
+      },
+      {
+        "key": "share",
+        "label": "Общий ресурс|Share"
+      },
+      {
+        "key": "root",
+        "label": "Корневая папка|Root folder",
+        "optional": true
+      },
+      {
+        "key": "username",
+        "label": "Пользователь|Username"
+      },
+      {
+        "key": "domain",
+        "label": "Домен|Domain",
+        "optional": true
+      },
+      {
+        "key": "password",
+        "label": "Пароль|Password",
+        "secret": true
+      }
+    ]
+  },
+  "google": {
+    "label": "Google Drive",
+    "fields": []
+  }
+}

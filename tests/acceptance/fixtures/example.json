@@ -1,0 +1,18 @@
+{
+  "spacePersonId": "REPLACE-dedicated-acceptance-user-id",
+  "wikiDocumentId": "REPLACE-document-in-acceptance-folder",
+  "wikiDocumentTitle": "acceptance-local document",
+  "taskKey": "REPLACE-ticket-key",
+  "taskTitle": "acceptance-local ticket",
+  "boardId": "REPLACE-board-id",
+  "boardName": "acceptance-local board",
+  "mutation": {
+    "namespace": "acceptance-local",
+    "userId": "REPLACE-dedicated-user-id",
+    "spaceId": "REPLACE-isolated-space-id",
+    "ticketKey": "REPLACE-ticket-key"
+  },
+  "wikiReadOnlyDocumentId": "REPLACE-reader-document-id",
+  "wikiMutationUserId": "REPLACE-dedicated-wiki-user-id",
+  "spaceOrdinaryMember": true
+}

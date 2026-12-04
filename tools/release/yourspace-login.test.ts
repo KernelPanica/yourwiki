@@ -38,6 +38,18 @@ async function fixture(t:any){
  }
  return {app,db,start,secrets,refreshCalls:()=>refreshCalls,calls:()=>calls,set:(value:{subject?:string;status?:number;claims?:Record<string,unknown>;header?:Record<string,unknown>;info?:Record<string,unknown>})=>{subject=value.subject??subject;status=value.status??status;overrides=value.claims??{};header=value.header;if(value.info)infoOverrides=value.info;}};
 }
+test('installation limit caps the issued login cookie and persisted session', async t=>{
+ const old=process.env.YOURWIKI_SESSION_MAX_HOURS;
+ process.env.YOURWIKI_SESSION_MAX_HOURS='1';
+ t.after(()=>{if(old===undefined)delete process.env.YOURWIKI_SESSION_MAX_HOURS;else process.env.YOURWIKI_SESSION_MAX_HOURS=old;});
+ const f=await fixture(t),flow=await f.start();
+ const start=Date.now();
+ const response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ assert.equal(response.statusCode,303);
+ assert.match(String(response.headers['set-cookie']),/Max-Age=3600/i);
+ const row=f.db.prepare('SELECT expires_at FROM sessions').get() as {expires_at:number};
+ assert.ok(row.expires_at>=start+3600000 && row.expires_at<=Date.now()+3600000);
+});
 test('independent YourSpace logins remain concurrent and account UI revokes one local binding',async t=>{
  const f=await fixture(t);
  async function login(){const flow=await f.start(),r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.statusCode,303,r.body);return String(r.headers['set-cookie']).split(',').find(x=>x.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];}

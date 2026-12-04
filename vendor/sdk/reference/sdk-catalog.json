@@ -81,14 +81,40 @@
     },
     {
       "name": "@yourworkspace/tokens",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "entryPoints": [
         ".",
         "./styles.css",
         "./fonts/raleway-cyrillic.ttf",
-        "./fonts/raleway-cyrillic-italic.ttf"
+        "./fonts/raleway-cyrillic-italic.ttf",
+        "./palettes",
+        "./materialize"
       ],
       "exports": [
+        {
+          "name": "brandPalette",
+          "kind": "value"
+        },
+        {
+          "name": "installationProfile",
+          "kind": "value"
+        },
+        {
+          "name": "paletteAttribute",
+          "kind": "value"
+        },
+        {
+          "name": "resolvePalette",
+          "kind": "value"
+        },
+        {
+          "name": "selectedColorMode",
+          "kind": "value"
+        },
+        {
+          "name": "selectedPalette",
+          "kind": "value"
+        },
         {
           "name": "Theme",
           "kind": "type"
@@ -105,7 +131,7 @@
     },
     {
       "name": "@yourworkspace/ui",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "entryPoints": [
         ".",
         "./styles.css"
@@ -409,6 +435,7 @@
     "breadcrumbs.tsx",
     "confirm-action.tsx",
     "create-ticket.tsx",
+    "installation-profile.ts",
     "list-page.tsx",
     "markdown-field.tsx",
     "object-heading.tsx",

@@ -1,3 +1,4 @@
+import {providerNames} from './installed-providers.ts';
 import {connectionError as error,connectionId as opaque,connectionFields as record,connectionLabel as label,connectionIdentity,insertConnectionRecord} from './connection-records.ts';
 import {isDeepStrictEqual} from 'node:util';
 import {transaction,readTransaction,type Database} from '../database.ts';
@@ -46,7 +47,7 @@ export class ProviderConnections{
   this.event(id,before.revision+1,now);return {removed:true};
  }));}
  update(userId:string,id:string,input:UpdateConnection){return this.wrap(()=>transaction(this.db,()=>{
-  this.admin(userId);const before=this.current(id),value=record(input,['baseRevision','label','enabled','configPatch'],['baseRevision']);if(!Number.isSafeInteger(value.baseRevision)||Number(value.baseRevision)<1||value.label!==undefined&&!label(value.label)||value.enabled!==undefined&&typeof value.enabled!=='boolean')error();if(value.baseRevision!==before.revision)error('CONFLICT');let cipher:string|undefined;
+  this.admin(userId);const before=this.current(id);if(!providerNames.includes(before.provider))error('CONFIG_UNAVAILABLE');const value=record(input,['baseRevision','label','enabled','configPatch'],['baseRevision']);if(!Number.isSafeInteger(value.baseRevision)||Number(value.baseRevision)<1||value.label!==undefined&&!label(value.label)||value.enabled!==undefined&&typeof value.enabled!=='boolean')error();if(value.baseRevision!==before.revision)error('CONFLICT');let cipher:string|undefined;
   if(Object.hasOwn(value,'configPatch')){
    const stored=this.db.prepare('SELECT encrypted_config FROM provider_connections WHERE id=?').get(id) as {encrypted_config:string};let original:Record<string,unknown>;try{original=this.configs.decrypt(stored.encrypted_config);}catch{error('CONFIG_UNAVAILABLE');}
    const patch=this.configs.decrypt(this.configs.encrypt(value.configPatch as Record<string,unknown>));for(const field of identity)if(Object.hasOwn(patch,field)&&!isDeepStrictEqual(patch[field],original[field]))error('CONNECTION_IDENTITY_IMMUTABLE');if(Object.hasOwn(patch,'provider')&&patch.provider!==before.provider)error('CONNECTION_IDENTITY_IMMUTABLE');

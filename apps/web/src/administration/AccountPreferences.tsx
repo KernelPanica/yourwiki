@@ -1,8 +1,9 @@
+import {selectedColorMode} from '@yourworkspace/tokens/palettes';
 import {useEffect,useId,useRef,useState} from 'react';
 import UiIcon from '../UiIcon.tsx';
 import {GuidePreferences} from '../Onboarding.tsx';
 import {Notice,tr,useWorkspace} from './shared.tsx';
-import {applyPreferences,type Preferences} from '../preferences.ts';
+import {applyPreferences,installedTheme,type Preferences} from '../preferences.ts';
 import {languageFor} from '../i18n.ts';
 import LoadingSkeleton from '../LoadingSkeleton.tsx';
 import '../account-profile.css';
@@ -12,7 +13,7 @@ export default function AccountPreferences({csrf,onSessionLost}:{csrf:string;onS
  const s=useWorkspace<Preferences>('/api/account/preferences',onSessionLost);
  const [saved,setSaved]=useState(false),[draftAvatar,setDraftAvatar]=useState<string|null|undefined>(undefined);
  const file=useRef<HTMLInputElement|null>(null),saving=useRef(false),motionHint=useId();
- const p=s.value,theme=p?.theme,photo=draftAvatar===undefined?p?.avatar:draftAvatar;
+ const p=s.value,theme=installedTheme(p?.theme),photo=draftAvatar===undefined?p?.avatar:draftAvatar;
  useEffect(()=>{if(p)applyPreferences(p);},[p]);
  async function change(value:Partial<Preferences>){
   if(!p||saving.current)return;
@@ -49,14 +50,16 @@ export default function AccountPreferences({csrf,onSessionLost}:{csrf:string;onS
       {(['auto','ru','en'] as const).map(language=><button key={language} type="button" lang={language==='auto'?undefined:language} aria-pressed={p.language===language} title={language==='auto'?tr('По браузеру','Browser language'):language==='ru'?'Русский':'English'} onClick={()=>{if(p.language!==language)void change({language});}}>{language==='auto'?tr('Авто','Auto'):language.toUpperCase()}</button>)}
      </div>
     </div>
-    <div className="account-profile-row account-profile-select">
+    {/* installed-theme-control:start */}
+    {String(selectedColorMode)==='adaptive'&&<div className="account-profile-row account-profile-select">
      <label htmlFor="account-theme">{tr('Оформление','Appearance')}</label>
      <select id="account-theme" value={theme} onChange={event=>{
       void change({theme:event.target.value as Preferences['theme']});
      }}>
       <option value="auto">{tr('Системная тема','System theme')}</option><option value="light">{tr('Светлая','Light')}</option><option value="dark">{tr('Тёмная','Dark')}</option><option value="terminal">{tr('Терминал (TUI)','Terminal (TUI)')}</option>
      </select>
-    </div>
+    </div>}
+    {/* installed-theme-control:end */}
     <div className="account-profile-row">
      <label className="account-profile-motion">
       <input className="account-profile-switch" type="checkbox" role="switch" aria-describedby={motionHint} checked={theme!=='terminal'&&!!p.animations} disabled={theme==='terminal'} onChange={event=>void change({animations:Number(event.target.checked)})}/>

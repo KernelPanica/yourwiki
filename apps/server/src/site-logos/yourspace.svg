@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-<rect width="32" height="32" rx="7" fill="var(--yws-brand-olive,#565449)"/>
-<g stroke="var(--yws-brand-cream,#FFFBF4)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect width="32" height="32" rx="7" fill="var(--yws-brand-tile,#565449)"/>
+<g stroke="var(--yws-brand-foreground,#FFFBF4)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="15" cy="17" r="7.5"/>
 <ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-35 16 16)"/>
-<circle cx="25.5" cy="8.5" r="2.5" fill="var(--yws-brand-olive,#565449)"/>
+<circle cx="25.5" cy="8.5" r="2.5" fill="var(--yws-brand-tile,#565449)"/>
 </g></svg>

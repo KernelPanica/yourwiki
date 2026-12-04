@@ -17,7 +17,13 @@ cleanup() { git worktree remove --force "$work" >/dev/null 2>&1 || true; }
 trap cleanup EXIT HUP INT TERM
 git worktree add --detach "$work" "$target"
 (cd "$work" && npm ci --ignore-scripts && npm --prefix apps/server ci && npm --prefix apps/web ci --ignore-scripts && npm --prefix apps/server run typecheck && npm --prefix apps/web run typecheck && npm --prefix apps/web run build)
-docker build -t "yourwiki:verified-$target" "$work"
+# Compose resolves the installation's .env/build arguments while the build context is the verified checkout.
+printf 'services:\n  web:\n    image: yourwiki:verified-%s\n' "$target" > "$work/update-image.yaml"
+if [ -f .env ]; then
+ docker compose --env-file "$PWD/.env" -f "$work/compose.yaml" -f "$work/update-image.yaml" build web
+else
+ docker compose -f "$work/compose.yaml" -f "$work/update-image.yaml" build web
+fi
 docker compose stop web provider conversion
 # Exclusive release lock makes an accidental second runtime/backup fail closed.
 docker compose run --rm maintenance backup "/backups/$backup_name"

@@ -27,3 +27,17 @@ Ctrl+Home и Ctrl+End переходят к началу и концу доку�
 Изменения сохраняются автоматически; «Сохранить сейчас» запускает сохранение вручную. Ориентируйтесь на состояние синхронизации: сохранение в локальную сессию ещё не означает запись в хранилище. При конфликте с оригиналом автоматическая запись останавливается; скачайте свою копию перед разрешением конфликта.
 
 Совместное редактирование, права доступа и восстановление после ошибок остаются общими для всех редакторов Yourwiki. Если провайдер или формат файла не может сохранить выбранное оформление, приложение сообщает об ошибке, чтобы правки не исчезли незаметно.
+
+## OnlyOffice и изменения оригинала в Google Drive
+
+Если фоновая проверка или сохранение обнаруживает другую версию оригинала, Yourwiki показывает предупреждение и блокирует запись из текущей офисной сессии. Редактор остаётся открытым, чтобы можно было скопировать правки, если это разрешено правами доступа. Выход из конфликтной сессии не запускает сохранение. Уведомление не исчезает от нового ввода в OnlyOffice; после проверки синхронизации документ нужно открыть заново.
+
+Потерянный ответ после отправки файла требует проверки результата. Если одновременно уже обнаружено расхождение версий, предупреждение показывается до завершения этой проверки; сетевой сбой проверки не отменяет предупреждение. Автоматически повторно записывать файл с неизвестным результатом нельзя. Обычная потеря ответа сама по себе не доказывает чужую правку.
+
+Проверки выполняются в фоне, поэтому предупреждение приходит после обнаружения изменения. rclone не предоставляет условную запись по версии: между проверкой и загрузкой остаётся окно гонки с внешним редактором. Для гарантированного исключения такого перезаписывания не редактируйте один оригинал одновременно через OnlyOffice и Google Drive.
+
+### OnlyOffice and external Google Drive edits
+
+When a background check or save detects a different original version, Yourwiki shows a warning and blocks writes from the current Office session. The editor stays open so you can copy your changes when permitted. Leaving a conflicted session does not trigger a save. Further typing cannot clear the warning; reopen the document after checking synchronization.
+
+An upload with an unknown outcome is checked by reading back the file, without another upload. A detected version conflict remains visible even if that check fails due to a network error. A lost acknowledgement alone does not prove an external edit. Detection runs in the background. rclone has no version-conditional write, so concurrent edits between the check and upload can still be overwritten; avoid editing the same original in OnlyOffice and Google Drive simultaneously.

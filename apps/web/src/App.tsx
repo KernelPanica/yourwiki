@@ -1,3 +1,4 @@
+import {installedTheme} from './preferences.ts';
 import {stylePreviewScrollbars} from './preview-scrollbars.ts';
 import FileInformation from './FileInformation.tsx';
 import DocumentBreadcrumbs from "./DocumentBreadcrumbs.tsx";
@@ -51,7 +52,7 @@ const authChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('you
 function preferredLanguage(){try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');if(p.language==='ru'||p.language==='en')return p.language as 'ru'|'en';}catch{}return languageFor(navigator.language);}
 const t=labels[preferredLanguage()];
 document.documentElement.lang=preferredLanguage();
-try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');document.documentElement.dataset.theme=p.theme==='terminal'?'auto':p.theme??'auto';document.documentElement.dataset.animations=p.animations?'on':'off';}catch{}
+try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');document.documentElement.dataset.theme=installedTheme(p.theme==='terminal'?'auto':p.theme);document.documentElement.dataset.animations=p.animations?'on':'off';}catch{}
 function navigate(path:string) {if(location.pathname!==path)window.dispatchEvent(new CustomEvent('yourwiki:navigate',{detail:path}));}
 function Link({href,children,...props}:{href:string;children:ReactNode;className?:string;'aria-current'?:'page'}) {
   return <a href={href} {...props} onClick={event=>{if(!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();navigate(href);}}}>{children}</a>;

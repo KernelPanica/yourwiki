@@ -1,0 +1,3844 @@
+[
+  {
+    "id": "WK-01",
+    "title": "Хотфикс: YourWiki без дублей файлов",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user and acceptance-<run> folder; disposable Google owner folder where source integration is required",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Замер до"
+      },
+      {
+        "step": 2,
+        "action": "файл из шаблона на Диске появляется в YourWiki"
+      },
+      {
+        "step": 3,
+        "action": "правка в YourWiki видна в Google Docs"
+      },
+      {
+        "step": 4,
+        "action": "прогон переключения на тестовой папке"
+      },
+      {
+        "step": 5,
+        "action": "новый гугл-документ в папке больше не копируется и не появляется"
+      },
+      {
+        "step": 6,
+        "action": "замер после."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "WK-01:AC1",
+        "expected": "После переключения новые офисные копии не создаются; открытие и правка 20 документов не меняют число файлов на Диске",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC2",
+        "expected": "После переключения гугл-документ, положенный в папку YourWiki, в YourWiki не появляется и не копируется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC3",
+        "expected": "Участник без доступа к Диску открывает и правит офисный документ в YourWiki",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC4",
+        "expected": "Документ, который участник создал в YourWiki, на Диске принадлежит аккаунту-владельцу Диска; в YourWiki его автором указан участник",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC5",
+        "expected": "Правка в Collabora сохраняется в тот же файл на Диске; правка этого файла владельцем в Google Docs видна в YourWiki",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC6",
+        "expected": "Одновременная правка в Collabora и Google Docs даёт конфликт, а не тихую перезапись",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC7",
+        "expected": "Офисный файл, созданный владельцем копией шаблона в папке YourWiki, появляется в YourWiki без перезагрузки за ≤ 30 с (оценка, уточнить по замеру); файл вне папки не появляется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC8",
+        "expected": "Дерево раздела из 1000 файлов ≤ 0,5 с; открытие на просмотр ≤ 1 с; созданный в YourWiki документ в дереве и открыт ≤ 1 с",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC9",
+        "expected": "Запуск редактора по «Править» не медленнее замера «до»; если дольше 1 с — в отчёте замера причина и что ускорить",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC10",
+        "expected": "До переключения гугл-оригиналы, YNAW и текущее копирование работают без изменений",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC11",
+        "expected": "Инструмент переключения на тестовой папке обновляет существующие копии без новых файлов, создаёт офисный файл для оригинала без копии, пропускает таблицы из описи скриптов и убирает их копии из YourWiki; отчёт показывает расхождения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC12",
+        "expected": "Кэш на сервере не превышает лимит из настроек",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-01:AC13",
+        "expected": "После перезапуска сервиса изменения, сделанные на Диске за время простоя, появляются в YourWiki",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires disposable Google Drive owner folder, Collabora, OAuth, rclone/copy-switch inventory, concurrent editors and before/after measurements; never run against live Drive",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/WK-01"
+    }
+  },
+  {
+    "id": "WK-02",
+    "title": "API состояния документа для YourTask",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user and acceptance-<run> folder; disposable Google owner folder where source integration is required",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Ссылка в тикете"
+      },
+      {
+        "step": 2,
+        "action": "переименование"
+      },
+      {
+        "step": 3,
+        "action": "удаление в корзину"
+      },
+      {
+        "step": 4,
+        "action": "восстановление"
+      },
+      {
+        "step": 5,
+        "action": "запрос доступа."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "WK-02:AC1",
+        "expected": "Переименование в YourWiki сразу видно в ответе API",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-02:AC2",
+        "expected": "Документ в корзине отдаётся как «в корзине», после восстановления — снова «есть»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-02:AC3",
+        "expected": "Запрос доступа доходит до тех, кто выдаёт права на раздел в YourWiki",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-02:AC4",
+        "expected": "Текст документа без доступа не отдаётся",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-02:AC5",
+        "expected": "Ответ о состоянии документа — до 0,5 с (текст для помощника в этот порог не входит)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/WK-02"
+    }
+  },
+  {
+    "id": "WK-03",
+    "title": "Приглашение в YourWiki по ссылке",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user and acceptance-<run> folder; disposable Google owner folder where source integration is required",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Админ создаёт ссылку на два раздела"
+      },
+      {
+        "step": 2,
+        "action": "кидает её в чат"
+      },
+      {
+        "step": 3,
+        "action": "новичок входит с телефона"
+      },
+      {
+        "step": 4,
+        "action": "админ одобряет"
+      },
+      {
+        "step": 5,
+        "action": "новичок видит разделы"
+      },
+      {
+        "step": 6,
+        "action": "админ отзывает ссылку"
+      },
+      {
+        "step": 7,
+        "action": "новый вход не проходит."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "WK-03:AC1",
+        "expected": "Админ создаёт одну ссылку на General + Game Design с доступом «просмотр»; новый человек входит по ней и видит оба раздела и их подпапки, но не видит Core",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC2",
+        "expected": "Лид без права «приглашать» на Directorate не может включить его в ссылку",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC3",
+        "expected": "Ссылка с правом «правка» не создаётся автором, у которого только «просмотр»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC4",
+        "expected": "Режим «После одобрения»: вошедший не видит разделы, пока админ не нажал «Пустить»; автор ссылки получил уведомление",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC5",
+        "expected": "Лимит 15: шестнадцатый вход получает «Попросите новое приглашение»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC6",
+        "expected": "Истёкшая и отозванная ссылки не пускают и не показывают названия разделов",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC7",
+        "expected": "Отзыв ссылки не забирает доступ у вошедших; «Снять доступ у всех вошедших» — забирает",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC8",
+        "expected": "Участник с правкой в General, войдя по ссылке «просмотр», сохраняет правку",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC9",
+        "expected": "Заблокированный аккаунт по ссылке не входит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC10",
+        "expected": "Срок в проекте у нового участника считается с даты регистрации по ссылке",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC11",
+        "expected": "Каждое создание, вход, одобрение и отзыв есть в журнале",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-03:AC12",
+        "expected": "Ссылка открывается и проходит вход в Telegram на телефоне",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/WK-03"
+    }
+  },
+  {
+    "id": "WK-04",
+    "title": "Обучение в YourWiki",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user and acceptance-<run> folder; disposable Google owner folder where source integration is required",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Первый вход"
+      },
+      {
+        "step": 2,
+        "action": "профиль"
+      },
+      {
+        "step": 3,
+        "action": "документ без доступа"
+      },
+      {
+        "step": 4,
+        "action": "запрос."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "WK-04:AC1",
+        "expected": "Новый участник после первого входа заполняет профиль без помощи",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-04:AC2",
+        "expected": "При первом документе без доступа подсказка объясняет «Запросить»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "WK-04:AC3",
+        "expected": "Подсказки выключаются одним нажатием и возвращаются в профиле",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/WK-04"
+    }
+  },
+  {
+    "id": "YS-01",
+    "title": "Аккаунт YourSpace: вход, привязка Google и восстановление пароля",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated ordinary member, separate administrator, local mail sink and local OIDC clients",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Регистрация без Google"
+      },
+      {
+        "step": 2,
+        "action": "привязка Google"
+      },
+      {
+        "step": 3,
+        "action": "выход"
+      },
+      {
+        "step": 4,
+        "action": "«Забыли пароль»"
+      },
+      {
+        "step": 5,
+        "action": "новый пароль по ссылке из почты"
+      },
+      {
+        "step": 6,
+        "action": "вход через Google"
+      },
+      {
+        "step": 7,
+        "action": "суперадмин открывает список непривязанных."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YS-01:AC1",
+        "expected": "Новый участник регистрируется логином и паролем на устройстве, где Google недоступен, и входит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC2",
+        "expected": "После первого входа предлагается привязать Google; без привязки работа доступна, суперадмин видит человека в списке непривязанных",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC3",
+        "expected": "Участник с привязанным Google входит через Google без пароля",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC4",
+        "expected": "Попытка привязать Google-аккаунт, уже привязанный к другому участнику, отклоняется с понятным сообщением",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC5",
+        "expected": "«Забыли пароль» присылает ссылку и на корпоративную, и на личную почту; повторно и через 30 минут ссылка не срабатывает",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC6",
+        "expected": "Форма отвечает одинаково для существующего и несуществующего адреса; после лимита попыток — блокировка на время",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC7",
+        "expected": "Суперадмин выдаёт ссылку на смену пароля участнику без доступа к почте; действие есть в журнале безопасности",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC8",
+        "expected": "После смены пароля сессии на других устройствах завершены, на почту пришло уведомление",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC9",
+        "expected": "Админ не входит без второй проверки; код восстановления срабатывает один раз",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC10",
+        "expected": "Тестовый клиент, собранный по описанию из техдоки, входит аккаунтом YourSpace; деактивированный участник им не входит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-01:AC11",
+        "expected": "Участник с привязанным Google не получает доступа к папке YourWiki на Диске",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "OAuth linking, recovery mail, MFA and cross-product sessions require dedicated test identities/manual provider consent",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YS-01"
+    }
+  },
+  {
+    "id": "YS-02",
+    "title": "Профиль участника и общий каталог",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated ordinary member, separate administrator, local mail sink and local OIDC clients",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Импорт таблицы"
+      },
+      {
+        "step": 2,
+        "action": "профиль глазами участника и глазами ПМа"
+      },
+      {
+        "step": 3,
+        "action": "деактивация."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YS-02:AC1",
+        "expected": "Импорт таблицы участников прошёл, в отчёте нет неразобранных строк",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC2",
+        "expected": "Статус участия после импорта совпадает с таблицей активных участников; расхождения перечислены в отчёте",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC3",
+        "expected": "Участник правит свои контакты, но не роль и не статус",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC4",
+        "expected": "Чужой телефон без маски не отдаётся ни в интерфейсе, ни через API",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC5",
+        "expected": "Деактивация закрывает вход аккаунтом YourSpace и отдаёт событие каталога",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC6",
+        "expected": "API каталога описан в техдоке",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC7",
+        "expected": "Срок в проекте показывается как «1 г 8 мес» и стоит на месте у заблокированного аккаунта",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-02:AC8",
+        "expected": "Смена контактной почты не ломает вход; логины Gitea и Perforce и доступность сохраняются и отдаются API каталога",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YS-02"
+    }
+  },
+  {
+    "id": "YS-03",
+    "title": "Напоминания о днях рождения из каталога",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated ordinary member, separate administrator, local mail sink and local OIDC clients",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Участник меняет дату рождения в профиле"
+      },
+      {
+        "step": 2,
+        "action": "бот на тестовой дате присылает напоминание по новой дате"
+      },
+      {
+        "step": 3,
+        "action": "ключ бота не видит телефон."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YS-03:AC1",
+        "expected": "Участник меняет дату рождения в профиле — бот напоминает по новой дате, таблицу никто не правит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-03:AC2",
+        "expected": "Новый участник, заведённый в каталоге, попадает в напоминания без правки таблицы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-03:AC3",
+        "expected": "Ушедшему или деактивированному участнику напоминание не приходит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-03:AC4",
+        "expected": "Ключ бота не получает телефон, почту и другие поля профиля",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-03:AC5",
+        "expected": "После отзыва ключа бот не читает каталог; его обращения видны в журнале безопасности",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YS-03:AC6",
+        "expected": "Бот переключён в тот же день, когда команда начинает вести данные в профилях",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YS-03"
+    }
+  },
+  {
+    "id": "YT-01",
+    "title": "Каркас, вход и API",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Чистая установка"
+      },
+      {
+        "step": 2,
+        "action": "вход аккаунтом YourSpace"
+      },
+      {
+        "step": 3,
+        "action": "пустое пространство"
+      },
+      {
+        "step": 4,
+        "action": "переключение языка."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-01:AC1",
+        "expected": "Проект запускается по README на чистой машине без ручной настройки базы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC2",
+        "expected": "Миграции применяются на чистой базе, повторный запуск ничего не ломает",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC3",
+        "expected": "Вход аккаунтом YourSpace по логину и паролю и через привязанный Google работает; админ входит со второй проверкой; сессию можно отозвать",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC4",
+        "expected": "API отдаёт тестовое пространство; ошибки в едином формате",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC5",
+        "expected": "Интерфейс переключается RU ↔ EN",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC6",
+        "expected": "Автотесты запускаются на каждое изменение кода",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-01:AC7",
+        "expected": "Первые ADR записаны",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-01"
+    }
+  },
+  {
+    "id": "YT-02",
+    "title": "Оргструктура, пространства и измерения",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Суперадмин заводит команду Жабы, колодец ГД с лидом и человека в двух командах."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-02:AC1",
+        "expected": "Заведены три фичекоманды и шесть колодцев с ПМами и лидами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-02:AC2",
+        "expected": "Человек может состоять в двух командах и ни в одном колодце",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-02:AC3",
+        "expected": "Смена лида в карточке колодца сохраняется после перезагрузки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-02:AC4",
+        "expected": "Есть стартовые пространства «Дирекция», «Core», «Инфраструктура» и «Производство»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-02:AC5",
+        "expected": "Админ создаёт измерение-список с множественным выбором без разработчика",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-02"
+    }
+  },
+  {
+    "id": "YT-03",
+    "title": "Люди из общего каталога",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Админ заводит человека в YourWiki"
+      },
+      {
+        "step": 2,
+        "action": "ПМ назначает его в YourTask"
+      },
+      {
+        "step": 3,
+        "action": "деактивация"
+      },
+      {
+        "step": 4,
+        "action": "вход закрыт, история цела."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-03:AC1",
+        "expected": "Новый участник, заведённый в каталоге, сразу доступен для назначения в YourTask",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-03:AC2",
+        "expected": "Смена Telegram в профиле YourWiki видна в карточке человека в YourTask",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-03:AC3",
+        "expected": "Деактивация в YourWiki сразу закрывает вход в YourTask; история тикетов с его именем цела",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-03:AC4",
+        "expected": "Его открытые тикеты появляются у ПМа в списке «без исполнителя»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-03:AC5",
+        "expected": "ПМ не видит телефон и дату рождения участника без маски",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-03:AC6",
+        "expected": "Отчёт сопоставления людей с каталогом без неразобранных строк",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-03"
+    }
+  },
+  {
+    "id": "YT-04",
+    "title": "Конструктор типов, полей, шаблонов и оценок",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Админ создаёт тип «Веха», шаблон и свою шкалу оценки, открывает предпросмотр стори по шаблону «Стори»."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-04:AC1",
+        "expected": "Админ создаёт тип «Веха» с цветом, иконкой и своим полем без разработчика",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-04:AC2",
+        "expected": "У стори можно завести два шаблона; предпросмотр показывает структуру каждого",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-04:AC3",
+        "expected": "Рядом с оценкой M виден ориентир в днях из конвертера",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-04:AC4",
+        "expected": "У стори две оценки — M и 6 дней; обе видны, свёртка родителя считается в выбранной шкале",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-04:AC5",
+        "expected": "Ограничитель подчинения включается по пространству и выключен по умолчанию",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-04:AC6",
+        "expected": "Стартовые типы и шаблоны есть сразу после установки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-04"
+    }
+  },
+  {
+    "id": "YT-05",
+    "title": "Статусные схемы и исходы",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Админ открывает схему стори, показывает категории и статусы-буферы, добавляет обязательное поле на входе в To Do."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-05:AC1",
+        "expected": "Схемы стори, бага, задачи, эпика, цели и реквеста из R-5.1 есть после установки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-05:AC2",
+        "expected": "Админ добавляет статус с категорией и признаком «ожидание», настраивает обязательное поле на входе",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-05:AC3",
+        "expected": "Нельзя сохранить статус без категории и завершённый статус без исхода",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-05:AC4",
+        "expected": "Правила переходов, отмены и переноса статуса при смене типа покрыты модульными тестами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-05"
+    }
+  },
+  {
+    "id": "YT-06",
+    "title": "Карточка тикета",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "ПМ создаёт стори по шаблону «Стори»"
+      },
+      {
+        "step": 2,
+        "action": "заполняет поля и чеклист"
+      },
+      {
+        "step": 3,
+        "action": "назначает двух исполнителей"
+      },
+      {
+        "step": 4,
+        "action": "двигает статус"
+      },
+      {
+        "step": 5,
+        "action": "отменяет другую стори с причиной."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-06:AC1",
+        "expected": "Тикет создаётся по шаблону и открывается кликом по любой свободной части карточки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC2",
+        "expected": "Все поля сохраняются и видны после перезагрузки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC3",
+        "expected": "Ключи идут подряд и не переиспользуются (проверено тестом)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC4",
+        "expected": "Некорректный Markdown не ломает страницу, скрипты в описании не выполняются",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC5",
+        "expected": "Незаполненное обязательное поле блокирует переход с понятной ошибкой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC6",
+        "expected": "Отменённый тикет получает исход «отменено»; архивный пропадает из выборок и возвращается с прежним статусом",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC7",
+        "expected": "Две параллельные правки одного тикета не теряют данные молча",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-06:AC8",
+        "expected": "Карточка с длинным названием и описанием остаётся удобной",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-06"
+    }
+  },
+  {
+    "id": "YT-07",
+    "title": "История, комментарии и упоминания",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Несколько правок тикета"
+      },
+      {
+        "step": 2,
+        "action": "вкладка «Действия»"
+      },
+      {
+        "step": 3,
+        "action": "комментарий с упоминанием"
+      },
+      {
+        "step": 4,
+        "action": "задача из комментария."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-07:AC1",
+        "expected": "Каждая правка полей, статуса, людей и дат видна во вкладке «Действия» с автором, временем, «было» и «стало»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-07:AC2",
+        "expected": "Удаление участника из тикета не портит историю и не удаляет профиль",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-07:AC3",
+        "expected": "API не даёт изменить или удалить запись журнала",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-07:AC4",
+        "expected": "Из истории выгружается последовательность статусов тикета с датами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-07:AC5",
+        "expected": "Упоминание человека и тикета в комментарии работает и ведёт по ссылке",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-07"
+    }
+  },
+  {
+    "id": "YT-08",
+    "title": "Права, профили и видимость",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Продюсер скрывает содержимое эпика"
+      },
+      {
+        "step": 2,
+        "action": "смотрит как участник"
+      },
+      {
+        "step": 3,
+        "action": "видит только заголовок. Лид ГД правит тикет своего стрима в чужой команде."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-08:AC1",
+        "expected": "Участник Жаб правит тикет Жаб, но не меняет видимость и не удаляет чужой тикет в работе",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC2",
+        "expected": "Лид ГД правит описание тикета стрима ГД в команде Хрюшки, но не меняет его исполнителя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC3",
+        "expected": "Смена лида колодца в справочнике сразу переносит его права",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC4",
+        "expected": "В режиме «только заголовок» посторонний видит название эпика, а запрос его содержимого через API получает отказ",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC5",
+        "expected": "Профиль, собранный в конструкторе, выдаётся на ветку и работает",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC6",
+        "expected": "«Смотреть как» показывает интерфейс глазами выбранной роли",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC7",
+        "expected": "Тесты прав покрывают каждую строку R-5.2",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-08:AC8",
+        "expected": "Суперадмин включает «Режим показа» с ролью «Участник»: API не отдаёт тикеты «Дирекции» ни в одном запросе, на экране плашка «Режим показа: Участник»; выключение возвращает полный доступ",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-08"
+    }
+  },
+  {
+    "id": "YT-09",
+    "title": "Иерархия и дерево",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Эпик со стори"
+      },
+      {
+        "step": 2,
+        "action": "вставка уровня между ними"
+      },
+      {
+        "step": 3,
+        "action": "тикет получает второго родителя"
+      },
+      {
+        "step": 4,
+        "action": "над эпиком появляется цель."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-09:AC1",
+        "expected": "Дерево глубиной 6 уровней создаётся и отображается",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC2",
+        "expected": "Тикет с двумя родителями виден под обоими и правится в одном месте",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC3",
+        "expected": "Система отказывает, если тикет пытаются сделать своим предком",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC4",
+        "expected": "«Обернуть в родителя»: три стори эпика переезжают под новый тикет, тот встаёт под эпик, история сохранена",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC5",
+        "expected": "Самому верхнему тикету добавляется родитель выше",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC6",
+        "expected": "Охват тикета с двумя целями среди предков равен 2",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC7",
+        "expected": "Перенос ветки из 50 тикетов выполняется одной операцией",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC8",
+        "expected": "Из тикета онбординга в «Core» одной строкой создаётся ребёнок «Договор» в «Дирекции» — без перехода и модального окна",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC9",
+        "expected": "Участник «Core» видит у онбординга строку «Связанный тикет недоступен»; ключ и название договора не видны ни в карточке, ни в дереве, ни через API",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-09:AC10",
+        "expected": "Созданный ребёнок или родитель появляется в дереве и в карточке исходного тикета в пределах R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-09"
+    }
+  },
+  {
+    "id": "YT-10",
+    "title": "Свёртки",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Эпик с детьми"
+      },
+      {
+        "step": 2,
+        "action": "один уходит в работу"
+      },
+      {
+        "step": 3,
+        "action": "все закрыты"
+      },
+      {
+        "step": 4,
+        "action": "флаг «закрыть?»"
+      },
+      {
+        "step": 5,
+        "action": "ПМ закрывает эпик."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-10:AC1",
+        "expected": "Первый ребёнок ушёл в работу → эпик в In Progress, в истории пометка «свёртка»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC2",
+        "expected": "Все дети закрыты → на эпике флаг, сам эпик не закрыт; ребёнка вернули в работу → эпик тоже",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC3",
+        "expected": "Общий ребёнок двигает обоих родителей",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC4",
+        "expected": "Эпик с тремя детьми и двумя самостоятельными пунктами чеклиста показывает верный процент; ребёнок из чеклиста не считается дважды",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC5",
+        "expected": "Отменённый ребёнок не тянет прогресс вниз",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC6",
+        "expected": "Даты родителя = самое раннее начало и самый поздний конец детей; ручные даты хранятся отдельно, расхождение подсвечено",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC7",
+        "expected": "Пересчёт после правки дерева из 1 000 тикетов укладывается в R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-10:AC8",
+        "expected": "Ребёнок в другом пространстве двигает свёртку родителя; смотрящий без доступа к ребёнку видит итоговый прогресс, но не видит самого ребёнка",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-10"
+    }
+  },
+  {
+    "id": "YT-11",
+    "title": "Номер в потоке",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Поток из 10 задач"
+      },
+      {
+        "step": 2,
+        "action": "вставка двух в середину"
+      },
+      {
+        "step": 3,
+        "action": "номера пересчитаны, ссылки целы."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-11:AC1",
+        "expected": "Вставка стори перед 1.3 даёт ей 1.3, бывшая 1.3 становится 1.4, номера её детей пересчитаны",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-11:AC2",
+        "expected": "В истории сдвинутых тикетов строка «номер 1.3 → 1.4, вставлен AOS-…», уведомлений нет",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-11:AC3",
+        "expected": "У тикета с двумя родителями в карточке два номера",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-11:AC4",
+        "expected": "Ссылки по ключу после пересчёта ведут на те же тикеты",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-11:AC5",
+        "expected": "Пересчёт дерева из 1 000 тикетов укладывается в R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-11"
+    }
+  },
+  {
+    "id": "YT-12",
+    "title": "Связи и ссылки",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Стори блокирует другую"
+      },
+      {
+        "step": 2,
+        "action": "баг «вызван» стори"
+      },
+      {
+        "step": 3,
+        "action": "ссылка на ГДД в YourWiki с живым названием"
+      },
+      {
+        "step": 4,
+        "action": "пользователь без доступа запрашивает его."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-12:AC1",
+        "expected": "«Блокирует» видна с обеих сторон и меняется на «связан с» одним действием",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC2",
+        "expected": "Удаление связи не удаляет тикеты",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC3",
+        "expected": "Баг связывается со стори как «вызван» и не становится ребёнком",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC4",
+        "expected": "Переименование документа в YourWiki меняет название ссылки в тикете",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC5",
+        "expected": "Документ, удалённый в YourWiki, показывается в тикете как «в корзине»; «Открыть оригинал» виден только тому, у кого есть доступ в источнике, и ведёт в исходный сервис",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC6",
+        "expected": "Пользователь без доступа к документу видит «нет доступа» и кнопку «Запросить»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC7",
+        "expected": "Ссылка на внешний сайт показывает заголовок страницы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-12:AC8",
+        "expected": "Связь «связан с» между тикетом «Core» и тикетом «Дирекции» видна участнику «Core» строкой «Связанный тикет недоступен», без ключа и названия",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-12"
+    }
+  },
+  {
+    "id": "YT-13",
+    "title": "Вложения",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Загрузка видео и скриншота"
+      },
+      {
+        "step": 2,
+        "action": "вставка в описание"
+      },
+      {
+        "step": 3,
+        "action": "попытка загрузить слишком большой файл."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-13:AC1",
+        "expected": "Видео прикрепляется, проигрывается в карточке и вставляется в описание",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC2",
+        "expected": "Файл больше лимита или запрещённого типа отклоняется понятной ошибкой до начала загрузки — без 413 и таймаутов",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC3",
+        "expected": "Загрузка большого видео после обрыва связи продолжается с места обрыва",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC4",
+        "expected": "Файл с подменённым расширением отклоняется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC5",
+        "expected": "Прямая ссылка на файл без прав на тикет возвращает отказ",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC6",
+        "expected": "Админ меняет лимит без перезапуска системы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-13:AC7",
+        "expected": "Загрузка и удаление вложения видны в истории",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-13"
+    }
+  },
+  {
+    "id": "YT-14",
+    "title": "Корзина и удаление",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Удаление эпика"
+      },
+      {
+        "step": 2,
+        "action": "«оставить детей»"
+      },
+      {
+        "step": 3,
+        "action": "восстановление из корзины. Второй сценарий: окончательное удаление и пересвязка детей по следу."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-14:AC1",
+        "expected": "Удалённый тикет восстанавливается из корзины со всеми связями",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-14:AC2",
+        "expected": "При удалении эпика система спрашивает про детей; по умолчанию дети остаются без этой связи",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-14:AC3",
+        "expected": "parentTrace() находит всех бывших детей; «Связать заново» привязывает их одним действием",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-14:AC4",
+        "expected": "После очистки корзины след и ключ сохраняются, ключ не выдаётся снова",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-14:AC5",
+        "expected": "Участник не удаляет чужой тикет в работе; лид удаляет тикет своего стрима, ПМ получает уведомление",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-14:AC6",
+        "expected": "Досрочная очистка доступна только суперадмину",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-14"
+    }
+  },
+  {
+    "id": "YT-15",
+    "title": "TQL и поиск",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Лид собирает чипами «стрим = ГД или колодец исполнителя = ГД»"
+      },
+      {
+        "step": 2,
+        "action": "переключает в текст"
+      },
+      {
+        "step": 3,
+        "action": "сохраняет для всех."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-15:AC1",
+        "expected": "Каждый пример из R-5.3 возвращает ожидаемый результат",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC2",
+        "expected": "Запрос, собранный чипами, переключается в текст и обратно без изменений",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC3",
+        "expected": "Ошибка в тексте подсвечена с понятной подсказкой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC4",
+        "expected": "Скрытые от пользователя тикеты не попадают в результат и счётчики",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC5",
+        "expected": "Поиск по 100 000 тикетов укладывается в R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC6",
+        "expected": "Общий фильтр, сохранённый ПМом, открывается у участника",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-15:AC7",
+        "expected": "В «Режиме показа» поиск не находит тикеты, скрытые от выбранной роли",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-15"
+    }
+  },
+  {
+    "id": "YT-16",
+    "title": "Доска и зоны",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Рабочий поток из 15–20 реальных задач: создание"
+      },
+      {
+        "step": 2,
+        "action": "перенос по зонам"
+      },
+      {
+        "step": 3,
+        "action": "детализация шапки"
+      },
+      {
+        "step": 4,
+        "action": "завершение."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-16:AC1",
+        "expected": "Доска Жаб и доска лида ГД — одна сущность с разными фильтрами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC2",
+        "expected": "У нового пользователя есть личная доска «Мои задачи» с его тикетами в работе и в очереди",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC3",
+        "expected": "Шапка Discovery / Delivery / Done разворачивается до зон и статусов и сворачивается обратно; у других пользователей доска не меняется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC4",
+        "expected": "Перетаскивание стори в «Производство» предлагает выбрать Creation или Implementation",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC5",
+        "expected": "Баг нельзя бросить в «Проработку», где у него нет статусов; причина объяснена",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC6",
+        "expected": "Статус без зоны попадает в «Не сопоставлено» с предупреждением",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC7",
+        "expected": "Просроченная карточка заметна не только по цвету",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC8",
+        "expected": "Доска с 500 активными карточками открывается в пределах R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-16:AC9",
+        "expected": "Изменения другого пользователя появляются без перезагрузки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-16"
+    }
+  },
+  {
+    "id": "YT-17",
+    "title": "Дорожки, чипы и ссылка на доску",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Доска лида ГД"
+      },
+      {
+        "step": 2,
+        "action": "дорожки по командам"
+      },
+      {
+        "step": 3,
+        "action": "выключение чипа"
+      },
+      {
+        "step": 4,
+        "action": "дорожки по стриму"
+      },
+      {
+        "step": 5,
+        "action": "ссылка коллеге."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-17:AC1",
+        "expected": "Лид ГД видит дорожки по всем командам и «Без фичекоманды» и выключает чип «Жабы» без перехода",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-17:AC2",
+        "expected": "Тикет с двумя родителями стоит в двух дорожках, счётчик колонки считает его один раз",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-17:AC3",
+        "expected": "Ссылка на доску открывает у коллеги те же фильтр, чипы и дорожки в пределах его прав",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-17:AC4",
+        "expected": "Срочная дорожка по фильтру priority = Urgent держится сверху",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-17:AC5",
+        "expected": "Состояние чипов сохраняется после перезагрузки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-17"
+    }
+  },
+  {
+    "id": "YT-18",
+    "title": "Уведомления в колокольчике",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "ПМ меняет статус"
+      },
+      {
+        "step": 2,
+        "action": "у наблюдателя загорается колокольчик"
+      },
+      {
+        "step": 3,
+        "action": "массовая правка"
+      },
+      {
+        "step": 4,
+        "action": "одно сгруппированное уведомление."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-18:AC1",
+        "expected": "Наблюдатель получает событие о смене статуса и новом комментарии",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-18:AC2",
+        "expected": "Упомянутый в комментарии получает уведомление со ссылкой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-18:AC3",
+        "expected": "Массовая правка 30 тикетов даёт одно уведомление на получателя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-18:AC4",
+        "expected": "Отключённый в профиле вид событий не приходит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-18:AC5",
+        "expected": "Тестовый адаптер очереди получает те же события, что колокольчик",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-18:AC6",
+        "expected": "В «Режиме показа» уведомление о тикете «Дирекции» не всплывает и не видно в колокольчике",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-18"
+    }
+  },
+  {
+    "id": "YT-19",
+    "title": "WIP-лимиты и перегруз",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Перегружаем двух людей"
+      },
+      {
+        "step": 2,
+        "action": "баннеры у ПМа и лида, у остальных ничего"
+      },
+      {
+        "step": 3,
+        "action": "включаем запрет"
+      },
+      {
+        "step": 4,
+        "action": "попытка назначения"
+      },
+      {
+        "step": 5,
+        "action": "обход админом."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-19:AC1",
+        "expected": "Зона с лимитом 3 и четырьмя карточками показывает «4 / 3» и красный заголовок",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC2",
+        "expected": "Человек в двух командах считается по сумме; тикеты в статусах «ожидание» не считаются",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC3",
+        "expected": "Стори в Test считается у всех её исполнителей и тестировщика",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC4",
+        "expected": "Баннер видят только сам человек, его ПМы и лиды; админ — панель; остальные не видят ни баннера, ни плашек",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC5",
+        "expected": "Трое перегруженных — один баннер с перечнем по тяжести; больше трети команды — текст «Перегружена команда»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC6",
+        "expected": "В режиме запрета назначение на перегруженного не проходит; админ обходит запрет с причиной в истории",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC7",
+        "expected": "Уведомление о перегрузе приходит один раз на вход и не повторяется в течение дня",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-19:AC8",
+        "expected": "overloaded() в TQL находит тикеты перегруженных",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-19"
+    }
+  },
+  {
+    "id": "YT-20",
+    "title": "Клоны, дубли и массовые операции",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Два дубля"
+      },
+      {
+        "step": 2,
+        "action": "слияние"
+      },
+      {
+        "step": 3,
+        "action": "ключ дубля ведёт на главный. Выделение 20 карточек"
+      },
+      {
+        "step": 4,
+        "action": "смена родителя."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-20:AC1",
+        "expected": "Клон стори с детьми создаётся одним действием и связан «клонирован из»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-20:AC2",
+        "expected": "После слияния ключ дубля открывает главный тикет; комментарии и старые номера обоих сохранены",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-20:AC3",
+        "expected": "Массовая смена родителя у 40 тикетов проходит одной операцией и видна в истории каждого",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-20:AC4",
+        "expected": "Ошибка на одном тикете отменяет весь пакет с понятной причиной",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-20:AC5",
+        "expected": "Без права «Массовые операции» множественные действия недоступны",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-20"
+    }
+  },
+  {
+    "id": "YT-21",
+    "title": "Шаблоны досок и пространств, закреплённые ссылки",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Создаём команду «Тестовая»"
+      },
+      {
+        "step": 2,
+        "action": "доска из шаблона"
+      },
+      {
+        "step": 3,
+        "action": "закрепляем ГДД."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-21:AC1",
+        "expected": "Новая фичекоманда получает доску из шаблона в один клик, фильтр уже на её команду",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-21:AC2",
+        "expected": "Новое пространство из шаблона получает типы, схемы и доски",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-21:AC3",
+        "expected": "Правка шаблона не трогает уже созданные доски",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-21:AC4",
+        "expected": "Закреплённая ссылка на ГДД видна в навигации пространства (желательно)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-21"
+    }
+  },
+  {
+    "id": "YT-22",
+    "title": "Опции статусов, стартовая настройка и теги",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Админ меняет условие входа"
+      },
+      {
+        "step": 2,
+        "action": "стори проходит статусы с подсказкой, чего ждёт статус"
+      },
+      {
+        "step": 3,
+        "action": "заморозка и «Изменить требования»"
+      },
+      {
+        "step": 4,
+        "action": "слияние тегов."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-22:AC1",
+        "expected": "После установки условия входа и роли из R-5.1 уже настроены; админ меняет условие входа в To Do без разработчика",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-22:AC2",
+        "expected": "Стори в Test показывает, что ждёт тестировщика; тестировщик получил уведомление без сообщения в чате",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-22:AC3",
+        "expected": "В статусе с заморозкой описание не правится напрямую; «Изменить требования» с причиной пишется в историю и уведомляет исполнителей",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-22:AC4",
+        "expected": "Любой участник создаёт новый тег; при вводе «веха» подсказывается существующий «Веха»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-22:AC5",
+        "expected": "Админ сливает два тега, тикеты обоих получают один тег",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-22:AC6",
+        "expected": "Доска переключает сортировку колонки со срока на ручную",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-22"
+    }
+  },
+  {
+    "id": "YT-23",
+    "title": "Баги из теста и доработка без возвратов",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Стори в Test"
+      },
+      {
+        "step": 2,
+        "action": "«Нашёл проблему»"
+      },
+      {
+        "step": 3,
+        "action": "ГД жмёт «До приёмки»"
+      },
+      {
+        "step": 4,
+        "action": "у кодера блок доработки"
+      },
+      {
+        "step": 5,
+        "action": "«Исправлено»"
+      },
+      {
+        "step": 6,
+        "action": "«Не прошло»"
+      },
+      {
+        "step": 7,
+        "action": "второй круг"
+      },
+      {
+        "step": 8,
+        "action": "баг закрыт"
+      },
+      {
+        "step": 9,
+        "action": "стори в Done."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-23:AC1",
+        "expected": "QA создаёт баг из стори в Test, заполнив два поля; владелец фичи получает уведомление с тремя кнопками решения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-23:AC2",
+        "expected": "«До приёмки» назначает баг исполнителям стори, у них он вверху «Моих задач»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-23:AC3",
+        "expected": "«Позже» не мешает принять стори; баг остаётся в Backlog со связью со стори",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-23:AC4",
+        "expected": "Стори с багом без решения или «до приёмки» не переводится в Done; сообщение называет эти баги",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-23:AC5",
+        "expected": "«Не прошло» без комментария недоступно; с комментарием счётчик кругов доработки увеличивается на 1, статус бага не меняется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-23:AC6",
+        "expected": "Стори можно перевести из Creation Done сразу в Done, если тест не нужен",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-23"
+    }
+  },
+  {
+    "id": "YT-24",
+    "title": "Общие задачи нескольких команд",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Координатор создаёт билд"
+      },
+      {
+        "step": 2,
+        "action": "кнопкой создаёт части для трёх команд"
+      },
+      {
+        "step": 3,
+        "action": "билд на досках всех трёх"
+      },
+      {
+        "step": 4,
+        "action": "одна команда закрыла часть"
+      },
+      {
+        "step": 5,
+        "action": "прогресс билда вырос."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-24:AC1",
+        "expected": "Общий билд с частями в Жабах и Хрюшках виден на обеих досках в дорожке «Общие»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-24:AC2",
+        "expected": "involvedTeams обновляется сам, когда появляется часть в Ящерах",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-24:AC3",
+        "expected": "Координатор меняет срок билда; ПМ Жаб правит только часть Жаб",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-24:AC4",
+        "expected": "В счётчиках и WIP общий билд считается один раз",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-24:AC5",
+        "expected": "Билд уходит «в работу», когда первая команда взяла свою часть, и предлагает закрыться, когда закрыты все части",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-24:AC6",
+        "expected": "ПМы участвующих команд получают уведомление о переносе срока билда",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-24"
+    }
+  },
+  {
+    "id": "YT-25",
+    "title": "Отсутствия как тикеты",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Участник заводит отпуск"
+      },
+      {
+        "step": 2,
+        "action": "ПМ получает уведомление"
+      },
+      {
+        "step": 3,
+        "action": "посторонний видит отпуск без причины."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-25:AC1",
+        "expected": "Участник заводит себе отпуск на 18–22.11 одной формой; ПМ и лид получают уведомление",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-25:AC2",
+        "expected": "Посторонний видит «Отсутствие: Арт·2, 18–22.11» без причины",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-25:AC3",
+        "expected": "Отпуск не попадает в WIP и не виден на доске команды",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-25:AC4",
+        "expected": "Запрос type = Absence and assignee = me() находит мои отсутствия",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-25"
+    }
+  },
+  {
+    "id": "YT-26",
+    "title": "Ctrl+K и горячие клавиши",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Работа с тикетом только с клавиатуры: найти, создать, сменить статус."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-26:AC1",
+        "expected": "Ctrl+K → «AOS-418» → открыт тикет",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-26:AC2",
+        "expected": "Создание тикета и смена статуса доступны без мыши",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-26:AC3",
+        "expected": "Список клавиш открывается по «?»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-26:AC4",
+        "expected": "Тикет с заполненным старым номером находится по нему через Ctrl+K",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-26:AC5",
+        "expected": "Ctrl+K → «+ ребёнок» создаёт ребёнка открытого тикета одной строкой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-26"
+    }
+  },
+  {
+    "id": "YT-27",
+    "title": "Базовая безопасность",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Отчёт ASVS"
+      },
+      {
+        "step": 2,
+        "action": "журнал безопасности после выдачи прав и экспорта"
+      },
+      {
+        "step": 3,
+        "action": "выход на всех устройствах."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-27:AC1",
+        "expected": "Чек-лист OWASP ASVS уровня 1 пройден, отчёт приложен к карточке",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-27:AC2",
+        "expected": "HTTP перенаправляется на HTTPS, заголовок HSTS выставлен",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-27:AC3",
+        "expected": "Резервная копия без ключа не читается",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-27:AC4",
+        "expected": "Выдача прав, экспорт и окончательное удаление видны в журнале безопасности; обычный пользователь его не видит",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-27:AC5",
+        "expected": "Сборка падает при критичной уязвимости в зависимостях",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-27:AC6",
+        "expected": "«Выйти на всех устройствах» завершает все сессии",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-27"
+    }
+  },
+  {
+    "id": "YT-28",
+    "title": "Подсказки новичку и инструкция",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Новичок впервые открывает доску команды"
+      },
+      {
+        "step": 2,
+        "action": "подсказки на его доске"
+      },
+      {
+        "step": 3,
+        "action": "создаёт тикет"
+      },
+      {
+        "step": 4,
+        "action": "выключает подсказки."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-28:AC1",
+        "expected": "Новый пользователь при первом открытии доски своей команды видит подсказки на её реальных карточках и создаёт первый тикет без помощи",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-28:AC2",
+        "expected": "Админ меняет подсказку «Как у нас» к статусу без разработчика; подсказки про механику не ссылаются на наш регламент",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-28:AC3",
+        "expected": "Отключённые подсказки не появляются и включаются в профиле",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-28:AC4",
+        "expected": "Инструкция открывается из интерфейса на языке пользователя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-28:AC5",
+        "expected": "Человек, не участвовавший в разработке, по инструкции настраивает доску команды",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Exact acceptance/demo scenario pending dedicated isolated fixtures and assertions; supplemental smoke does not establish this criterion",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-28"
+    }
+  },
+  {
+    "id": "YT-29",
+    "title": "Импорт из Taiga и роадмап-таблицы",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Импорт копии всех проектов Taiga"
+      },
+      {
+        "step": 2,
+        "action": "отчёт"
+      },
+      {
+        "step": 3,
+        "action": "сравнение пяти тикетов из разных проектов в Taiga и YourTask."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-29:AC1",
+        "expected": "Тестовый экспорт Taiga импортируется без ручной правки базы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC2",
+        "expected": "Повторный импорт не создаёт дублей",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC3",
+        "expected": "Число тикетов, комментариев и вложений сверено автоматически, расхождения — в отчёте",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC4",
+        "expected": "Выборочная сверка 30 тикетов не находит потерь обязательных полей",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC5",
+        "expected": "Отсутствующие из роадмап-таблицы стали тикетами «Отсутствие»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC6",
+        "expected": "Тикет со старым номером «General #57» находится поиском по этому номеру",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC7",
+        "expected": "Строки роадмап-таблицы получили даты и оценку с пометкой «уточнить»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC8",
+        "expected": "Тикеты Directorate и Рэднек Сенситив лежат в «Дирекции», Core — в «Core», Infra — в «Инфраструктуре», остальные — в «Производстве»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC9",
+        "expected": "Карточки Roadmap стали эпиками; их связи со стори перенесены или перечислены в отчёте",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-29:AC10",
+        "expected": "Тикеты Архив Narrative и Архив 2D в архиве с причиной «не размечено»; Hypotheses и Production перенесены так, как решила Катя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires disposable import/restore infrastructure and measured load/recovery evidence",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-29"
+    }
+  },
+  {
+    "id": "YT-30",
+    "title": "Бэкапы, восстановление и нагрузка",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Удаляем тестовую базу"
+      },
+      {
+        "step": 2,
+        "action": "восстанавливаем из копии"
+      },
+      {
+        "step": 3,
+        "action": "показываем отчёт нагрузочного теста."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-30:AC1",
+        "expected": "Тестовое восстановление из копии на чистый сервер укладывается в 4 часа",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-30:AC2",
+        "expected": "Нагрузочный тест подтверждает цели R-3.4 или фиксирует отклонения с планом",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-30:AC3",
+        "expected": "Обновление версии по инструкции проходит без потери данных",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-30:AC4",
+        "expected": "Предупреждение о заканчивающемся месте приходит админу",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-30:AC5",
+        "expected": "Админ, не участвовавший в разработке, разворачивает обновление и восстанавливает копию по документации",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires disposable import/restore infrastructure and measured load/recovery evidence",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-30"
+    }
+  },
+  {
+    "id": "YT-31",
+    "title": "MVP Gate: переезд с Taiga",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance user, acceptance-<run> space, seeded types/statuses/tickets; second permission-limited account",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Итоги пилотной недели и отчёт финального импорта."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YT-31:AC1",
+        "expected": "Чек-лист Gate закрыт, решение о переезде принял продюсер",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-31:AC2",
+        "expected": "Финальный импорт выполнен, в отчёте нет неразобранных расхождений",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-31:AC3",
+        "expected": "Все команды работают в YourTask; Taiga — только чтение",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YT-31:AC4",
+        "expected": "Замечания пилота исправлены или заведены тикетами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "MVP Gate requires human usability review, migration rehearsal and approved integration/load/security evidence",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YT-31"
+    }
+  },
+  {
+    "id": "YD-01",
+    "title": "Гант: просмотр",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Роадмап маркетинга на Ганте: группы, зависимости, просрочка."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-01:AC1",
+        "expected": "Гант открывается с любой доски и показывает ту же выборку",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC2",
+        "expected": "Строки группируются по родителю так же, как группы роадмап-таблицы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC3",
+        "expected": "Тикет без дат с оценкой M показан полосой-оценкой нужной длины",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC4",
+        "expected": "Конфликт (заблокированный начинается раньше конца блокирующего) подсвечен",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC5",
+        "expected": "Эпик «только заголовок» у постороннего — одна полоса без детей",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC6",
+        "expected": "Гант на 500 строк открывается в пределах R-3.4",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC7",
+        "expected": "«Сводный роадмап» показывает эпики «Производства» и «Инфраструктуры» на одном Ганте; участник дирекции видит там и тикеты «Дирекции», остальные — нет",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-01:AC8",
+        "expected": "В «Режиме показа» сводный роадмап не показывает тикетов «Дирекции» даже суперадмину",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-01"
+    }
+  },
+  {
+    "id": "YD-02",
+    "title": "Гант: правка и автосдвиг",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "ПМ сдвигает задачу"
+      },
+      {
+        "step": 2,
+        "action": "цепочка едет за ней"
+      },
+      {
+        "step": 3,
+        "action": "откат одним действием."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-02:AC1",
+        "expected": "Перетаскивание полосы меняет даты тикета; правка видна в карточке, на доске и в истории",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-02:AC2",
+        "expected": "С автосдвигом сдвиг блокирующего на 3 дня двигает цепочку; без него — только подсвечивает конфликт",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-02:AC3",
+        "expected": "Пакет автосдвига откатывается одним действием",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-02:AC4",
+        "expected": "Новая задача создаётся прямо в строке под нужным родителем",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-02:AC5",
+        "expected": "Без права менять сроки полоса не перетаскивается",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-02"
+    }
+  },
+  {
+    "id": "YD-03",
+    "title": "Базовый план и критический путь",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "План на месяц"
+      },
+      {
+        "step": 2,
+        "action": "сдвиг двух задач"
+      },
+      {
+        "step": 3,
+        "action": "отклонения и новый критический путь."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-03:AC1",
+        "expected": "Снимок «План на ноябрь» сохраняется и показывается под полосами",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC2",
+        "expected": "Отклонение от плана видно в днях у каждой строки и родителя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC3",
+        "expected": "Критический путь выделяется и пересчитывается при сдвиге",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC4",
+        "expected": "Правка дат не меняет сохранённый снимок",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC5",
+        "expected": "Тикет, срок которого двигали дважды, показывает «срок сдвигали 2 раза, +4 дн»; фильтр «только сдвинутые» оставляет его на Ганте",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC6",
+        "expected": "Факт начала и конца берётся из истории статусов, даже если поля дат не заполнены",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-03:AC7",
+        "expected": "Переключатель «Отклонения» выключается и запоминается для человека",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-03"
+    }
+  },
+  {
+    "id": "YD-04",
+    "title": "Отсутствия и риски на Ганте",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Отпуск"
+      },
+      {
+        "step": 2,
+        "action": "строка на Ганте"
+      },
+      {
+        "step": 3,
+        "action": "риск на задаче"
+      },
+      {
+        "step": 4,
+        "action": "список рисков ПМа."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-04:AC1",
+        "expected": "Отпуск Арт·2 18–22.11 виден строкой на Ганте; счётчик «отсутствующие» в эти дни — 1",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-04:AC2",
+        "expected": "Тикет Арт·2 с датами 17–21.11 получает флаг риска; тикет, который он блокирует, — тоже",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-04:AC3",
+        "expected": "Загрузка Арт·2 в эти дни — 0 при норме 3",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-04:AC4",
+        "expected": "Посторонний видит «нет на месте» без причины",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-04"
+    }
+  },
+  {
+    "id": "YD-05",
+    "title": "Метрики потока",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Метрики Жаб за квартал: DLT, PCT, перцентили и CBR."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-05:AC1",
+        "expected": "ПМ выбирает период, тип и два статуса и получает воспроизводимое время перехода и 85-й перцентиль",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-05:AC2",
+        "expected": "DLT и PCT за период совпадают с ручным расчётом на 10 тикетах",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-05:AC3",
+        "expected": "DCT сравнивает две выборки (например, команда до и после пилота)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-05:AC4",
+        "expected": "CBR учитывает баги с исходом «не исправляем» и показывается отдельно по багам «после Done»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-05:AC5",
+        "expected": "Дашборд показывает «M по факту 4–9 дней в 85% случаев» и предлагает обновить конвертер; обновляет человек",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-05:AC6",
+        "expected": "Тикеты с неполной историей после импорта не искажают метрики",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-05"
+    }
+  },
+  {
+    "id": "YD-06",
+    "title": "Дашборды и загрузка людей",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Дашборд ПМа Жаб: статусы, люди, просрочки, загрузка на две недели."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-06:AC1",
+        "expected": "Виджеты «Количество задач по статусам» и «Задачи по ответственным» повторяют графики роадмап-таблицы без ручного ввода",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-06:AC2",
+        "expected": "Загрузка по дням учитывает отсутствия и нормы",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-06:AC3",
+        "expected": "Виджет не показывает и не считает скрытые от зрителя тикеты",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-06:AC4",
+        "expected": "Дашборд сохраняется для пространства и открывается у коллег",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-06"
+    }
+  },
+  {
+    "id": "YD-07",
+    "title": "Переход с роадмап-таблицы",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Роадмап на Ганте рядом с замороженной таблицей."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-07:AC1",
+        "expected": "Каждый пункт чек-листа закрыт в YourDash",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-07:AC2",
+        "expected": "Неделю ПМы ведут роадмап только в YourDash, без возврата к таблице",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-07:AC3",
+        "expected": "Роадмап-таблица переведена в режим только чтения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-07"
+    }
+  },
+  {
+    "id": "YD-08",
+    "title": "Обучение в YourDash",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "ПМ впервые открывает Гант"
+      },
+      {
+        "step": 2,
+        "action": "подсказки на его тикетах"
+      },
+      {
+        "step": 3,
+        "action": "пустой дашборд"
+      },
+      {
+        "step": 4,
+        "action": "первый виджет."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-08:AC1",
+        "expected": "При первом открытии Ганта подсказка про перетаскивание показывается на тикетах самого человека",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-08:AC2",
+        "expected": "Пустой дашборд объясняет, как начать",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-08:AC3",
+        "expected": "Подсказки выключаются одним нажатием и возвращаются в профиле",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-08"
+    }
+  },
+  {
+    "id": "YD-09",
+    "title": "Тепловая карта активности",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Карта Жаб за месяц"
+      },
+      {
+        "step": 2,
+        "action": "клик по пустой клетке"
+      },
+      {
+        "step": 3,
+        "action": "тикеты дня"
+      },
+      {
+        "step": 4,
+        "action": "фильтр по колодцу."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-09:AC1",
+        "expected": "Человек с задачей в Creation — «активен»; без тикетов в работе — «нет активной задачи»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC2",
+        "expected": "ПМ с эпиком в работе без действий за день — «ведёт эпик»; с комментарием в тикете эпика — «активен»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC3",
+        "expected": "Стори без дат начала и конца считается по истории статусов; будущих дней на карте нет",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC4",
+        "expected": "День отсутствия показан как «отсутствует», а не как простой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC5",
+        "expected": "Ушедший участник показан «не в команде» с даты ухода",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC6",
+        "expected": "ПМ Жаб видит только людей Жаб; участник — только свою строку",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-09:AC7",
+        "expected": "Карта на 120 человек за квартал открывается до 2 с",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-09"
+    }
+  },
+  {
+    "id": "YD-10",
+    "title": "Справочник участников",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated acceptance-<run> Task space with fixed ticket history, dates, absence calendar and independently calculated expected metrics",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Лид открывает справочник"
+      },
+      {
+        "step": 2,
+        "action": "фильтр по городу"
+      },
+      {
+        "step": 3,
+        "action": "переход в профиль YourWiki"
+      },
+      {
+        "step": 4,
+        "action": "суперадмин выгружает таблицу."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "YD-10:AC1",
+        "expected": "Все колонки текущей таблицы участников на месте, данные совпадают с импортом YS-02",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-10:AC2",
+        "expected": "Лид ГД видит только людей колодца ГД и не видит телефон и дату рождения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-10:AC3",
+        "expected": "Суперадмин видит всех и все поля",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-10:AC4",
+        "expected": "Экспорт недоступен без права; с правом — запись в журнале",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-10:AC5",
+        "expected": "Возраст считается из даты рождения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "YD-10:AC6",
+        "expected": "Колонка «В команде» — срок в проекте «1 г 8 мес»; у заблокированных заморожен с даты блокировки",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires seeded YourDash timeline/metric fixtures and independent expected calculations; browser scenario pending",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/YD-10"
+    }
+  },
+  {
+    "id": "AI-01",
+    "title": "Конструктор правил и авто-задачи",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Собираем два правила — по событию и по расписанию — и смотрим журнал срабатываний."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-01:AC1",
+        "expected": "Правило «стори в Test → задача QA по шаблону» создаётся без разработчика и срабатывает",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-01:AC2",
+        "expected": "Правило раз в 3 месяца создаёт в «Дирекции» тикет «Акт ГПХ: человек, период» со списком его закрытых тикетов за период",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-01:AC3",
+        "expected": "Пробный прогон показывает, что изменится, ничего не меняя",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-01:AC4",
+        "expected": "Цепочка правил, запускающих друг друга, останавливается на лимите с записью в журнале",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-01:AC5",
+        "expected": "Правило не делает того, на что у его автора нет прав",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-01:AC6",
+        "expected": "В истории тикета видно «сделано правилом X»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-01"
+    }
+  },
+  {
+    "id": "AI-02",
+    "title": "Модель и адаптер помощника",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Один протокол через две модели-кандидата и сравнение результатов."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-02:AC1",
+        "expected": "Отчёт сравнения кандидатов на реальных протоколах приложен к карточке, модель выбрана",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-02:AC2",
+        "expected": "Модель работает на отдельной машине; трекер не замедляется во время разбора",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-02:AC3",
+        "expected": "Смена модели в адаптере не требует правок помощника",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-02:AC4",
+        "expected": "Проверка сети подтверждает, что данные не уходят наружу",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-02:AC5",
+        "expected": "Запрос без права «Запускать помощника» отклоняется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-02"
+    }
+  },
+  {
+    "id": "AI-03",
+    "title": "План изменений: применение и откат",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Запрос"
+      },
+      {
+        "step": 2,
+        "action": "план"
+      },
+      {
+        "step": 3,
+        "action": "правка"
+      },
+      {
+        "step": 4,
+        "action": "применение"
+      },
+      {
+        "step": 5,
+        "action": "откат."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-03:AC1",
+        "expected": "Запрос «перенеси все стори Жаб про HUD под эпик AOS-230» даёт план с ключами и названиями",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-03:AC2",
+        "expected": "Снятый в плане пункт не применяется",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-03:AC3",
+        "expected": "Пакет из 30 изменений применяется целиком или не применяется вовсе",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-03:AC4",
+        "expected": "Откат возвращает все 30 тикетов в прежнее состояние",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-03:AC5",
+        "expected": "Пункты без прав помечены и не применяются",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-03"
+    }
+  },
+  {
+    "id": "AI-04",
+    "title": "Разбор протокола из YourWiki",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Протокол планёрки"
+      },
+      {
+        "step": 2,
+        "action": "план изменений"
+      },
+      {
+        "step": 3,
+        "action": "применение."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-04:AC1",
+        "expected": "На пяти реальных протоколах помощник находит не меньше 80% решений, проверенных ПМом (оценка; порог уточняем в AI-02)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-04:AC2",
+        "expected": "Неоднозначное сопоставление вызывает вопрос, а не угадывание",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-04:AC3",
+        "expected": "Документ, к которому у пользователя нет доступа, не читается",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-04:AC4",
+        "expected": "Каждый изменённый тикет ссылается на протокол",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-04"
+    }
+  },
+  {
+    "id": "AI-05",
+    "title": "Массовые операции помощником",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Поиск дублей"
+      },
+      {
+        "step": 2,
+        "action": "слияние через план"
+      },
+      {
+        "step": 3,
+        "action": "перевязка по следу."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-05:AC1",
+        "expected": "«Найди дубли в эпике AOS-201» даёт список пар с объяснением",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-05:AC2",
+        "expected": "«Перевяжи бывших детей удалённого AOS-199 к AOS-240» использует след и даёт план",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-05:AC3",
+        "expected": "Все операции проходят через план и откатываются",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-05"
+    }
+  },
+  {
+    "id": "AI-06",
+    "title": "Рекомендация родителя",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Создание стори без родителя"
+      },
+      {
+        "step": 2,
+        "action": "подсказка"
+      },
+      {
+        "step": 3,
+        "action": "принятие одним кликом."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-06:AC1",
+        "expected": "На выборке из 50 тикетов верный родитель чаще всего попадает в тройку подсказок (порог фиксируем на пилоте)",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-06:AC2",
+        "expected": "Подсказки появляются не дольше чем за 2 секунды и не блокируют создание",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-06:AC3",
+        "expected": "Скрытые от пользователя тикеты не предлагаются",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-06"
+    }
+  },
+  {
+    "id": "AI-07",
+    "title": "Автоприменение",
+    "status": "pending",
+    "fixtureBoundary": "Local model only, dedicated rule author, isolated acceptance-<run> space and reversible change set",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Включаем автоприменение для перепривязки"
+      },
+      {
+        "step": 2,
+        "action": "запрос"
+      },
+      {
+        "step": 3,
+        "action": "пакет применён сам"
+      },
+      {
+        "step": 4,
+        "action": "откат."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "AI-07:AC1",
+        "expected": "Без настройки план всегда ждёт подтверждения",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-07:AC2",
+        "expected": "Включённое автоприменение работает только для выбранных операций и в пределах лимита",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "AI-07:AC3",
+        "expected": "Автоприменённый пакет откатывается так же, как подтверждённый",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Requires configured local model/automation runner, scoped author permissions and disposable apply/rollback fixtures; not validated by generic page checks",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/AI-07"
+    }
+  },
+  {
+    "id": "NX-01",
+    "title": "Почта и подписки на фильтр",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Уведомления на почту и подписка на сохранённый фильтр: «пришли, когда в выборку попадёт новый тикет»."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-01:AC1",
+        "expected": "Подписка на фильтр шлёт письмо о новых тикетах в выборке",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-01:AC2",
+        "expected": "Окно 15 минут и утренняя сводка работают так же, как в колокольчике",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-01:AC3",
+        "expected": "Скрытые от получателя тикеты в письма не попадают",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-01"
+    }
+  },
+  {
+    "id": "NX-02",
+    "title": "Telegram-бот",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Бот присылает личные уведомления и даёт быстро создать тикет или сменить статус."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-02:AC1",
+        "expected": "Telegram привязывается к аккаунту YourSpace после входа",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-02:AC2",
+        "expected": "Уведомления идут по тем же правилам, что и в колокольчике",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-02:AC3",
+        "expected": "Создание тикета и смена статуса из бота проверяют права",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-02"
+    }
+  },
+  {
+    "id": "NX-03",
+    "title": "Git: Gitea и Perforce",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Коммиты, ветки и ченджлисты с ключом AOS-N видны в тикете; ключ в сообщении коммита может двигать статус."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-03:AC1",
+        "expected": "Коммит Gitea с AOS-N появляется во вкладке тикета со ссылкой",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-03:AC2",
+        "expected": "Ченджлист Perforce с AOS-N появляется там же",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-03:AC3",
+        "expected": "Смена статуса по ключевому слову проверяет права автора коммита",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-03"
+    }
+  },
+  {
+    "id": "NX-04",
+    "title": "Спринты",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Команда, которая захочет, работает спринтами поверх потока: набор тикетов на период, цель, итог."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-04:AC1",
+        "expected": "Спринт включается на доске, не меняя схем статусов",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-04:AC2",
+        "expected": "Незакрытые тикеты при закрытии спринта переносятся по выбору",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-04:AC3",
+        "expected": "Итог спринта — выборка для YourDash",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-04"
+    }
+  },
+  {
+    "id": "NX-05",
+    "title": "Табличное представление",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Любая доска показывается таблицей с правкой ячеек на месте."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-05:AC1",
+        "expected": "Таблица строится по тому же фильтру TQL, что и доска",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-05:AC2",
+        "expected": "Правка ячейки проверяет права и пишется в историю",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-05:AC3",
+        "expected": "500 строк открываются ≤2 с",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-05"
+    }
+  },
+  {
+    "id": "NX-06",
+    "title": "Старение карточки",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Карточка, долго стоящая в одном статусе, визуально «стареет»; порог задаёт пространство."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-06:AC1",
+        "expected": "Порог в днях настраивается на пространство",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-06:AC2",
+        "expected": "Статусы «ожидание» стареют по отдельному порогу или не стареют",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-06:AC3",
+        "expected": "Функция TQL находит «старые» тикеты",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-06"
+    }
+  },
+  {
+    "id": "NX-07",
+    "title": "Форма баг-репорта для плейтестов",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Простая форма по ссылке: плейтестер описывает баг, прикладывает скриншот — в трекере появляется баг по шаблону."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-07:AC1",
+        "expected": "Отправка формы создаёт баг в выбранном пространстве по шаблону «Баг»",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-07:AC2",
+        "expected": "Вложения подчиняются лимитам",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-07:AC3",
+        "expected": "Форма не открывает доступа к трекеру",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-07"
+    }
+  },
+  {
+    "id": "NX-08",
+    "title": "Мобильное приложение",
+    "status": "pending",
+    "fixtureBoundary": "Dedicated local integration sandbox; no live account, production connector or personal device data",
+    "steps": [
+      {
+        "step": 1,
+        "action": "Одно приложение на YourWiki, YourTask и YourDash с ядром функций: уведомления, мои задачи, смена статуса, комментарии, просмотр дашбордов."
+      }
+    ],
+    "expectedAssertions": [
+      {
+        "criterion": "NX-08:AC1",
+        "expected": "Вход аккаунтом YourSpace, права те же, что в вебе",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-08:AC2",
+        "expected": "Ядро функций работает на iOS и Android",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      },
+      {
+        "criterion": "NX-08:AC3",
+        "expected": "До старта заведена отдельная стори на каждый продукт",
+        "evidenceRequired": "Record observed result and assertion outcome for this exact criterion; retain relevant screenshot/trace/API response with credentials redacted"
+      }
+    ],
+    "missingPrerequisites": "Post-base feature: requires dedicated integration/device environment and explicit manual evidence; no implemented acceptance automation",
+    "evidence": {
+      "required": [
+        "fixture identifiers and baseline",
+        "each criterion assertion result",
+        "demo sequence recording or Playwright trace",
+        "cleanup result"
+      ],
+      "privateDirectory": ".private/runs/<run>/NX-08"
+    }
+  }
+]

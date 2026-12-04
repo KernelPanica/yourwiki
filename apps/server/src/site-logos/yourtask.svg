@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="7" fill="var(--yws-brand-olive,#565449)"/>
-  <g stroke="var(--yws-brand-cream,#FFFBF4)" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="32" height="32" rx="7" fill="var(--yws-brand-tile,#565449)"/>
+  <g stroke="var(--yws-brand-foreground,#FFFBF4)" stroke-linecap="round" stroke-linejoin="round">
     <path d="M23.5 17.75v2.75a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4h8a4 4 0 0 1 3.35 1.81" stroke-width="1.8"/>
     <path d="m11.5 15.75 3.5 3.5 10-10" stroke-width="2.25"/>
   </g>

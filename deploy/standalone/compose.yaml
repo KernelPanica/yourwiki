@@ -1,5 +1,22 @@
+# Image-only installation: palette and mode are baked into the selected image.
+# Select a matching versioned YOURWIKI_IMAGE; runtime env cannot recolor it.
 name: ${YOURWIKI_PROJECT:-yourwiki-standalone}
+x-yourworkspace:
+  caching:
+    type: &cache-type ${YOURWIKI_CACHE_TYPE:-${YWS_CACHE_TYPE:-integrated}}
+    url: &cache-url ${YOURWIKI_CACHE_URL:-${YWS_CACHE_URL:-}}
+    url_file: &cache-url-file ${YOURWIKI_CACHE_URL_FILE:-${YWS_CACHE_URL_FILE:-}}
+  database:
+    type: &database-type ${YOURWIKI_DATABASE_TYPE:-integrated}
+    volume: &database-volume ${YOURWIKI_WORKSPACE_VOLUME:-${COMPOSE_PROJECT_NAME}_workspace}
+  sessions:
+    type: &session-type ${YOURWIKI_SESSION_TYPE:-integrated}
+    max_hours: &session-max-hours ${YOURWIKI_SESSION_MAX_HOURS:-720}
 x-runtime: &runtime
+  environment: &persistence
+    YOURWIKI_DATABASE_TYPE: *database-type
+    YOURWIKI_SESSION_TYPE: *session-type
+    YOURWIKI_SESSION_MAX_HOURS: *session-max-hours
   image: ${YOURWIKI_IMAGE:?Set a versioned YourWiki image or digest}
   user: "10001:10001"
   read_only: true
@@ -10,12 +27,30 @@ x-runtime: &runtime
   stop_grace_period: 45s
   volumes: [workspace:/data]
 services:
+  # Run only on demand; the Docker socket grants host-level control.
+  updater:
+    profiles: [updater]
+    image: ${YOURWORKSPACE_UPDATER_IMAGE:-yourworkspace-updater:unconfigured}
+    environment:
+      GNUPGHOME: /trust
+      UPDATER_CONFIG: ${UPDATER_PROJECT_DIR:-/nonexistent}/updater.json
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${UPDATER_PROJECT_DIR:-/nonexistent}:${UPDATER_PROJECT_DIR:-/nonexistent}
+      - ${UPDATER_TRUST_DIR:-/nonexistent}:/trust:ro
+    command: ["--help"]
+    restart: "no"
   web:
     <<: *runtime
     security_opt: [no-new-privileges:true, seccomp=./seccomp-sandbox.json, apparmor=unconfined]
     command: [web]
     restart: unless-stopped
     env_file: ./runtime.env
+    environment:
+      <<: *persistence
+      YWS_CACHE_TYPE: *cache-type
+      YWS_CACHE_URL: *cache-url
+      YWS_CACHE_URL_FILE: *cache-url-file
     volumes:
       - workspace:/data
       - ./secrets/oidc-client:/run/secrets/oidc-client:ro
@@ -50,3 +85,4 @@ services:
       - ./config:/config:ro
 volumes:
   workspace:
+    name: *database-volume

@@ -24,7 +24,7 @@ test('current Wiki has its home link, left-rule hook, check and translated acces
 test('outage uses last successful list, refreshes once, and uses fallback before first success',async()=>{
  let now=0,calls=0,fail=false;const cache=new SiteProducts(space,wiki,{clock:()=>now,ttlMs:100,fetch:async()=>{calls++;if(fail)throw Error('offline');return Response.json(data);}});
  const first=await cache.get();await cache.get();assert.equal(calls,1);fail=true;now=101;
- assert.deepEqual(await cache.get(),first);await cache.close();assert.equal(calls,2);
+ assert.deepEqual(await cache.get(),first);await new Promise(setImmediate);assert.equal(calls,2);await cache.close();
  const offline=new SiteProducts(space,wiki,{fetch:async()=>{throw Error('offline');}});assert.deepEqual((await offline.get()).map(p=>p.id),['yourspace','yourwiki']);await offline.close();
 });
 test('bounded initial timeout returns fallback without surfacing the error',async()=>{
