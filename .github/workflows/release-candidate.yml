@@ -109,7 +109,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          push: false
+          load: true
           tags: ${{ env.IMAGE }}:candidate-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           labels: org.opencontainers.image.version=${{ inputs.version }}
           build-args: |
@@ -120,13 +121,33 @@ jobs:
             YOURWIKI_DRIVE_TRANSPORT=${{ inputs.drive_transport }}
             YWS_DATABASE_TYPE=${{ env.DB_TYPE }}
             YWS_SESSION_TYPE=${{ env.SESSION_TYPE }}
+      - name: Verify image contract and publish
+        id: publish
+        env:
+          VERSION: ${{ inputs.version }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          tag="${IMAGE}:candidate-${VERSION}-${RUN_ID}-${RUN_ATTEMPT}"
+          docker image inspect "$tag" > "$RUNNER_TEMP/candidate-image.json"
+          actual_profile=$(jq -er '.[0].Config.Labels["io.ecosystem.build-profile"] | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          actual_db=$(jq -er '(.[0].Config.Labels["net.yws.database-type"] // ([.[0].Config.Env[] | select(startswith("YOURSPACE_DATABASE_TYPE=")) | ltrimstr("YOURSPACE_DATABASE_TYPE=")][0])) | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          actual_sessions=$(jq -er '(.[0].Config.Labels["net.yws.session-type"] // ([.[0].Config.Env[] | select(startswith("YOURSPACE_SESSION_TYPE=")) | ltrimstr("YOURSPACE_SESSION_TYPE=")][0])) | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          [[ "$actual_profile" = "$PROFILE" && "$actual_db" = "$DB_TYPE" && "$actual_sessions" = "$SESSION_TYPE" ]]
+          [[ "$actual_profile" =~ ^[A-Za-z0-9._,-]{1,200}$ ]]
+          echo "PROFILE=$actual_profile" >> "$GITHUB_ENV"
+          docker push "$tag" | tee "$RUNNER_TEMP/candidate-push.log"
+          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/candidate-push.log" | tail -1)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Prepare candidate manifest
         env:
           VERSION: ${{ inputs.version }}
           CHANGES: ${{ inputs.changes }}
           SETTINGS: ${{ inputs.settings }}
           MIGRATIONS: ${{ inputs.migrations }}
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
