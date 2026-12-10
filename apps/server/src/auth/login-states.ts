@@ -1,5 +1,6 @@
 import {transaction, type Database} from '../database.ts';
 import {YourspaceError} from './yourspace-oidc.ts';
+import type { PostgresDatabase } from '../postgres/runtime.ts';
 
 import {loginAttemptLimit, loginStateLimit, loginStateLifetimeMs, loginWindowMs,
   type LoginState, type LoginStates} from './login-state-contract.ts';
@@ -9,7 +10,7 @@ export class SqliteLoginStates implements LoginStates {
   constructor(db: Database) { this.db = db; }
 
   reserve(input: LoginState, now: number) {
-    transaction(this.db, () => {
+    const reserve = () => {
       this.db.prepare('DELETE FROM yourspace_login_states WHERE expires_at<=?').run(now);
       const cutoff = now - loginWindowMs;
       const rate = this.db.prepare('SELECT attempts,window_start FROM login_attempts WHERE key=?').get(input.attempt) as
@@ -22,7 +23,14 @@ export class SqliteLoginStates implements LoginStates {
         window_start=CASE WHEN login_attempts.window_start>? THEN login_attempts.window_start ELSE excluded.window_start END`).run(input.attempt,now,cutoff,cutoff);
       this.db.prepare('INSERT INTO yourspace_login_states(state_hash,browser_hash,encrypted_context,expires_at) VALUES(?,?,?,?)')
         .run(input.stateHash,input.browserHash,input.encrypted,now+loginStateLifetimeMs);
-    });
+    };
+    const postgres = this.db as unknown as PostgresDatabase;
+    if (postgres.dialect === 'postgres') {
+      // Only the login rate window and pending state quota need to serialize here.
+      postgres.transaction(reserve, 7681054010).immediate();
+    } else {
+      transaction(this.db, reserve);
+    }
   }
 
   consume(stateHash: string, browserHash: string, now: number) {
