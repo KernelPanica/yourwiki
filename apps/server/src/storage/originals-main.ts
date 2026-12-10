@@ -1,10 +1,12 @@
+import {databaseEngine} from '../database.ts';
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 import {RcloneClient} from '../rclone/client.ts';
 import {createReadStream,lstatSync,unlinkSync} from 'node:fs';
 import {lstat,open,mkdir,rename,writeFile} from 'node:fs/promises';
 import {join,dirname,isAbsolute} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {openDatabase,transaction,type Database} from '../database.ts';
+import {transaction,type Database} from '../database.ts';
 import {BlobStore} from './blobs.ts';
 import {RcloneOriginalStore,originalResolver,originalDigests,catalogueVerifier,protectedPayload,type OriginalSource} from './rclone-originals.ts';
 import {referencedSource,type RcloneReference} from './rclone-reference.ts';
@@ -20,11 +22,11 @@ export function retiredOfficeDigests(db:Database,onlyDigest?:string):string[]{
  LEFT JOIN provider_source_bindings cb ON cb.document_id=cd.id LEFT JOIN provider_connections cc ON cc.id=cb.connection_id
  WHERE cv.digest=v.digest AND cv.revision=cd.local_revision AND (cc.enabled=1 OR cb.document_id IS NULL OR cv.revision>cb.confirmed_revision OR cd.format NOT IN ('docx','xlsx','pptx','doc','xls','ppt','odt','ods','odp')))
  AND NOT EXISTS(SELECT 1 FROM save_operations s WHERE s.digest=v.digest AND s.state='staged')
- AND NOT EXISTS(SELECT 1 FROM office_sessions s WHERE s.base_digest=v.digest AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))
+ AND NOT EXISTS(SELECT 1 FROM office_sessions s WHERE s.base_digest=v.digest AND s.expires_at>?)
  AND NOT EXISTS(SELECT 1 FROM recovery_copies r WHERE r.digest=v.digest)
  AND NOT EXISTS(SELECT 1 FROM content_attachments a WHERE a.digest=v.digest)
  AND NOT EXISTS(SELECT 1 FROM pdf_layer_versions p WHERE p.digest=v.digest)
- ${onlyDigest?' AND v.digest=?':''}`).all(...(onlyDigest?[onlyDigest]:[])) as {digest:string}[]).map(r=>r.digest);
+ ${onlyDigest?' AND v.digest=?':''}`).all(Date.now(),...(onlyDigest?[onlyDigest]:[])) as {digest:string}[]).map(r=>r.digest);
 }
 export async function discardOfficeCopy(db:Database,root:string,value:string,available?:(digest:string)=>Promise<boolean>){
  if(!/^[a-f0-9]{64}$/.test(value))throw Error('Invalid blob digest');
@@ -82,7 +84,7 @@ export async function retireExternalCopy(db:Database,root:string,ref:RcloneRefer
  const source:OriginalSource=await resolve(ref);await source.check();
  const hash=createHash('sha256');let size=0;for await(const part of createReadStream(source.path)){hash.update(part);size+=part.length;}
  if(size!==ref.size||hash.digest('hex')!==value)throw Error('PROVIDER_SOURCE_CHANGED');
- await source.check();db.pragma('synchronous=FULL');
+ await source.check();if(databaseEngine()==='sqlite')db.pragma('synchronous=FULL');
  transaction(db,()=>{if(!eligible())throw Error('PROVIDER_SOURCE_CHANGED');db.prepare(`INSERT INTO rclone_external_payloads VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(digest) DO UPDATE SET size=excluded.size,md5=excluded.md5,source_connection_id=excluded.source_connection_id,reference=excluded.reference,access_connection_id=excluded.access_connection_id,parent_id=excluded.parent_id,verified_at=excluded.verified_at`).run(value,ref.size,ref.md5,ref.source_connection_id,ref.reference,ref.access_connection_id,ref.parent_id,Date.now());});
  return transaction(db,()=>{
   if(!eligible()||protectedPayload(db,value)||(db.prepare('SELECT history_enabled FROM app_state WHERE id=1').get() as {history_enabled:number}).history_enabled)return 0;
@@ -112,7 +114,7 @@ export async function enableOriginals(root:string){
 async function main(){
  const [action,workspace,...flags]=process.argv.slice(2);
  if(!['plan','enable','evict','discard-office','evict-legacy'].includes(action)||!workspace||!isAbsolute(workspace)||flags.some(f=>f!=='--acknowledge-local-office-history-loss'))throw Error('Usage: originals-main.ts plan|enable|evict|discard-office WORKSPACE [--acknowledge-local-office-history-loss]');
- const root=join(workspace,'storage'),database=join(workspace,'database.sqlite3'),db=openDatabase(database);
+ const root=join(workspace,'storage'),database=join(workspace,'database.sqlite3'),db=openWorkspaceDatabase(database);
  try{
   if(action==='enable'){if((db.prepare('SELECT history_enabled FROM app_state WHERE id=1').get() as {history_enabled:number}).history_enabled)throw Error('DISABLE_LOCAL_HISTORY_FIRST');const candidates=originalDigests(database);if(candidates.length){const source=await originalResolver(database)(candidates[0]);if(!source)throw Error('RCLONE_ORIGINAL_UNAVAILABLE');await source.check();}db.prepare('UPDATE app_state SET direct_originals_enabled=1 WHERE id=1').run();await enableOriginals(root);console.log(JSON.stringify({mode:'rclone-originals',enabled:true}));return;}
   const local=await BlobStore.open(root),store=action==='evict'?new RcloneOriginalStore(root,local,originalResolver(database,{checkRemote:catalogueVerifier()})):local instanceof RcloneOriginalStore?local:new RcloneOriginalStore(root,local,originalResolver(database));

@@ -1,0 +1,59 @@
+import {readFileSync} from 'node:fs';
+import {Worker} from 'node:worker_threads';
+import type {SessionStore, SessionRecord} from './types.ts';
+export const sessionType = 'redis' as const;
+let worker: Worker | undefined;
+let namespace: string;
+const timeout = 5000;
+const startupTimeout = 30_000;
+function connection() {
+  const direct = process.env.YOURWIKI_SESSION_URL, file = process.env.YOURWIKI_SESSION_URL_FILE;
+  if (direct && file) throw new Error('Configure one session URL source');
+  const url = file ? readFileSync(file, 'utf8').trim() : direct;
+  const prefix = process.env.YOURWIKI_SESSION_NAMESPACE;
+  if (!url || !prefix || !/^[A-Za-z0-9_-]{1,128}$/.test(prefix)) throw new Error('Redis sessions require YOURWIKI_SESSION_URL[_FILE] and YOURWIKI_SESSION_NAMESPACE');
+  const parsed = new URL(url);
+  if (!['redis:', 'rediss:'].includes(parsed.protocol)) throw new Error('Invalid session Redis URL');
+  namespace = 'yourwiki:session:' + prefix + ':';
+  return url;
+}
+// Network I/O runs on a worker so existing synchronous SQL transaction fences remain intact.
+// A bounded wait fails closed; no local cache is used, including during Redis outages.
+function command(operation: string, hash: string, record?: SessionRecord, waitMs = timeout): unknown {
+  if (!worker) {
+    worker = new Worker(new URL('./redis-worker.mjs', import.meta.url), {workerData: {url: connection()}, execArgv: []});
+    const started=worker;
+    worker.on('error', () => {if(worker===started)worker = undefined;});
+    worker.unref();
+  }
+  const shared = new SharedArrayBuffer(65540), state = new Int32Array(shared, 0, 1);
+  worker.postMessage({operation, key: namespace + hash, record, shared});
+  if (Atomics.wait(state, 0, 0, waitMs) === 'timed-out') {
+    void worker.terminate(); worker = undefined;
+    throw new Error('Session store unavailable');
+  }
+  const length = Atomics.load(state, 0);
+  if (length < 0 || length > 65536) throw new Error('Session store unavailable');
+  const response = JSON.parse(new TextDecoder().decode(new Uint8Array(shared, 4, length)));
+  if (!response.ok) throw new Error('Session store unavailable');
+  return response.value;
+}
+export const sessionStore: SessionStore = {
+  configure() { command('ping','health',undefined,startupTimeout); },
+  put(record) { command('put', record.token_hash, record); },
+  fence(record) { return {...record, csrf_hash:'!redis'}; },
+  read(fence) {
+    if(fence.csrf_hash!=='!redis')return null;
+    const stored=command('get',fence.token_hash);
+    if(typeof stored!=='string')return null;
+    let record:SessionRecord;
+    try{record=JSON.parse(stored);}catch{return null;}
+    if(!record||record.token_hash!==fence.token_hash||record.user_id!==fence.user_id||record.auth_version!==fence.auth_version||record.expires_at!==fence.expires_at||typeof record.csrf_hash!=='string'||!/^[a-f0-9]{64}$/.test(record.csrf_hash))return null;
+    return record;
+  },
+  csrfSession(proof) {
+    const value=command('csrf',proof);
+    return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?value:null;
+  },
+  remove(hash) { command('remove', hash); },
+};

@@ -80,8 +80,8 @@ export class PreviewWorker {
       return 'failed';
     } finally {
       clearInterval(heartbeat); signal?.removeEventListener('abort', abort);
-      this.db.prepare("DELETE FROM worker_slots WHERE name='preview' AND token=?").run(slotToken);
       this.busy = false;
+      this.db.prepare("DELETE FROM worker_slots WHERE name='preview' AND token=?").run(slotToken);
     }
   }
   async run(signal: AbortSignal): Promise<void> {
