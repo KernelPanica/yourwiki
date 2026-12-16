@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "product": "yourwiki",
+  "variant": "standalone",
+  "description": "Independent product; configure external OIDC or optional integrated-auth sidecar.",
+  "identity": "oidc",
+  "integrations": [],
+  "authenticationDefaults": {
+    "YOURWIKI_AUTH_MODE": "oidc"
+  },
+  "database": "integrated",
+  "sessions": "integrated",
+  "appearance": "personal",
+  "notes": [
+    "URLs, credentials, permissions, and optional integrations must be configured by the administrator.",
+    "Each image runs this product only. The optional integrated-auth kit is supplied separately."
+  ]
+}

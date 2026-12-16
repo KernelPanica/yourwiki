@@ -1,0 +1,12 @@
+# Merge after compose.yaml and run with --no-build.
+services:
+  web:
+    image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
+  provider:
+    image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
+  conversion:
+    image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
+  setup:
+    image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
+  maintenance:
+    image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}

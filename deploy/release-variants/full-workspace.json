@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "product": "yourwiki",
+  "variant": "full-workspace",
+  "description": "Configure connections to the other services in YourWorkspace.",
+  "identity": "yourspace",
+  "integrations": [
+    "YourSpace",
+    "YourTask",
+    "YourDash"
+  ],
+  "authenticationDefaults": {
+    "YOURWIKI_AUTH_MODE": "yourspace"
+  },
+  "database": "postgres",
+  "sessions": "redis",
+  "appearance": "personal",
+  "notes": [
+    "URLs, credentials, permissions, and optional integrations must be configured by the administrator.",
+    "Each image runs this product only. The optional integrated-auth kit is supplied separately."
+  ],
+  "cache": "redis",
+  "storageProviders": [
+    "local",
+    "google"
+  ],
+  "driveTransport": "rclone"
+}
