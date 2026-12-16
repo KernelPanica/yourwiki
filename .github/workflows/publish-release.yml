@@ -1,0 +1,82 @@
+name: Publish product release
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: product-release-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set image and release identifiers
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          printf 'IMAGE=ghcr.io/%s/yourwiki\n' "${OWNER,,}" >> "$GITHUB_ENV"
+          printf 'RELEASE_TAG=build-%s-%s-%s\n' "${SHA:0:12}" "$RUN_ID" "$ATTEMPT" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build product image once
+        run: docker build --tag local/product-base:release .
+      - name: Build the PostgreSQL and Redis workspace base
+        run: docker build --build-arg YWS_DATABASE_TYPE=postgres --build-arg YWS_SESSION_TYPE=redis --build-arg YWS_CACHE_TYPE=redis --build-arg YOURWIKI_STORAGE_PROVIDERS=local,google --build-arg YOURWIKI_DRIVE_TRANSPORT=rclone --tag local/product-workspace:release .
+      - name: Build and publish three product variants
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          echo '[]' > release-assets/images.json
+          for variant in standalone space-dependant full-workspace; do
+            image="$IMAGE:$RELEASE_TAG-$variant"
+            base=local/product-base:release
+            if [ "$variant" = full-workspace ]; then base=local/product-workspace:release; fi
+            docker build --build-arg BASE_IMAGE="$base" --file "deploy/release-variants/$variant.Dockerfile" --tag "$image" .
+            test "$(docker image inspect --format '{{ index .Config.Labels "net.yws.installation-variant" }}' "$image")" = "$variant"
+            test "$(docker run --rm --entrypoint node "$image" -p 'require("/opt/yourworkspace/release-variant.json").variant')" = "$variant"
+            expected_db=integrated; expected_sessions=integrated
+            if [ "$variant" = full-workspace ]; then expected_db=postgres; expected_sessions=redis; fi
+            docker image inspect "$image" > "$RUNNER_TEMP/image.json"
+            test "$(jq -r '.[0] | .Config.Labels["net.yws.database-type"]' "$RUNNER_TEMP/image.json")" = "$expected_db"
+            test "$(jq -r '.[0] | .Config.Labels["net.yws.session-type"]' "$RUNNER_TEMP/image.json")" = "$expected_sessions"
+            if [ "$variant" = full-workspace ]; then
+              test "$(jq -r '.[0].Config.Labels["net.yws.storage-providers"]' "$RUNNER_TEMP/image.json")" = local,google
+              test "$(jq -r '.[0].Config.Labels["net.yws.drive-transport"]' "$RUNNER_TEMP/image.json")" = rclone
+            fi
+            docker push "$image" | tee "$RUNNER_TEMP/push-$variant.log"
+            digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push-$variant.log" | tail -1)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            jq --arg variant "$variant" --arg image "$IMAGE@$digest" --arg tag "$image" --arg commit "$SHA" '. + [{variant:$variant,image:$image,tag:$tag,commit:$commit}]' release-assets/images.json > release-assets/images.new.json
+            mv release-assets/images.new.json release-assets/images.json
+            cp "deploy/release-variants/$variant.compose.yaml" "release-assets/$variant.compose.yaml"
+            cp "deploy/release-variants/$variant.json" "release-assets/$variant.json"
+          done
+          for variant in standalone space-dependant full-workspace; do
+            docker tag "$IMAGE:$RELEASE_TAG-$variant" "$IMAGE:$variant"
+            docker push "$IMAGE:$variant"
+          done
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" release-assets/* --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes --latest
