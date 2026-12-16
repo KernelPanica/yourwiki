@@ -1,7 +1,10 @@
-# Merge after compose.yaml and run with --no-build.
+# Merge after deploy/standalone/compose.yaml and load runtime.env for interpolation.
+# Supported values are oidc and yourspace. Integrated identity uses oidc.
 services:
   web:
     image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
+    environment:
+      YOURWIKI_AUTH_MODE: ${YOURWIKI_AUTH_MODE:-oidc}
   provider:
     image: ${YWS_IMAGE_REF:?Set YWS_IMAGE_REF to the published product image digest}
   conversion:

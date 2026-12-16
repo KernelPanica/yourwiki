@@ -74,6 +74,27 @@ jobs:
             docker tag "$IMAGE:$RELEASE_TAG-$variant" "$IMAGE:$variant"
             docker push "$IMAGE:$variant"
           done
+      - name: Fetch the shared installation kit
+        uses: actions/checkout@v4
+        with:
+          repository: KernelPanica/YourWorkspace
+          ref: 50bc1c0d868d5cb98e5ea241daa3cd3b88f53f82
+          sparse-checkout: deploy
+          path: workspace-kit
+          persist-credentials: false
+      - name: Pin this product in the ecosystem Compose kit
+        run: |
+          set -euo pipefail
+          ref=$(jq -er '.[] | select(.variant=="full-workspace") | .image' release-assets/images.json)
+          [[ "$ref" =~ ^ghcr.io/[a-z0-9._-]+/yourwiki@sha256:[a-f0-9]{64}$ ]]
+          mv release-assets/full-workspace.compose.yaml release-assets/full-workspace.product.compose.yaml
+          cp workspace-kit/deploy/full-workspace.{compose.yaml,env.example} release-assets/
+          cp workspace-kit/deploy/README.md release-assets/INSTALL.md
+          cp deploy/release-variants/README.md release-assets/VARIANTS.md
+          cd release-assets
+          sed -i "s|ghcr.io/kernelpanica/yourwiki:full-workspace|$ref|g" full-workspace.compose.yaml full-workspace.env.example
+          grep -Fq "$ref" full-workspace.compose.yaml
+          docker compose -f full-workspace.compose.yaml config --no-interpolate --quiet
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
