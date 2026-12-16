@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test", "test:wiki": "playwright test wiki-fixture.spec.mjs wiki-cutover.spec.mjs",
+    "test": "playwright test", "test:wiki": "playwright test wiki-fixture.spec.mjs wiki-google-import.spec.mjs",
     "list": "playwright test --list",
     "inventory": "node scripts/inventory.mjs",
     "validate": "node scripts/inventory.mjs --check",

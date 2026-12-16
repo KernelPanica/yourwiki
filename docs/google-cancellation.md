@@ -1,0 +1,11 @@
+# Cancelling a Google connection or discovery
+
+The Google consent callback has **Cancel connection**. It cancels the submitted consent attempt and stops its active token/account-verification requests. Leaving the callback also aborts its in-flight completion request. Connection checks in settings have a separate **Cancel check** action. These controls are shown only through the existing installed Google feature paths.
+
+`POST /api/admin/google/connect/cancel` accepts `{state}` under the original administrator session, exact Origin and CSRF token. Cancelling an unfinished attempt deletes its session-bound consent state before aborting the corresponding request. The state/lease check prevents late connection publication across processes. A completed attempt instead returns its existing result; cancellation does not undo a committed connection. Reconnecting uses a new state, PKCE verifier and authorization code. A cancelled submitted code is never retried.
+
+Discovery has **Cancel discovery**, backed by `POST /api/admin/google/discovery/:id/cancel` with JSON `{}` and the existing administrator/Origin/CSRF checks. It fails only that administrator's queued/running inventory job with `PROVIDER_CANCELLED` and removes its lease. The worker notices lease loss within its 250 ms cancellation pulse and aborts active provider reads; the publication fence prevents late pages. Other inventory jobs and separately scheduled reconciliation/import work retain their own lifecycle. Closing a status poll or leaving settings does not cancel a persistent background job.
+
+The discovery client recovers an uncertain admission using the same request ID before cancelling it. Late responses cannot replace its cancelled state. A subsequent discovery uses a new request ID. Cancellation never removes local files or Google Drive content.
+
+Verification: `node tools/release/google-user-cancellation.test.ts`, `node tools/release/google-cancellation.test.ts`, and `node tools/release/google-reconnect.test.ts`. With Playwright and Chromium available, `node tools/release/test-google-user-cancellation-browser.mjs` verifies the actual callback Cancel button, real request disconnect, late provider response disposal and fresh consent using a synthetic provider.

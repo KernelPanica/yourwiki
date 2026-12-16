@@ -1,3 +1,4 @@
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 /** Test-only initial exports. Later edits use the existing local provider worker.
  * Journal and original CAS stay on local disk, never inside the FUSE mount. */
 import {readFile,mkdir,lstat} from 'node:fs/promises';
@@ -5,12 +6,12 @@ import {join,dirname} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import Sqlite from 'better-sqlite3';
-import {openDatabase,transaction} from '../database.ts';
+import {transaction} from '../database.ts';
 import {BlobStore} from '../storage/blobs.ts';
 import {openLocalStorage} from '../providers/local-storage.ts';
 import {assertRcloneMounted} from '../providers/rclone-mount-guard.ts';
 import {bindExistingSource} from '../providers/source-bindings.ts';
-const [workspace,settingsPath]=process.argv.slice(2),s=JSON.parse(await readFile(settingsPath,'utf8')),db=openDatabase(join(workspace,'database.sqlite3')),store=await BlobStore.open(join(workspace,'storage')),journal=new Sqlite(join(dirname(settingsPath),'exports.sqlite3'));
+const [workspace,settingsPath]=process.argv.slice(2),s=JSON.parse(await readFile(settingsPath,'utf8')),db=openWorkspaceDatabase(join(workspace,'database.sqlite3')),store=await BlobStore.open(join(workspace,'storage')),journal=new Sqlite(join(dirname(settingsPath),'exports.sqlite3'));
 journal.exec("CREATE TABLE IF NOT EXISTS exports(id TEXT PRIMARY KEY,reference TEXT UNIQUE NOT NULL,digest TEXT,state TEXT NOT NULL,kind TEXT NOT NULL)");
 const controller=new AbortController(),signal=controller.signal;for(const name of ['SIGINT','SIGTERM'] as const)process.once(name,()=>controller.abort());
 const name=(v:string)=>v.replace(/[\x00-\x1f\\/]/g,'_').slice(0,180)||'Untitled';

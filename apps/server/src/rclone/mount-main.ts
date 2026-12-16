@@ -1,3 +1,4 @@
+import {openBoundExistingDatabase} from '../workspace-binding.ts';
 /** Dedicated test mount supervisor. No OAuth credentials in argv, logs or HTTP. */
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -5,14 +6,14 @@ import {readFile,writeFile,mkdir,rm,chmod} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
-import Sqlite from 'better-sqlite3';
+
 import {loadSecretCodec} from '../providers/secret-key.ts';
 import {SecretConfigs} from '../providers/secret-config.ts';
 import {MountRetry,mountFailure,logPosition} from './mount-retry.ts';
 import {assertRcloneMounted} from '../providers/rclone-mount-guard.ts';
 const [workspace,settingsPath]=process.argv.slice(2);if(!workspace||!settingsPath)throw Error('Explicit workspace/settings required');
 const settings=JSON.parse(await readFile(settingsPath,'utf8')) as {sourceConnectionId:string;remoteFolderId:string;mountDir:string;toolsDir:string;cacheDir:string;runtimeDir:string;remoteName?:string};
-const codec=await loadSecretCodec(join(workspace,'encryption.key')),secrets=new SecretConfigs(codec),db=new Sqlite(join(workspace,'database.sqlite3'),{readonly:true}),run=promisify(execFile),controller=new AbortController(),signal=controller.signal;
+const codec=await loadSecretCodec(join(workspace,'encryption.key')),secrets=new SecretConfigs(codec),db=openBoundExistingDatabase(join(workspace,'database.sqlite3'),{readonly:true}),run=promisify(execFile),controller=new AbortController(),signal=controller.signal;
 const retry=new MountRetry();
 let child:ReturnType<typeof spawn>|undefined,mounted=false,ready=false;
 const notify=async(status:string)=>{if(process.env.NOTIFY_SOCKET)try{await run('systemd-notify',[...(ready?[]:['--ready']),'--status='+status]);}catch{}ready=true;};

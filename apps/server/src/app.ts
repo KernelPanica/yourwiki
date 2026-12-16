@@ -1,9 +1,12 @@
+import {authenticateSession,sessionHeartbeatId} from './auth/sessions.ts';
+import {registerApiKeys} from './api-key-routes.ts';
+import {registerProviderOperationTimeline} from './providers/provider-operation-routes.ts';
+import {registerMaintenance} from './maintenance-routes.ts';
 import {registerLinkedDocuments} from './integrations/routes.ts';
 import {SiteProducts,type SiteProductsOptions} from './site-products.ts';
 import {registerYourspaceLogin} from './auth/yourspace-login.ts';
 import type {YourspaceLoginOptions} from './auth/yourspace-oidc.ts';
 import {registerPlugins} from './plugins/routes.ts';
-import {registerMonitoring} from './monitoring/routes.ts';
 import {registerGoogleWatch} from './providers/google-watch.ts';
 import {registerStorageRoutes} from './providers/storage-routes.ts';
 import {registerBackupRoutes} from './backups/routes.ts';
@@ -45,7 +48,7 @@ import { registerWeb } from './web-routes.ts';
 import { registerUploads } from './upload-routes.ts';
 import { registerDocuments } from './document-routes.ts';
 import type { BlobStore } from './storage/blobs.ts';
-import { registerAuth } from './auth/routes.ts';
+import { registerAuth,sessionCookie } from './auth/routes.ts';
 
 export interface AppOptions {
   siteProducts?: SiteProductsOptions;
@@ -92,13 +95,14 @@ export function buildApp(options: AppOptions = {}) {
     bodyLimit: 1024 * 1024,
     trustProxy: false,
   });
-  if(options.yourspaceLogin)registerYourspaceLogin(app,options.database!,options.contentSecrets!,new URL(options.publicUrl??'http://localhost:3100').origin,options.yourspaceLogin);
-  if(options.database){registerMonitoring(app,options.database,options.workspacePath);registerPlugins(app,options.database,options.contentSecrets,options.publicUrl??'http://localhost:3100');}
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
     reply.header('cache-control', 'no-store');
     reply.header('x-content-type-options', 'nosniff');
   });
+  if(options.database&&options.workspacePath)registerMaintenance(app,options.database,options.workspacePath,options.publicUrl??'http://localhost:3100');
+  const keyOwnerStatus=options.yourspaceLogin?registerYourspaceLogin(app,options.database!,options.contentSecrets!,new URL(options.publicUrl??'http://localhost:3100').origin,options.yourspaceLogin):undefined;
+  if(options.database){registerPlugins(app,options.database,options.contentSecrets,options.publicUrl??'http://localhost:3100');}
   app.setNotFoundHandler((request, reply) => {
     reply.code(404).send(errorEnvelope('NOT_FOUND', request.id));
   });
@@ -129,7 +133,8 @@ export function buildApp(options: AppOptions = {}) {
   if (options.database) registerHistorySettings(app,options.database,options.publicUrl??'http://localhost:3100');
   if (options.database) registerChanges(app, options.database, options.publicUrl ?? 'http://localhost:3100', options.changesPollMs);
   if(options.database)registerLinkedDocuments(app,options.database,options.publicUrl??'http://localhost:3100',options.yourspaceLogin);
-  if (options.database && options.storage) registerDocuments(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', options.maxFileBytes, !!options.office, !!options.googleTrash, !!options.googleIdentities);
+  const operationTimeline=options.database&&options.storage&&options.contentSecrets?registerProviderOperationTimeline(app,options.database,options.storage,options.contentSecrets,options.publicUrl??'http://localhost:3100'):undefined;
+  if (options.database && options.storage) registerDocuments(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', options.maxFileBytes, !!options.office, !!options.googleTrash, !!options.googleIdentities,operationTimeline);
   if(options.database&&options.storage)registerProviderSync(app,options.database,options.storage,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleLifecycle)registerGoogleLifecycle(app,options.database,options.googleLifecycle,options.publicUrl??'http://localhost:3100');
   if(options.database&&options.googleIdentities)registerGoogleAccess(app,options.database,options.googleIdentities,options.publicUrl??'http://localhost:3100');
@@ -148,6 +153,13 @@ export function buildApp(options: AppOptions = {}) {
   app.get('/api/products',async(_request,reply)=>reply.header('cache-control','no-store').send({products:await products.get()}));
   app.addHook('onClose',()=>products.close());
   if (options.webRoot) registerWeb(app, options.webRoot, options.office?.publicUrl,products);
+  if(options.database)app.get('/api/session/heartbeat',async(request,reply)=>{
+    reply.header('cache-control','no-store');
+    const session=authenticateSession(options.database!,sessionCookie(request));
+    if(session)return {state:'ok',sessionId:sessionHeartbeatId(session.tokenHash)};
+    return reply.code(401).send({code:'SESSION_REQUIRED',requestId:request.id});
+  });
+  if(options.database)registerApiKeys(app,options.database,options.publicUrl??'http://localhost:3100',options.storage,!!options.yourspaceLogin,keyOwnerStatus);
   app.get('/health/', async () => ({ status: 'ok', service: 'yourwiki' }));
   app.get('/ready/', async (request, reply) => {
     let ready = false;

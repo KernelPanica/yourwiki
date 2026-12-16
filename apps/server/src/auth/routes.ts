@@ -4,19 +4,13 @@ import { errorEnvelope } from '../errors.ts';
 import { authenticateSession, csrfForToken, revokeSession, validCsrf } from './sessions.ts';
 import {registerAccountSessions} from './account-sessions.ts';
 
-const cookieName = 'yourwiki_v2_session';
-export const sessionCookieHeader=(origin:string,token:string,age:number)=>`${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${origin.startsWith('https:')?'; Secure':''}`;
-export function sessionCookie(request: FastifyRequest): string {
-  const values = (request.headers.cookie ?? '').split(';').map(value => value.trim())
-    .filter(value => value.startsWith(cookieName + '='));
-  return values.length === 1 ? values[0].slice(cookieName.length + 1) : '';
-}
+import {registerLogout, sessionCookie} from './logout.ts';
+export {sessionCookie, sessionCookieHeader} from './logout.ts';
 
 export function registerAuth(app: FastifyInstance, db: Database, publicUrl: string, features: {yourspace?:string;providerStorage?:boolean;providerBackups?:boolean;googleConnect?:boolean;googleDiscovery?:boolean;googleImport?:boolean;googleTrash?:boolean;googleIdentity?:boolean;googleLifecycle?:boolean} = {}): void {
   const url = new URL(publicUrl);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Public URL must be an HTTP(S) origin');
   const origin = url.origin;
-  const cookieValue = (token: string, age: number) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}`;
   const sameOrigin = (request: FastifyRequest) => request.headers.origin === origin;
   registerAccountSessions(app,db,origin);
 
@@ -56,13 +50,8 @@ export function registerAuth(app: FastifyInstance, db: Database, publicUrl: stri
     return { onboardingProcess:processNotes(), ...(identity?{yourspace:{issuer:features.yourspace!,profileUrl:features.yourspace!+'/people/'+encodeURIComponent(identity.subject)}}:{}),user: { id: session.userId, username: session.username, displayName: session.displayName, adminRole: session.adminRole, groups }, csrf: csrfForToken(token), ...(Object.keys(visibleFeatures).length?{features:visibleFeatures}:{}) };
   });
 
-  app.post('/api/auth/logout', async (request, reply) => {
-    const token = sessionCookie(request), session = authenticateSession(db, token);
-    if (!session) return reply.code(401).send(errorEnvelope('SESSION_REQUIRED', request.id));
-    if (!sameOrigin(request) || typeof request.headers['x-csrf-token'] !== 'string' || !validCsrf(session, request.headers['x-csrf-token'])) {
-      return reply.code(403).send(errorEnvelope('CSRF_REJECTED', request.id));
-    }
-    revokeSession(db, token);
-    return reply.header('set-cookie', cookieValue('', 0)).code(204).send();
+  registerLogout(app, origin, {
+    authenticate: token => authenticateSession(db, token),
+    revoke: token => revokeSession(db, token),
   });
 }

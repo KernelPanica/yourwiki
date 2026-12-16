@@ -1,3 +1,4 @@
+import {IdlePoll} from '../idle-poll.ts';
 import {HistoryPreviews} from '../history-previews.ts';
 import { randomUUID } from 'node:crypto';
 import { transaction } from '../database.ts';
@@ -28,6 +29,9 @@ export class PreviewWorker {
     if (this.busy) throw new Error('Worker is already running');
     signal?.throwIfAborted();
     const leaseMs = this.options.leaseMs ?? 30_000;
+    // A negative preflight may defer new work by one bounded poll only.
+    if (this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND lease_until>?").get(Date.now()) ||
+        !this.queue.hasPending(Date.now(), ['preview.prepare','history.preview'])) return 'idle';
     const slotToken = randomUUID();
     const claim = transaction(this.db, () => {
       const now = Date.now();
@@ -85,6 +89,7 @@ export class PreviewWorker {
     }
   }
   async run(signal: AbortSignal): Promise<void> {
+    const idle = new IdlePoll();
     while (!signal.aborted) {
       let result: Awaited<ReturnType<PreviewWorker['runOnce']>>;
       try { result = await this.runOnce(signal); }
@@ -97,7 +102,8 @@ export class PreviewWorker {
         }
         throw error;
       }
-      if (result === 'idle') { try { await delay(250, undefined, { signal }); } catch { if (!signal.aborted) throw new Error('Worker polling failed'); } }
+      const waitMs = idle.next(result === 'idle');
+      if (waitMs) { try { await delay(waitMs, undefined, { signal }); } catch { if (!signal.aborted) throw new Error('Worker polling failed'); } }
     }
   }
 }

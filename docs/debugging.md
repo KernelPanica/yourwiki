@@ -1,5 +1,7 @@
 # Debugging Yourwiki
 
+> Historical guide for the retired Django server. For the current Node.js installation, use the [product README](../README.md).
+
 Start with the container state and application log:
 
 ```sh

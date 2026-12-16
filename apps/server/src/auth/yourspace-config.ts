@@ -24,6 +24,7 @@ export async function configuredYourspaceLogin(env: NodeJS.ProcessEnv): Promise<
     const secret = (await handle.readFile('utf8')).trim();
     if (!secret || secret.length > 512) throw Error('INVALID_YOURSPACE_CONFIG');
     return {mode:external?'oidc':'yourspace',issuer: external?oidcIssuer(issuer):issuerOrigin(issuer), clientId, clientSecret: secret, integrationBearer, integrationExternalBearer,
+      statusUrl: external ? env.YOURWIKI_OIDC_STATUS_URL : undefined,
       integrationOrigin: internalUrl ? integrationOrigin(internalUrl) : undefined};
   } finally {
     await handle.close();

@@ -1,3 +1,5 @@
+import {encodeJob,jobKinds,failureCode,type JobInput} from './job-contract.ts';
+import {time,leaseExpiresAt,retryAvailableAt} from './sdk-queue-timing.ts';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { transaction } from './database.ts';
@@ -8,19 +10,20 @@ export interface ClaimedJob {
   attempts: number; reclaimed: boolean;
 }
 type JobRow = { id: string; kind: string; payload: string; state: string; lease_token: string; attempts: number; max_attempts: number; error_code: string | null };
-function time(value: number) { if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid job time'); }
-function lease(value: number) { if (!Number.isSafeInteger(value) || value < 1 || value > 3600_000) throw new Error('Invalid job lease'); }
-
 export class JobQueue {
   private db: Database;
   constructor(db: Database) { this.db = db; }
 
-  enqueue(input: { kind: string; key: string; payload: Record<string, unknown>; maxAttempts?: number }, now = Date.now()): string {
+  enqueue(input: JobInput, now = Date.now()): string {
     time(now);
-    const max = input.maxAttempts ?? 5;
-    if (!/^[a-z][a-z0-9_.-]{0,63}$/.test(input.kind) || !input.key || input.key.length > 512 || !Number.isInteger(max) || max < 1 || max > 100) throw new Error('Invalid job metadata');
-    const encoded = JSON.stringify(input.payload);
-    if (!encoded || Buffer.byteLength(encoded) > 65536 || !isDeepStrictEqual(JSON.parse(encoded), input.payload)) throw new Error('Invalid JSON job payload');
+    const {max,encoded}=encodeJob(input);
+    // Existing dedupe receipts are immutable. Recheck a missing key inside the
+    // transaction so concurrent enqueues still converge on one job.
+    const existing = this.db.prepare('SELECT id,payload FROM jobs WHERE kind=? AND dedupe_key=?').get(input.kind, input.key) as { id: string; payload: string } | undefined;
+    if (existing) {
+      if (!isDeepStrictEqual(JSON.parse(existing.payload), input.payload)) throw new Error('Different payload under the same job key');
+      return existing.id;
+    }
     return transaction(this.db, () => {
       const previous = this.db.prepare('SELECT id,payload FROM jobs WHERE kind=? AND dedupe_key=?').get(input.kind, input.key) as { id: string; payload: string } | undefined;
       if (previous) {
@@ -34,13 +37,24 @@ export class JobQueue {
     });
   }
 
+  /** Advisory read only: claim rechecks eligibility under the write lock.
+   * Exhausted rows count as work so claim still retires them on time. */
+  hasPending(now = Date.now(), kind?: string | readonly string[]): boolean {
+    time(now);
+    const args = jobKinds(kind);
+    const filter = kind === undefined ? '' : ' AND kind IN (' + args.map(() => '?').join(',') + ')';
+    const activeIndex = args.length === 1 ? 'jobs_active_kind_order' : 'jobs_active_order';
+    return !!this.db.prepare(`SELECT 1 FROM jobs INDEXED BY ${activeIndex} WHERE state IN ('queued','running')
+      AND ((state='queued' AND (available_at<=? OR attempts>=max_attempts)) OR (state='running' AND lease_until<=?))${filter} LIMIT 1`).get(now, now, ...args);
+  }
+
   claim(now = Date.now(), leaseMs = 30_000, kind?: string | readonly string[]): ClaimedJob | null {
-    time(now); lease(leaseMs);
-    const args = kind === undefined ? [] : typeof kind === 'string' ? [kind] : [...kind];
-    if (kind !== undefined && (!args.length || args.length > 16 || new Set(args).size !== args.length || args.some(value => typeof value !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}$/.test(value)))) throw new Error('Invalid job kind');
+    const expires=leaseExpiresAt(now,leaseMs);
+    const args=jobKinds(kind);
     const filter = kind === undefined ? '' : ' AND kind IN (' + args.map(() => '?').join(',') + ')';
     // Explicit active-only indexes avoid history scans even with stale planner statistics.
     const activeIndex = args.length === 1 ? 'jobs_active_kind_order' : 'jobs_active_order';
+    if (!this.db.inTransaction && !this.hasPending(now, kind)) return null;
     return transaction(this.db, () => {
       this.db.prepare(`UPDATE jobs INDEXED BY ${activeIndex} SET state='failed',lease_token=NULL,lease_until=NULL,error_code='RETRY_EXHAUSTED'
         WHERE state IN ('queued','running') AND attempts>=max_attempts AND (state='queued' OR (state='running' AND lease_until<=?))${filter}`).run(now, ...args);
@@ -50,7 +64,7 @@ export class JobQueue {
       if (!row) return null;
       const token = randomUUID();
       this.db.prepare("UPDATE jobs SET state='running',lease_token=?,lease_until=?,attempts=attempts+1 WHERE id=?")
-        .run(token, now + leaseMs, row.id);
+        .run(token, expires, row.id);
       return { id: row.id, kind: row.kind, payload: JSON.parse(row.payload), token, attempts: row.attempts + 1, reclaimed: row.state === 'running' };
     });
   }
@@ -61,9 +75,9 @@ export class JobQueue {
   }
 
   renew(claim: ClaimedJob, now = Date.now(), leaseMs = 30_000): boolean {
-    time(now); lease(leaseMs);
+    const expires=leaseExpiresAt(now,leaseMs);
     return this.db.prepare("UPDATE jobs SET lease_until=? WHERE id=? AND state='running' AND lease_token=? AND lease_until>?")
-      .run(now + leaseMs, claim.id, claim.token, now).changes === 1;
+      .run(expires, claim.id, claim.token, now).changes === 1;
   }
 
   complete(claim: ClaimedJob, now = Date.now()): boolean {
@@ -73,16 +87,15 @@ export class JobQueue {
   }
 
   fail(claim: ClaimedJob, code: string, now = Date.now(), retryDelay = 60_000): boolean {
-    time(now);
-    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(code) || !Number.isSafeInteger(retryDelay) || retryDelay < 0 || retryDelay > 86400_000) throw new Error('Invalid job failure metadata');
+    failureCode(code);const available=retryAvailableAt(now,retryDelay);
     return this.db.prepare(`UPDATE jobs SET state=CASE WHEN attempts<max_attempts THEN 'queued' ELSE 'failed' END,
       lease_token=NULL,lease_until=NULL,error_code=?,available_at=?
-      WHERE id=? AND state='running' AND lease_token=? AND lease_until>?`).run(code, now + retryDelay, claim.id, claim.token, now).changes === 1;
+      WHERE id=? AND state='running' AND lease_token=? AND lease_until>?`).run(code, available, claim.id, claim.token, now).changes === 1;
   }
 
   reject(claim: ClaimedJob, code: string, now = Date.now()): boolean {
     time(now);
-    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(code)) throw new Error('Invalid job failure metadata');
+    failureCode(code);
     return this.db.prepare(`UPDATE jobs SET state='failed',lease_token=NULL,lease_until=NULL,error_code=?
       WHERE id=? AND state='running' AND lease_token=? AND lease_until>?`).run(code, claim.id, claim.token, now).changes === 1;
   }

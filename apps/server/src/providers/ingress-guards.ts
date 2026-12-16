@@ -1,4 +1,4 @@
-import {hiddenByCutover} from '../rclone/cutover-policy.ts';
+import {hiddenByCutover} from '../rclone/legacy-visibility.ts';
 import {googleLifecyclePending} from './google-lifecycle-guard.ts';
 import type {Database} from '../database.ts';
 import {DocumentError} from '../document-errors.ts';

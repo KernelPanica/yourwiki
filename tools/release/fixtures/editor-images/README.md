@@ -1,0 +1,1 @@
+Synthetic original-upload fixtures generated with Pillow 13.0.0. GIF, WebP and PNG each contain two frames (red, blue), 3 × 2 pixels, looping every 120 ms. The JPEG is 2401 × 2 pixels and includes an original metadata comment, so exact byte comparisons catch both resizing and metadata loss. BMP is 3 × 2 pixels. These contain no user data.

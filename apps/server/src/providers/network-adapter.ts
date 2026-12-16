@@ -3,12 +3,10 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {access,mkdtemp,open,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {join,isAbsolute} from 'node:path';
 import {ProviderError,safeProviderError,type ProviderCheck,type ProviderReceipt,type ReplaceSource} from './adapter.ts';
 import type {RemoteFile,RemoteStorage} from './remote-storage.ts';
 
-const bridge=fileURLToPath(new URL('./network-transport.py',import.meta.url));
 const maximum=4*1024**3,controlLimit=8*1024**2;
 type NetworkProvider='sftp'|'smb';
 type CreateSource=Omit<ReplaceSource,'baseline'>;
@@ -27,7 +25,7 @@ async function abortable<T>(promise:Promise<T>,signal:AbortSignal):Promise<T>{
  try{return await Promise.race([promise,new Promise<never>((_,reject)=>{abort=()=>reject(new ProviderError('PROVIDER_CANCELLED'));signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();})]);}finally{signal.removeEventListener('abort',abort);}
 }
 
-/** Real network IO runs in a private, credential-isolated Python process.
+/** Real network IO runs in a private, credential-isolated native process.
  * Files spool to a mode-0700 local directory with fixed byte limits; the JS heap
  * never holds an entire remote file. Remote writes use optimistic conflict
  * detection and acknowledge only a complete download/hash after rename.
@@ -36,16 +34,17 @@ class NetworkStorage implements RemoteStorage {
  private readonly shutdown=new AbortController();
  private readonly children=new Set<ChildProcessWithoutNullStreams>();
  private readonly pending=new Set<Promise<unknown>>();
- private provider:NetworkProvider;private config:Record<string,unknown>;private directory:string;private python:string;private limit:number;
- private constructor(provider:NetworkProvider,config:Record<string,unknown>,directory:string,python:string,limit:number){this.provider=provider;this.config=config;this.directory=directory;this.python=python;this.limit=limit;}
+ private provider:NetworkProvider;private config:Record<string,unknown>;private directory:string;private executable:string;private limit:number;
+ private constructor(provider:NetworkProvider,config:Record<string,unknown>,directory:string,executable:string,limit:number){this.provider=provider;this.config=config;this.directory=directory;this.executable=executable;this.limit=limit;}
  static async open(provider:NetworkProvider,config:Record<string,unknown>,limit:number){
   if(!Number.isSafeInteger(limit)||limit<0||limit>maximum)throw new ProviderError('PROVIDER_EXPORT_LIMIT');
-  let python=process.env.YOURWIKI_NETWORK_PYTHON;
-  if(!python){try{await access('/opt/yourwiki-network/bin/python');python='/opt/yourwiki-network/bin/python';}catch{python='python3';}}
+  const executable=process.env.YOURWIKI_NETWORK_TRANSPORT??'/opt/yourwiki-network/transport';
+  if(!isAbsolute(executable))throw new ProviderError('PROVIDER_CONFIG_CHANGED');
+  try{await access(executable);}catch{throw new ProviderError('PROVIDER_UNAVAILABLE');}
   let pinned:Record<string,unknown>;
   try{const serialized=JSON.stringify(config);if(serialized.length>128*1024)throw new Error();pinned=JSON.parse(serialized);if(!pinned||Array.isArray(pinned)||typeof pinned!=='object')throw new Error();}catch{throw new ProviderError('PROVIDER_INVALID_REFERENCE');}
   const directory=await mkdtemp(join(tmpdir(),'yourwiki-network-'));
-  const storage=new NetworkStorage(provider,pinned,directory,python,limit);
+  const storage=new NetworkStorage(provider,pinned,directory,executable,limit);
   try{await storage.run({action:'probe'},{check:()=>{}});return storage;}catch(error){await storage.close();throw safeProviderError(error);}
  }
  private scope(scope:ProviderCheck):ProviderCheck{return {...scope,signal:scope.signal?AbortSignal.any([scope.signal,this.shutdown.signal]):this.shutdown.signal};}
@@ -56,7 +55,7 @@ class NetworkStorage implements RemoteStorage {
   const frame=JSON.stringify({...request,provider:this.provider,config:this.config,limit:this.limit});
   if(Buffer.byteLength(frame)>256*1024)throw new ProviderError('PROVIDER_INVALID_REFERENCE');
   return await new Promise((resolve,reject)=>{
-   const child=spawn(this.python,['-I',bridge],{stdio:['pipe','pipe','pipe'],env:{PATH:process.env.PATH,LANG:'C.UTF-8',PYTHONIOENCODING:'utf-8'}});
+   const child=spawn(this.executable,[],{stdio:['pipe','pipe','pipe'],env:{PATH:process.env.PATH,LANG:'C.UTF-8'}});
    this.children.add(child);let output='',total=0,finished=false,result:unknown,hasResult=false,authorized=false,writing=false,failed:ProviderError|undefined;
    const finish=(error?:ProviderError)=>{if(finished)return;finished=true;clearTimeout(timeout);scope.signal?.removeEventListener('abort',cancel);this.children.delete(child);child.kill('SIGKILL');error?reject(error):resolve(result);};
    const cancel=()=>finish(new ProviderError('PROVIDER_CANCELLED',writing?'unknown':'not_written'));

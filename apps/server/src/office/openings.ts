@@ -1,6 +1,6 @@
 import {documentSourceVisible} from '../document-visibility.ts';
 import {transaction,type Database} from '../database.ts';
-import {authenticateSession,tokenHash} from '../auth/sessions.ts';
+import {authenticateSession,authenticateSessionHash,authenticateCsrfProof,pruneSessionReferences,tokenHash} from '../auth/sessions.ts';
 import {AccessService} from '../access.ts';
 import {OfficeSessions,OfficeError} from './sessions.ts';
 type Row={handoff_deadline:number|null;claimed_at:number|null;created_at:number;browser_session_hash:string;open_id:string;document_id:string|null;state:'pending'|'ready'|'cancelled';office_session_id:string|null;capability_hash:string|null};
@@ -13,6 +13,8 @@ export class OfficeOpenings {
  private row(parent:string,id:string){return this.db.prepare('SELECT * FROM office_openings WHERE browser_session_hash=? AND open_id=?').get(parent,id) as Row|undefined;}
  private valid(id:string){if(!validId(id))throw new OfficeError('INVALID_REQUEST');if(this.stopped)throw new OfficeError('OFFICE_CLOSED');}
  private prune(){
+  const parents=this.db.prepare('SELECT DISTINCT browser_session_hash FROM office_openings LIMIT 256').all() as {browser_session_hash:string}[];
+  pruneSessionReferences(this.db,parents.map(row=>row.browser_session_hash),this.clock());
   // Delete invalid parents, not just tombstones: a backward clock must not revive a pruned request.
   this.db.prepare(`DELETE FROM sessions WHERE token_hash IN (
    SELECT o.browser_session_hash FROM office_openings o JOIN sessions s ON s.token_hash=o.browser_session_hash JOIN users u ON u.id=s.user_id
@@ -31,7 +33,7 @@ export class OfficeOpenings {
   });
  }
  assertActive(parent:string,id:string){
-  this.valid(id);const actor=this.db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1 AND s.auth_version=u.auth_version').get(parent,this.clock());if(!actor)throw new OfficeError('SESSION_REQUIRED');const row=this.row(parent,id);if(!row||row.state==='cancelled'||row.document_id===null||row.state==='pending'&&row.created_at+openingLeaseMs<=this.clock())throw new OfficeError('OFFICE_OPEN_CANCELLED');return row;
+  this.valid(id);const actor=authenticateSessionHash(this.db,parent,this.clock());if(!actor)throw new OfficeError('SESSION_REQUIRED');const row=this.row(parent,id);if(!row||row.state==='cancelled'||row.document_id===null||row.state==='pending'&&row.created_at+openingLeaseMs<=this.clock())throw new OfficeError('OFFICE_OPEN_CANCELLED');return row;
  }
  allocate(browserToken:string,id:string,documentId:string,writable:boolean){
   return transaction(this.db,()=>{
@@ -61,16 +63,16 @@ export class OfficeOpenings {
  cancel(csrf:string,id:string){
   this.valid(id);if(typeof csrf!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(csrf))throw new OfficeError('INVALID_REQUEST');
   const proof=tokenHash(csrf),now=this.clock(),retireInvalid=()=>{this.db.prepare('DELETE FROM sessions WHERE csrf_hash=? AND (expires_at<=? OR NOT EXISTS(SELECT 1 FROM users u WHERE u.id=sessions.user_id AND u.active=1 AND u.auth_version=sessions.auth_version))').run(proof,now);};
-  if(!this.db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.csrf_hash=? AND s.expires_at>? AND u.active=1 AND s.auth_version=u.auth_version').get(proof,now)){retireInvalid();return;}
+  if(!authenticateCsrfProof(this.db,csrf,now)){retireInvalid();return;}
   this.cleanup();
   transaction(this.db,()=>{
-   const actor=this.db.prepare('SELECT s.token_hash FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.csrf_hash=? AND s.expires_at>? AND u.active=1 AND s.auth_version=u.auth_version').get(proof,now) as {token_hash:string}|undefined;
-   if(!actor){retireInvalid();return;} // Retire expired proof parents so clock rollback cannot revive them.
-   if(this.cancelRow(actor.token_hash,id))return;this.quota(actor.token_hash);this.db.prepare("INSERT INTO office_openings(browser_session_hash,open_id,state,created_at) VALUES(?,?,'cancelled',?)").run(actor.token_hash,id,this.clock());
+   const actor=authenticateCsrfProof(this.db,csrf,now);
+   if(!actor||!authenticateSessionHash(this.db,actor.tokenHash,now)){retireInvalid();return;} // Retire expired proof parents so clock rollback cannot revive them.
+   if(this.cancelRow(actor.tokenHash,id))return;this.quota(actor.tokenHash);this.db.prepare("INSERT INTO office_openings(browser_session_hash,open_id,state,created_at) VALUES(?,?,'cancelled',?)").run(actor.tokenHash,id,this.clock());
   });
  }
  private reapUnused(parent:string|null=null){
-  const rows=this.db.prepare("SELECT browser_session_hash,open_id FROM office_openings WHERE state='ready' AND claimed_at IS NULL AND handoff_deadline IS NOT NULL AND handoff_deadline<=? AND (? IS NULL OR browser_session_hash=?) LIMIT 256").all(this.clock(),parent,parent) as Row[];for(const row of rows)this.cancelRow(row.browser_session_hash,row.open_id);
+  const rows=this.db.prepare("SELECT browser_session_hash,open_id FROM office_openings WHERE state='ready' AND claimed_at IS NULL AND handoff_deadline IS NOT NULL AND handoff_deadline<=? AND (CAST(? AS TEXT) IS NULL OR browser_session_hash=?) LIMIT 256").all(this.clock(),parent,parent) as Row[];for(const row of rows)this.cancelRow(row.browser_session_hash,row.open_id);
  }
 
  cleanup(){
@@ -86,7 +88,8 @@ export class OfficeOpenings {
 
 /** Read-only inbound fence; expired/untrusted parents cannot hold a document forever. */
 export function officeOpeningBlocksExternalChange(db:Database,documentId:string,now:number):boolean{
- return !!db.prepare(`SELECT 1 FROM office_openings o JOIN sessions s ON s.token_hash=o.browser_session_hash JOIN users u ON u.id=s.user_id
+ const parents=db.prepare(`SELECT DISTINCT s.token_hash FROM office_openings o JOIN sessions s ON s.token_hash=o.browser_session_hash JOIN users u ON u.id=s.user_id
  WHERE o.document_id=? AND s.expires_at>? AND u.active=1 AND s.auth_version=u.auth_version AND
- ((o.state='pending' AND o.created_at>?) OR (o.state='ready' AND o.claimed_at IS NULL AND o.handoff_deadline>?)) LIMIT 1`).get(documentId,now,now-openingLeaseMs,now);
+ ((o.state='pending' AND o.created_at>?) OR (o.state='ready' AND o.claimed_at IS NULL AND o.handoff_deadline>?))`).all(documentId,now,now-openingLeaseMs,now) as {token_hash:string}[];
+ return parents.some(row=>!!authenticateSessionHash(db,row.token_hash,now));
 }

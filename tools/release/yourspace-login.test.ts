@@ -31,10 +31,10 @@ async function fixture(t:any){
  }) as typeof fetch;
  const app=buildApp({database:db,publicUrl:origin,contentSecrets:secrets,yourspaceLogin:{issuer,clientId:'yourwiki-local',clientSecret:'private-test-client-secret',fetch:fakeFetch}} as any);
  t.after(async()=>{await app.close();db.close();codec.close();await rm(root,{recursive:true,force:true});});
- async function start(returnTo='/'){
-  const r=await app.inject({url:'/api/auth/yourspace/start?return='+encodeURIComponent(returnTo)});assert.equal(r.statusCode,302,r.body);const auth=new URL(r.headers.location!),cookie=String(r.headers['set-cookie']).split(';')[0];nonce=auth.searchParams.get('nonce')!;challenge=auth.searchParams.get('code_challenge')!;
+ async function start(returnTo='/',mfa=false){
+  const r=await app.inject({url:'/api/auth/yourspace/start?return='+encodeURIComponent(returnTo)+(mfa?'&mfa=1':'')});assert.equal(r.statusCode,302,r.body);const auth=new URL(r.headers.location!),cookie=String(r.headers['set-cookie']).split(';')[0];nonce=auth.searchParams.get('nonce')!;challenge=auth.searchParams.get('code_challenge')!;
   assert.equal(auth.origin,issuer);assert.equal(auth.searchParams.get('code_challenge_method'),'S256');assert.equal(auth.searchParams.get('response_type'),'code');assert.ok(auth.searchParams.get('scope')!.split(' ').includes('google_identity'));
-  return {cookie,url:'/api/auth/yourspace/callback?'+new URLSearchParams({code:'c'.repeat(43),state:auth.searchParams.get('state')!,iss:issuer})};
+  return {cookie,auth,url:'/api/auth/yourspace/callback?'+new URLSearchParams({code:'c'.repeat(43),state:auth.searchParams.get('state')!,iss:issuer})};
  }
  return {app,db,start,secrets,refreshCalls:()=>refreshCalls,calls:()=>calls,set:(value:{subject?:string;status?:number;claims?:Record<string,unknown>;header?:Record<string,unknown>;info?:Record<string,unknown>})=>{subject=value.subject??subject;status=value.status??status;overrides=value.claims??{};header=value.header;if(value.info)infoOverrides=value.info;}};
 }
@@ -52,12 +52,13 @@ test('installation limit caps the issued login cookie and persisted session', as
 });
 test('independent YourSpace logins remain concurrent and account UI revokes one local binding',async t=>{
  const f=await fixture(t);
- async function login(){const flow=await f.start(),r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.statusCode,303,r.body);return String(r.headers['set-cookie']).split(',').find(x=>x.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];}
- const first=await login(),second=await login();
+ async function login(agent:string){const flow=await f.start(),r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie,'user-agent':agent}});assert.equal(r.statusCode,303,r.body);return String(r.headers['set-cookie']).split(',').find(x=>x.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];}
+ const first=await login('Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0'),second=await login('Mozilla/5.0 (Linux; Android 15) Chrome/132.0');
  const account=await f.app.inject({url:'/api/account',headers:{cookie:first}});assert.equal(account.statusCode,200);
  const headers={cookie:first,origin,'x-csrf-token':account.json().csrf};
  const items=(await f.app.inject({url:'/api/account/sessions',headers})).json().items;
  assert.equal(items.length,2);assert.equal(items.filter((s:any)=>s.current).length,1);
+ assert.equal(items.find((s:any)=>s.current).deviceLabel,'Firefox · Linux');assert.equal(items.find((s:any)=>!s.current).deviceLabel,'Chrome · Android');assert.ok(items.every((s:any)=>Number.isSafeInteger(s.signedInAt)));
  const result=await f.app.inject({method:'DELETE',url:'/api/account/sessions/'+items.find((s:any)=>!s.current).id,headers});
  assert.equal(result.statusCode,200,result.body);assert.equal(result.json().signedOut,false);
  assert.equal((f.db.prepare('SELECT count(*) n FROM yourspace_sessions').get() as any).n,1);
@@ -84,7 +85,7 @@ test('SSO-only blocks local login, registration, resets, Google login, legacy pr
 });
 test('new subjects register as members without auto-linking by email; inactive accounts stay blocked; admins need MFA',async t=>{
  const f=await fixture(t);f.set({subject:'unknown'});let flow=await f.start(),r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.headers.location,'/');const created=f.db.prepare("SELECT u.id,u.admin_role,u.password_hash FROM users u JOIN yourspace_identities i ON i.user_id=u.id WHERE i.subject='unknown'").get() as any;assert.ok(created);assert.notEqual(created.id,'admin');assert.equal(created.admin_role,'member');assert.equal(created.password_hash,'!');assert.equal((f.db.prepare('SELECT count(*) n FROM memberships WHERE user_id=?').get(created.id) as any).n,0);
- f.set({subject:'space-admin'});flow=await f.start();r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.headers.location,'/?sso=mfa_required');
+ f.set({subject:'space-admin'});flow=await f.start();r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.headers.location,'/api/auth/yourspace/start?return=%2F&mfa=1');
  f.set({subject:'space-reader'});f.db.prepare("UPDATE users SET active=0 WHERE id='reader'").run();flow=await f.start();r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(r.headers.location,'/?sso=unlinked');
 });
 
@@ -98,8 +99,8 @@ test('refresh renews central token without replacing browser/Office session; rev
 test('temporary userinfo failure after refresh rotation retains session and supports retry',async t=>{
  const f=await fixture(t),flow=await f.start(),r=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}}),cookie=String(r.headers['set-cookie']).split(',').find(x=>x.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];
  const row=f.db.prepare('SELECT encrypted_token FROM yourspace_sessions').get() as any,stored=f.secrets.decrypt(row.encrypted_token);stored.expires=1;f.db.prepare('UPDATE yourspace_sessions SET encrypted_token=?,checked_at=0').run(f.secrets.encrypt(stored));
- f.set({status:503});assert.equal((await f.app.inject({url:'/api/account',headers:{cookie}})).statusCode,503);assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,1);
- f.set({status:200});assert.equal((await f.app.inject({url:'/api/account',headers:{cookie}})).statusCode,200);assert.equal(f.refreshCalls(),2);
+ f.set({status:503});assert.equal((await f.app.inject({url:'/api/session/heartbeat',headers:{cookie}})).statusCode,503);assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,1);
+ f.set({status:200});assert.equal((await f.app.inject({url:'/api/session/heartbeat',headers:{cookie}})).statusCode,200);assert.equal(f.refreshCalls(),2);
 });
 
 
@@ -149,4 +150,76 @@ test('sustained SQLite contention returns temporary busy without revoking the ce
  assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,1);
  locker.exec('ROLLBACK');
  const recovered=await f.app.inject({url:'/api/account',headers:{cookie}});assert.equal(recovered.statusCode,200,recovered.body);
+});
+
+test('admin MFA retries once, retains deep links, and requires verified second factor',async t=>{
+ const f=await fixture(t),next='/documents/known?tab=history#revision-2';f.set({subject:'space-admin'});
+ let flow=await f.start(next),result=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ assert.equal(result.headers.location,'/api/auth/yourspace/start?'+new URLSearchParams({return:next,mfa:'1'}));
+ assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,0);
+ flow=await f.start(next,true);assert.equal(flow.auth.searchParams.get('acr_values'),'mfa');
+ result=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ assert.equal(result.headers.location,'/?'+new URLSearchParams({sso:'mfa_required',returnTo:next}));
+ assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,0);
+ flow=await f.start(next,true);f.set({claims:{amr:['pwd','mfa']}});
+ result=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ assert.equal(result.headers.location,next);assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as any).n,1);
+});
+test('account failures retain a validated destination for retry',async t=>{
+ const f=await fixture(t),next='/documents/known?view=source#heading';
+ f.db.prepare("UPDATE users SET active=0 WHERE id='reader'").run();
+ const flow=await f.start(next),result=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ assert.equal(result.headers.location,'/?'+new URLSearchParams({sso:'unlinked',returnTo:next}));
+});
+
+test('integrated login preserves document and folder share views with exact queries and fragments',async t=>{
+ const f=await fixture(t);
+ const routes=['/documents/shared-id?share=opaque%2Btoken&search=a%20b#heading-2','/folders/shared-folder?sort=name#selected','/dashboard?tab=all#summary','/settings?section=site#maintenance'];
+ for(const next of routes){const flow=await f.start(next),response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(response.statusCode,303,response.body);assert.equal(response.headers.location,next);}
+});
+
+test('integrated login validates unsafe returns at entry and when reading stored callback context',async t=>{
+ const f=await fixture(t);
+ for(const next of ['https://outside.test','//outside.test','/api/auth/logout','/%61pi/account','/documents/%2e%2e','/documents/%2Foutside','/documents/%ZZ','/missing']){
+  const flow=await f.start(next),response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(response.headers.location,'/',next);
+ }
+ const flow=await f.start('/documents/safe'),row=f.db.prepare('SELECT state_hash,encrypted_context FROM yourspace_login_states').get() as {state_hash:string;encrypted_context:string};
+ const context=f.secrets.decrypt(row.encrypted_context);context.next='/api/auth/logout';f.db.prepare('UPDATE yourspace_login_states SET encrypted_context=? WHERE state_hash=?').run(f.secrets.encrypt(context),row.state_hash);
+ assert.equal((await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}})).headers.location,'/');
+});
+
+test('integrated login failure and MFA preserve return query and fragment without changing local grants',async t=>{
+ const {AccessService}=await import('../../apps/server/src/access.ts');const f=await fixture(t),destination='/documents/shared-id?share=opaque%2Btoken#heading-2';
+ f.db.prepare('INSERT INTO resources(id,kind,owner_id,group_id,user_policies) VALUES(?,?,?,?,?)').run('shared-folder','folder','admin','g',JSON.stringify({reader:{read:false,write:false,export:false}}));
+ const access=new AccessService(f.db);assert.equal(access.allows('reader','shared-folder','read'),false);
+ f.set({status:503});let flow=await f.start(destination),response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});let retry=new URL(response.headers.location!,origin);assert.equal(retry.searchParams.get('returnTo'),destination);assert.equal(retry.searchParams.get('sso'),'unavailable');
+ f.set({status:200,subject:'space-admin'});flow=await f.start(destination);response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});retry=new URL(response.headers.location!,origin);assert.equal(retry.pathname,'/api/auth/yourspace/start');assert.equal(retry.searchParams.get('return'),destination);assert.equal(retry.searchParams.get('mfa'),'1');
+ f.set({subject:'space-reader'});flow=await f.start(destination);response=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});assert.equal(response.headers.location,destination);assert.equal(access.allows('reader','shared-folder','read'),false);assert.equal(access.allows('reader','shared-folder','write'),false);
+ assert.equal((f.db.prepare('SELECT group_id FROM memberships WHERE user_id=?').get('reader') as {group_id:string}).group_id,'g');
+});
+
+
+test('SSO heartbeat keeps the first outage deadline, clears it on recovery and revokes at 30 seconds',async t=>{
+ const f=await fixture(t),flow=await f.start(),login=await f.app.inject({url:flow.url,headers:{cookie:flow.cookie}});
+ const cookie=String(login.headers['set-cookie']).split(',').find(value=>value.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];
+ const heartbeat=()=>f.app.inject({url:'/api/session/heartbeat',headers:{cookie}});
+ let now=Date.now();t.mock.method(Date,'now',()=>now);
+ const signedIn=(await heartbeat()).json();assert.equal(signedIn.state,'ok');assert.match(signedIn.sessionId,/^[A-Za-z0-9_-]{43}$/);
+ const account=(await f.app.inject({url:'/api/account',headers:{cookie}})).json();
+ const prefs=(await f.app.inject({url:'/api/account/preferences',headers:{cookie}})).json();
+ const save=()=>f.app.inject({method:'PUT',url:'/api/account/preferences',headers:{cookie,origin,'x-csrf-token':account.csrf},payload:{language:'en',theme:'auto',animations:true,avatar:null,baseRevision:prefs.revision}});
+ f.set({status:503});const first=await heartbeat();assert.equal(first.statusCode,503);assert.equal(first.json().expiresAt,now+30_000);assert.equal(first.json().sessionId,signedIn.sessionId);
+ now+=29_999;assert.equal((await heartbeat()).json().expiresAt,first.json().expiresAt);
+ const saved=await save();assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().language,'en');
+ f.set({status:200});assert.equal((await heartbeat()).json().state,'ok');
+ f.set({status:503});assert.equal((await heartbeat()).json().expiresAt,now+30_000);
+ now+=30_000;f.set({status:200});assert.equal((await heartbeat()).statusCode,401);
+ assert.equal((await f.app.inject({url:'/api/account',headers:{cookie}})).statusCode,401);
+ assert.equal((await save()).statusCode,401);
+ assert.equal((f.db.prepare('SELECT count(*) n FROM sessions').get() as {n:number}).n,0);
+ const start=await f.start(),relogin=await f.app.inject({url:start.url,headers:{cookie:start.cookie}});
+ const newCookie=String(relogin.headers['set-cookie']).split(',').find(value=>value.trim().startsWith('yourwiki_v2_session='))!.trim().split(';')[0];
+ const marked=(id:string)=>f.app.inject({url:'/api/session/heartbeat',headers:{cookie:newCookie+'; yws_expired_session='+id}});
+ const fresh=(await marked(signedIn.sessionId)).json();assert.equal(fresh.state,'ok');assert.notEqual(fresh.sessionId,signedIn.sessionId);
+ assert.equal((await marked(fresh.sessionId)).statusCode,200);
 });

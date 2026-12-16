@@ -1,12 +1,38 @@
-import {useEffect,useState} from 'react';
-import {api} from '../api.ts';
-export default function YourSpaceSignIn(){
- const [external,setExternal]=useState(false);
- const [mode,setMode]=useState<'loading'|'yourspace'|'error'>('loading');
- const ru=document.documentElement.lang==='ru',code=new URLSearchParams(location.search).get('sso');
- useEffect(()=>{const c=new AbortController();void api<{mode?:string;available?:boolean}>('/api/auth/options',{signal:c.signal}).then(v=>{setExternal(v.mode==='oidc');setMode(['yourspace','oidc'].includes(v.mode??'')&&v.available!==false?'yourspace':'error');}).catch(e=>{if(!c.signal.aborted)setMode('error');});return()=>c.abort();},[]);
- const messages:Record<string,string>={identity_conflict:ru?'Google-аккаунт уже связан с другой записью YourWiki. Обратитесь к администратору.':'This Google account is linked to another YourWiki record. Contact an administrator.',unlinked:ru?'Доступ этого аккаунта в YourWiki отключён. Обратитесь к администратору.':'This account is disabled in YourWiki. Contact an administrator.',invalid:ru?'Время входа истекло. Попробуйте ещё раз.':'The sign-in attempt expired. Try again.',unavailable:ru?'YourSpace временно недоступен. Повторите вход немного позже.':'YourSpace is temporarily unavailable. Try again shortly.',mfa_required:ru?'Для администратора нужна вторая проверка в YourSpace.':'Administrators need a second verification in YourSpace.'};
- const provider=external?'OIDC':'YourSpace';
- const next=location.pathname+(code?'':location.search)+location.hash;
- return <main id="content" className="login"><a href="/" className="brand">YourWiki<span>·</span></a><h1>{ru?'Вход в YourWiki':'Sign in to YourWiki'}</h1>{mode==='loading'?<p role="status">{ru?'Загрузка…':'Loading…'}</p>:mode==='error'?<><p role="alert">{ru?'Вход через YourSpace не настроен или временно недоступен. Обратитесь к администратору.':'YourSpace sign-in is not configured or is temporarily unavailable. Contact an administrator.'}</p><button onClick={()=>location.reload()}>{ru?'Повторить':'Try again'}</button></>:<><p className="muted">{ru?`Используйте свой аккаунт ${provider}. Права на документы сохраняются в YourWiki.`:`Use your ${provider} account. Document permissions are managed in YourWiki.`}</p>{code&&<p role="alert" className="notice">{(messages[code]??messages.invalid).replaceAll('YourSpace',provider)}</p>}<a className="button primary" href={'/api/auth/yourspace/start?'+new URLSearchParams({return:next,...(code==='mfa_required'?{mfa:'1'}:{})})}>{ru?`Войти через ${provider}`:`Sign in with ${provider}`}</a></>}</main>;
+import { useState } from 'react';
+import { ProviderLoginPage } from '@yourworkspace/ui';
+import { api } from '../api.ts';
+import {wikiLoginStart} from './login-return.ts';
+
+type Locale = 'ru' | 'en';
+
+async function loadProvider(signal: AbortSignal): Promise<'yourspace' | 'external'> {
+  const options = await api<{ mode?: string; available?: boolean }>('/api/auth/options', { signal });
+  if (options.available === false) throw new Error('Sign-in is unavailable');
+  if (options.mode === 'yourspace') return 'yourspace';
+  if (options.mode === 'oidc') return 'external';
+  throw new Error('Sign-in provider is unavailable');
+}
+
+export default function YourSpaceSignIn() {
+  const [locale, setLocale] = useState<Locale>(document.documentElement.lang === 'ru' ? 'ru' : 'en');
+  const {loginHref,errorCode}=wikiLoginStart(location);
+
+  function changeLocale(nextLocale: Locale) {
+    setLocale(nextLocale);
+    document.documentElement.lang = nextLocale;
+    try {
+      const preferences = JSON.parse(localStorage.getItem('yourwiki.preferences') ?? '{}');
+      localStorage.setItem('yourwiki.preferences', JSON.stringify({ ...preferences, language: nextLocale }));
+    } catch { /* The selected language remains available for this page. */ }
+  }
+
+  return <ProviderLoginPage
+    product="YourWiki"
+    locale={locale}
+    onLocaleChange={changeLocale}
+    loadProvider={loadProvider}
+    loginHref={loginHref}
+    errorCode={errorCode}
+    hint={locale === 'ru' ? 'Права на документы сохраняются в YourWiki.' : 'Document permissions are managed in YourWiki.'}
+  />;
 }

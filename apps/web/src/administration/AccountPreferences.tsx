@@ -6,7 +6,9 @@ import {Notice,tr,useWorkspace} from './shared.tsx';
 import {applyPreferences,installedTheme,type Preferences} from '../preferences.ts';
 import {languageFor} from '../i18n.ts';
 import LoadingSkeleton from '../LoadingSkeleton.tsx';
+import AccentPicker from './AccentPicker.tsx';
 import '../account-profile.css';
+import '../account-compact.css';
 export {applyPreferences} from '../preferences.ts';
 
 export default function AccountPreferences({csrf,onSessionLost}:{csrf:string;onSessionLost:()=>void}){
@@ -60,10 +62,11 @@ export default function AccountPreferences({csrf,onSessionLost}:{csrf:string;onS
      </select>
     </div>}
     {/* installed-theme-control:end */}
-    <div className="account-profile-row">
+    <div className="account-profile-row"><AccentPicker/></div>
+    <div className="account-profile-row account-profile-motion-row">
      <label className="account-profile-motion">
       <input className="account-profile-switch" type="checkbox" role="switch" aria-describedby={motionHint} checked={theme!=='terminal'&&!!p.animations} disabled={theme==='terminal'} onChange={event=>void change({animations:Number(event.target.checked)})}/>
-      {tr('Анимации интерфейса','Interface motion')}
+      <span>{tr('Анимации интерфейса','Interface motion')}</span>
      </label>
      <p id={motionHint} className="muted account-profile-hint">{theme==='terminal'?tr('В теме TUI движется только символ загрузки.','In TUI, only the loading character moves.'):tr('Системная настройка уменьшения движения действует всегда.','Your system’s reduced motion setting always applies.')}</p>
     </div>

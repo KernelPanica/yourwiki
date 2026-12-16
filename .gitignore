@@ -112,6 +112,7 @@ tempCodeRunnerFile.py
 /tests/
 /apps/server/test/*
 !/apps/server/test/site-switcher.test.ts
+!/apps/server/test/monitoring-retirement.test.ts
 !/apps/server/test/office-source-guard.test.ts
 /apps/web/test/*
 !/apps/web/test/office-source-notification.test.ts

@@ -35,7 +35,39 @@
           "name": "raw",
           "kind": "value"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "avatarInitials",
+            "kind": "value"
+          },
+          {
+            "name": "esc",
+            "kind": "value"
+          },
+          {
+            "name": "html",
+            "kind": "value"
+          },
+          {
+            "name": "Html",
+            "kind": "value"
+          },
+          {
+            "name": "InitialsStrategy",
+            "kind": "type"
+          },
+          {
+            "name": "isRecord",
+            "kind": "value"
+          },
+          {
+            "name": "raw",
+            "kind": "value"
+          }
+        ]
+      }
     },
     {
       "name": "@yourworkspace/markdown-editor",
@@ -77,11 +109,47 @@
           "name": "SavedReply",
           "kind": "type"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "markdownAction",
+            "kind": "value"
+          },
+          {
+            "name": "MarkdownAction",
+            "kind": "type"
+          },
+          {
+            "name": "MarkdownEditor",
+            "kind": "value"
+          },
+          {
+            "name": "MarkdownEditorAdapters",
+            "kind": "type"
+          },
+          {
+            "name": "MarkdownEditorProps",
+            "kind": "type"
+          },
+          {
+            "name": "MarkdownSuggestion",
+            "kind": "type"
+          },
+          {
+            "name": "markdownTableFromTSV",
+            "kind": "value"
+          },
+          {
+            "name": "SavedReply",
+            "kind": "type"
+          }
+        ]
+      }
     },
     {
       "name": "@yourworkspace/tokens",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "entryPoints": [
         ".",
         "./styles.css",
@@ -108,6 +176,10 @@
           "kind": "value"
         },
         {
+          "name": "resolveTheme",
+          "kind": "value"
+        },
+        {
           "name": "selectedColorMode",
           "kind": "value"
         },
@@ -127,11 +199,81 @@
           "name": "themes",
           "kind": "value"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "brandPalette",
+            "kind": "value"
+          },
+          {
+            "name": "installationProfile",
+            "kind": "value"
+          },
+          {
+            "name": "paletteAttribute",
+            "kind": "value"
+          },
+          {
+            "name": "resolvePalette",
+            "kind": "value"
+          },
+          {
+            "name": "resolveTheme",
+            "kind": "value"
+          },
+          {
+            "name": "selectedColorMode",
+            "kind": "value"
+          },
+          {
+            "name": "selectedPalette",
+            "kind": "value"
+          },
+          {
+            "name": "Theme",
+            "kind": "type"
+          },
+          {
+            "name": "themeAttribute",
+            "kind": "value"
+          },
+          {
+            "name": "themes",
+            "kind": "value"
+          }
+        ],
+        "./palettes": [
+          {
+            "name": "brandPalette",
+            "kind": "value"
+          },
+          {
+            "name": "installationProfile",
+            "kind": "value"
+          },
+          {
+            "name": "paletteAttribute",
+            "kind": "value"
+          },
+          {
+            "name": "resolvePalette",
+            "kind": "value"
+          },
+          {
+            "name": "selectedColorMode",
+            "kind": "value"
+          },
+          {
+            "name": "selectedPalette",
+            "kind": "value"
+          }
+        ]
+      }
     },
     {
       "name": "@yourworkspace/ui",
-      "version": "1.7.0",
+      "version": "1.8.2",
       "entryPoints": [
         ".",
         "./styles.css"
@@ -242,6 +384,10 @@
           "kind": "value"
         },
         {
+          "name": "localLoginReturn",
+          "kind": "value"
+        },
+        {
           "name": "Menu",
           "kind": "value"
         },
@@ -298,6 +444,14 @@
           "kind": "type"
         },
         {
+          "name": "ProviderLoginPage",
+          "kind": "value"
+        },
+        {
+          "name": "ProviderLoginProps",
+          "kind": "type"
+        },
+        {
           "name": "RecordSubmission",
           "kind": "type"
         },
@@ -312,6 +466,10 @@
         {
           "name": "RecordSubmissionState",
           "kind": "type"
+        },
+        {
+          "name": "safeLoginReturn",
+          "kind": "value"
         },
         {
           "name": "Select",
@@ -361,7 +519,251 @@
           "name": "useRecordSubmission",
           "kind": "value"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "AppShell",
+            "kind": "value"
+          },
+          {
+            "name": "AppShellProps",
+            "kind": "type"
+          },
+          {
+            "name": "Badge",
+            "kind": "value"
+          },
+          {
+            "name": "BadgeProps",
+            "kind": "type"
+          },
+          {
+            "name": "Banner",
+            "kind": "value"
+          },
+          {
+            "name": "BannerProps",
+            "kind": "type"
+          },
+          {
+            "name": "BannerTone",
+            "kind": "type"
+          },
+          {
+            "name": "BreadcrumbItem",
+            "kind": "type"
+          },
+          {
+            "name": "Breadcrumbs",
+            "kind": "value"
+          },
+          {
+            "name": "BreadcrumbsProps",
+            "kind": "type"
+          },
+          {
+            "name": "Button",
+            "kind": "value"
+          },
+          {
+            "name": "ButtonProps",
+            "kind": "type"
+          },
+          {
+            "name": "Card",
+            "kind": "value"
+          },
+          {
+            "name": "CardProps",
+            "kind": "type"
+          },
+          {
+            "name": "Checkbox",
+            "kind": "value"
+          },
+          {
+            "name": "CheckboxProps",
+            "kind": "type"
+          },
+          {
+            "name": "CollectionView",
+            "kind": "value"
+          },
+          {
+            "name": "CollectionViewProps",
+            "kind": "type"
+          },
+          {
+            "name": "ConfirmAction",
+            "kind": "value"
+          },
+          {
+            "name": "ConfirmActionProps",
+            "kind": "type"
+          },
+          {
+            "name": "CreateRecordForm",
+            "kind": "value"
+          },
+          {
+            "name": "CreateRecordFormProps",
+            "kind": "type"
+          },
+          {
+            "name": "Dialog",
+            "kind": "value"
+          },
+          {
+            "name": "DialogProps",
+            "kind": "type"
+          },
+          {
+            "name": "getPagination",
+            "kind": "value"
+          },
+          {
+            "name": "ListPage",
+            "kind": "value"
+          },
+          {
+            "name": "localLoginReturn",
+            "kind": "value"
+          },
+          {
+            "name": "Menu",
+            "kind": "value"
+          },
+          {
+            "name": "MenuItem",
+            "kind": "type"
+          },
+          {
+            "name": "MenuProps",
+            "kind": "type"
+          },
+          {
+            "name": "NavigationItem",
+            "kind": "type"
+          },
+          {
+            "name": "ObjectHeader",
+            "kind": "value"
+          },
+          {
+            "name": "ObjectHeaderProps",
+            "kind": "type"
+          },
+          {
+            "name": "OptionPicker",
+            "kind": "value"
+          },
+          {
+            "name": "OptionPickerProps",
+            "kind": "type"
+          },
+          {
+            "name": "PageProps",
+            "kind": "type"
+          },
+          {
+            "name": "PageState",
+            "kind": "type"
+          },
+          {
+            "name": "Pagination",
+            "kind": "value"
+          },
+          {
+            "name": "PaginationInput",
+            "kind": "type"
+          },
+          {
+            "name": "PaginationProps",
+            "kind": "type"
+          },
+          {
+            "name": "PickerOption",
+            "kind": "type"
+          },
+          {
+            "name": "ProviderLoginPage",
+            "kind": "value"
+          },
+          {
+            "name": "ProviderLoginProps",
+            "kind": "type"
+          },
+          {
+            "name": "RecordSubmission",
+            "kind": "type"
+          },
+          {
+            "name": "RecordSubmissionOptions",
+            "kind": "type"
+          },
+          {
+            "name": "RecordSubmissionOutcome",
+            "kind": "type"
+          },
+          {
+            "name": "RecordSubmissionState",
+            "kind": "type"
+          },
+          {
+            "name": "safeLoginReturn",
+            "kind": "value"
+          },
+          {
+            "name": "Select",
+            "kind": "value"
+          },
+          {
+            "name": "SelectProps",
+            "kind": "type"
+          },
+          {
+            "name": "SettingsPage",
+            "kind": "value"
+          },
+          {
+            "name": "TabItem",
+            "kind": "type"
+          },
+          {
+            "name": "Table",
+            "kind": "value"
+          },
+          {
+            "name": "TableProps",
+            "kind": "type"
+          },
+          {
+            "name": "Tabs",
+            "kind": "value"
+          },
+          {
+            "name": "TabsProps",
+            "kind": "type"
+          },
+          {
+            "name": "TextField",
+            "kind": "value"
+          },
+          {
+            "name": "TextFieldProps",
+            "kind": "type"
+          },
+          {
+            "name": "usePagination",
+            "kind": "value"
+          },
+          {
+            "name": "useRecordSubmission",
+            "kind": "value"
+          }
+        ]
+      }
     },
     {
       "name": "@yourworkspace/storage-core",
@@ -410,7 +812,51 @@
           "name": "StorageWriteReason",
           "kind": "type"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "deadline",
+            "kind": "value"
+          },
+          {
+            "name": "guardedStream",
+            "kind": "value"
+          },
+          {
+            "name": "ObjectStat",
+            "kind": "type"
+          },
+          {
+            "name": "Storage",
+            "kind": "type"
+          },
+          {
+            "name": "StorageError",
+            "kind": "value"
+          },
+          {
+            "name": "StorageErrorCode",
+            "kind": "type"
+          },
+          {
+            "name": "storageKey",
+            "kind": "value"
+          },
+          {
+            "name": "storageLimits",
+            "kind": "value"
+          },
+          {
+            "name": "StorageLimits",
+            "kind": "type"
+          },
+          {
+            "name": "StorageWriteReason",
+            "kind": "type"
+          }
+        ]
+      }
     },
     {
       "name": "@yourworkspace/storage-local",
@@ -427,11 +873,243 @@
           "name": "LocalStorageOptions",
           "kind": "type"
         }
-      ]
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "LocalStorage",
+            "kind": "value"
+          },
+          {
+            "name": "LocalStorageOptions",
+            "kind": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "@yourworkspace/cache",
+      "version": "1.0.0",
+      "entryPoints": [
+        ".",
+        "./integrated",
+        "./redis-compatible",
+        "./public-cache"
+      ],
+      "exports": [
+        {
+          "name": "Cache",
+          "kind": "type"
+        },
+        {
+          "name": "CacheError",
+          "kind": "value"
+        },
+        {
+          "name": "CacheErrorCode",
+          "kind": "type"
+        },
+        {
+          "name": "CacheOptions",
+          "kind": "type"
+        },
+        {
+          "name": "createCache",
+          "kind": "value"
+        },
+        {
+          "name": "IntegratedCacheOptions",
+          "kind": "type"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "Cache",
+            "kind": "type"
+          },
+          {
+            "name": "CacheError",
+            "kind": "value"
+          },
+          {
+            "name": "CacheErrorCode",
+            "kind": "type"
+          },
+          {
+            "name": "CacheOptions",
+            "kind": "type"
+          },
+          {
+            "name": "createCache",
+            "kind": "value"
+          },
+          {
+            "name": "IntegratedCacheOptions",
+            "kind": "type"
+          }
+        ],
+        "./integrated": [
+          {
+            "name": "Cache",
+            "kind": "type"
+          },
+          {
+            "name": "CacheError",
+            "kind": "value"
+          },
+          {
+            "name": "CacheErrorCode",
+            "kind": "type"
+          },
+          {
+            "name": "CacheOptions",
+            "kind": "type"
+          },
+          {
+            "name": "createCache",
+            "kind": "value"
+          },
+          {
+            "name": "IntegratedCacheOptions",
+            "kind": "type"
+          }
+        ],
+        "./redis-compatible": [
+          {
+            "name": "Cache",
+            "kind": "type"
+          },
+          {
+            "name": "CacheError",
+            "kind": "value"
+          },
+          {
+            "name": "CacheErrorCode",
+            "kind": "type"
+          },
+          {
+            "name": "CacheOptions",
+            "kind": "type"
+          },
+          {
+            "name": "createCache",
+            "kind": "value"
+          },
+          {
+            "name": "RedisCompatibleCacheOptions",
+            "kind": "type"
+          }
+        ],
+        "./public-cache": [
+          {
+            "name": "Cache",
+            "kind": "type"
+          },
+          {
+            "name": "CacheError",
+            "kind": "value"
+          },
+          {
+            "name": "CacheErrorCode",
+            "kind": "type"
+          },
+          {
+            "name": "createPublicCache",
+            "kind": "value"
+          },
+          {
+            "name": "PublicCacheFactoryOptions",
+            "kind": "type"
+          },
+          {
+            "name": "PublicCacheOptions",
+            "kind": "type"
+          }
+        ]
+      }
+    },
+    {
+      "name": "@yourworkspace/api-keys",
+      "version": "1.1.0",
+      "entryPoints": [
+        "."
+      ],
+      "exports": [
+        {
+          "name": "ApiKeyAudience",
+          "kind": "type"
+        },
+        {
+          "name": "ApiKeyError",
+          "kind": "value"
+        },
+        {
+          "name": "ApiKeyGrant",
+          "kind": "type"
+        },
+        {
+          "name": "ApiKeyMetadata",
+          "kind": "type"
+        },
+        {
+          "name": "ApiKeyOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ApiKeyRecord",
+          "kind": "type"
+        },
+        {
+          "name": "createApiKeyService",
+          "kind": "value"
+        },
+        {
+          "name": "hashApiKey",
+          "kind": "value"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "ApiKeyAudience",
+            "kind": "type"
+          },
+          {
+            "name": "ApiKeyError",
+            "kind": "value"
+          },
+          {
+            "name": "ApiKeyGrant",
+            "kind": "type"
+          },
+          {
+            "name": "ApiKeyMetadata",
+            "kind": "type"
+          },
+          {
+            "name": "ApiKeyOptions",
+            "kind": "type"
+          },
+          {
+            "name": "ApiKeyRecord",
+            "kind": "type"
+          },
+          {
+            "name": "createApiKeyService",
+            "kind": "value"
+          },
+          {
+            "name": "hashApiKey",
+            "kind": "value"
+          }
+        ]
+      }
     }
   ],
   "examples": [
     "account-label.ts",
+    "api-keys.ts",
     "breadcrumbs.tsx",
     "confirm-action.tsx",
     "create-ticket.tsx",
@@ -439,6 +1117,8 @@
     "list-page.tsx",
     "markdown-field.tsx",
     "object-heading.tsx",
+    "provider-login.tsx",
+    "public-metadata-cache.ts",
     "read-event.ts",
     "searchable-list.tsx",
     "store-attachment.ts"
@@ -540,6 +1220,48 @@
         "ObjectHeader"
       ],
       "application": "Продукт задаёт заголовок, метаданные, разрешённые действия и уровень заголовка. Для серверной страницы используйте те же CSS-классы из tokens/styles.css."
+    },
+    {
+      "task": "Кэшировать публичные серверные метаданные с чтением из источника при отказе кэша",
+      "example": "public-metadata-cache.ts",
+      "package": "@yourworkspace/cache",
+      "entryPoint": "./public-cache",
+      "exports": [
+        "createPublicCache"
+      ],
+      "application": "Продукт выбирает integrated или redis при сборке, проверяет доступ до чтения, передаёт TTL и обрабатывает ошибки кэша через авторитетный источник."
+    },
+    {
+      "task": "Подключить страницу входа через YourSpace или провайдера организации",
+      "example": "provider-login.tsx",
+      "package": "@yourworkspace/ui",
+      "exports": [
+        "ProviderLoginPage",
+        "safeLoginReturn",
+        "localLoginReturn"
+      ],
+      "application": "Продукт передаёт конфигурацию провайдера, маршрут начала входа, навигацию и подсказку. Передайте safeLoginReturn адрес вместе со списком экранов продукта. Допустимая ссылка сохраняет фильтры и якорь. Сервер повторяет проверку перед возвратом. Проверка второго фактора и создание сессии выполняются на сервере."
+    },
+    {
+      "task": "Выдать, проверить и отозвать внешний ключ API",
+      "example": "api-keys.ts",
+      "package": "@yourworkspace/api-keys",
+      "exports": [
+        "createApiKeyService",
+        "ApiKeyRecord"
+      ],
+      "application": "Сервер берёт пользователя из сессии, задаёт разрешённые сервисы, операции и срок действия. Адаптер продукта сохраняет хеш ключа и проверяет актуальные права владельца."
+    },
+    {
+      "task": "Настроить поведение модального окна и сообщений",
+      "example": "confirm-action.tsx",
+      "template": "starter/ui/interactions.ts",
+      "exports": [
+        "mountDialog",
+        "submissionGuard",
+        "noticeRole"
+      ],
+      "application": "Передайте элемент, начальный фокус и разрешённое действие закрытия. Пока запрос выполняется, обработчик закрытия игнорирует Escape и отмену. Вызовите функцию очистки при закрытии."
     }
   ]
 }

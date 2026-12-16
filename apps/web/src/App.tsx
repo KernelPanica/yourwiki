@@ -1,6 +1,13 @@
-import {installedTheme} from './preferences.ts';
+import {startSessionHeartbeat} from './sdk/session-heartbeat';
+import {wikiLoginStart} from './auth/login-return';
+import {applyThemePreference} from './preferences.ts';
 import {stylePreviewScrollbars} from './preview-scrollbars.ts';
 import FileInformation from './FileInformation.tsx';
+import OfficeRecoveryPanel from './OfficeRecoveryPanel.tsx';
+import GoogleOriginalControl from './GoogleOriginalControl.tsx';
+import GoogleTrashControl from './GoogleTrashControl.tsx';
+import {ProviderOperationTimelineScope} from './ProviderOperationTimeline.tsx';
+import {parseOperationSeed,type OperationTimelineAnchor} from './provider-operation-client.ts';
 import DocumentBreadcrumbs from "./DocumentBreadcrumbs.tsx";
 import "./document-page.css";
 import CopyLink from './CopyLink.tsx';
@@ -24,7 +31,7 @@ import {DocumentVisit} from './document-visit.ts';
 import {subscribeRecentActivity,publishRecentActivity} from './recent-activity.ts';
 import { blockSession,resumeSession,sessionSnapshot,onSessionBlocked } from './session-fence.ts';
 import {startChangeFeed,publishChanges,subscribeChanges} from './live-updates.ts';
-import { requestNavigation,hasUnsavedChanges } from './navigation-guard.ts';
+import { requestNavigation,hasActiveEditor,hasUnsavedChanges } from './navigation-guard.ts';
 import {RestoreEditorGate} from './restore-editor-gate.ts';
 import type {RestoreOperation} from './history-restore-client.ts';
 import {restoreLabels} from './history-restore-i18n.ts';
@@ -40,11 +47,8 @@ const ContentParityPanel=lazy(()=>import('./content-parity/ContentParityPanel.ts
 const MarkdownWorkspace=lazy(()=>import('./MarkdownWorkspace.tsx'));
 const GraphWorkspace=lazy(()=>import('./content-parity/GraphWorkspace.tsx'));
 const AISettings=lazy(()=>import('./content-parity/AISettings.tsx'));
-const GoogleOriginalControl=lazy(()=>import('./GoogleOriginalControl.tsx'));
-const GoogleTrashControl=lazy(()=>import('./GoogleTrashControl.tsx'));
 const HistoryPanel=lazy(()=>import('./HistoryPanel.tsx'));
 const HistorySettingsPage=lazy(()=>import('./HistorySettingsPage.tsx'));
-const OfficeRecoveryPanel=lazy(()=>import('./OfficeRecoveryPanel.tsx'));
 const OfficeWorkspace=lazy(()=>import('./OfficeWorkspace.tsx'));
 const PdfWorkspace=lazy(()=>import('./PdfWorkspace.tsx'));
 const Presentation=lazy(()=>import('./Presentation.tsx'));
@@ -52,7 +56,7 @@ const authChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('you
 function preferredLanguage(){try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');if(p.language==='ru'||p.language==='en')return p.language as 'ru'|'en';}catch{}return languageFor(navigator.language);}
 const t=labels[preferredLanguage()];
 document.documentElement.lang=preferredLanguage();
-try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');document.documentElement.dataset.theme=installedTheme(p.theme==='terminal'?'auto':p.theme);document.documentElement.dataset.animations=p.animations?'on':'off';}catch{}
+try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');applyThemePreference(p.theme==='terminal'?'auto':p.theme);document.documentElement.dataset.animations=p.animations?'on':'off';}catch{applyThemePreference('auto');}
 function navigate(path:string) {if(location.pathname!==path)window.dispatchEvent(new CustomEvent('yourwiki:navigate',{detail:path}));}
 function Link({href,children,...props}:{href:string;children:ReactNode;className?:string;'aria-current'?:'page'}) {
   return <a href={href} {...props} onClick={event=>{if(!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();navigate(href);}}}>{children}</a>;
@@ -96,12 +100,13 @@ function Library({onSessionLost,active,recent=false,account}:{onSessionLost:()=>
     catch(error){if(signal.aborted||isAborted(error))return;setItems([]);setCursor(null);if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){if(!sessionSnapshot().blocked)onSessionLost();}else setError(error);}
     finally{if(!signal.aborted&&request.current===controller)setPending(false);}
   }
+  const searchLabel=recent?t.searchRecent:t.search;
   const treeShown=!recent&&!filter.trim();
   const shown=recent?items.filter(item=>item.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())):items;
-  return <main id={active?"content":undefined} className="library" aria-busy={pending}><div className="page-heading"><div><p className="eyebrow">Yourwiki</p><h1>{recent?t.recent:t.files}</h1></div><label className="search"><UiIcon name="search"/><span className="sr-only">{t.search}</span><input type="search" placeholder={t.search} value={filter} onChange={e=>setFilter(e.target.value)}/></label></div>
+  return <main id={active?"content":undefined} className="library" aria-busy={pending}><div className="page-heading"><div><p className="eyebrow">Yourwiki</p><h1>{recent?t.recent:t.files}</h1></div><label className="search"><UiIcon name="search"/><span className="sr-only">{searchLabel}</span><input type="search" placeholder={searchLabel} value={filter} onChange={e=>setFilter(e.target.value)}/></label></div>
     {!treeShown&&error?<ErrorBox error={error} retry={()=>void load()}/>:null}
     {!recent&&<Suspense fallback={null}><Files inline active={active} showTree={treeShown} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={onSessionLost}/></Suspense>}
-    {!treeShown&&<><ul className="file-list">{shown.map(item=><li key={item.id}><Link href={'/documents/'+encodeURIComponent(item.id)}><span className="file-format" title={item.format.toUpperCase()}><UiIcon name={fileIcon(item.format,item.title)}/></span><span className="file-title">{item.title}{recent&&item.openedAt!==undefined&&<time className="file-opened" dateTime={new Date(item.openedAt).toISOString()}>{new Date(item.openedAt).toLocaleString(document.documentElement.lang,{dateStyle:"medium",timeStyle:"short"})}</time>}</span><span className="file-open" aria-hidden="true">↗</span></Link></li>)}</ul>
+    {!treeShown&&<><ul className="file-list">{shown.map(item=><li key={item.id}><Link href={'/documents/'+encodeURIComponent(item.id)}><span className="file-format" title={item.format.toUpperCase()}><UiIcon name={fileIcon(item.format,item.title)}/></span><span className="file-title">{item.title}{recent&&item.openedAt!==undefined&&<time className="file-opened" dateTime={new Date(item.openedAt).toISOString()}>{new Date(item.openedAt).toLocaleString(document.documentElement.lang,{dateStyle:"medium",timeStyle:"short"})}</time>}</span><span className="file-open" aria-hidden="true"><UiIcon name="chevron"/></span></Link></li>)}</ul>
     {pending?<p role="status">{t.loading}</p>:shown.length===0&&!error?<p className="empty">{filter?t.noMatches:recent?t.recentEmpty:t.empty}</p>:null}
     {cursor&&<button type="button" disabled={pending} onClick={()=>void load(cursor)}>{t.more}</button>}</>}
   </main>;
@@ -112,6 +117,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
   const openFileInfo=useCallback((recovery=false)=>{setRecoveryAutoOpen(recovery);setFileInfoOpen(true);},[]);
   useEffect(()=>{setFileInfoOpen(false);setRecoveryAutoOpen(false);},[id]);
   const [view,setView]=useState<DocumentView|null>(null),[error,setError]=useState<unknown>(null),[attempt,setAttempt]=useState(0);
+  const operationAnchor=useRef<OperationTimelineAnchor|null>(null);
   const currentView=useRef<DocumentView|null>(null),refreshView=useRef<()=>void>(()=>{}),officeMounted=useRef(false),visit=useRef<DocumentVisit|null>(null);
   const [visitFailed,setVisitFailed]=useState(false),[historyOpen,setHistoryOpen]=useState(false);
   const historyButton=useRef<HTMLButtonElement|null>(null),[sidebarOpen,setSidebarOpen]=useState(()=>!matchMedia('(max-width:850px)').matches&&readFilePanel().open);
@@ -125,11 +131,12 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
   useEffect(()=>{const tracker=new DocumentVisit({documentId:id,csrf,recorded:publishRecentActivity,changed:state=>{setVisitFailed(state.phase==='error');if(state.error instanceof ApiError&&state.error.code==='SESSION_REQUIRED'&&!sessionSnapshot().blocked)onSessionLost();}});visit.current=tracker;return()=>{tracker.dispose();visit.current=null;};},[id,csrf]);
   useEffect(()=>{if(view)void visit.current?.opened();},[view,csrf]);
   useEffect(()=>{
-    let request:AbortController|undefined,closed=false,pollTimer:ReturnType<typeof setTimeout>|undefined;setView(null);currentView.current=null;setError(null);
+    let request:AbortController|undefined,closed=false,pollTimer:ReturnType<typeof setTimeout>|undefined;setView(null);currentView.current=null;operationAnchor.current=null;setError(null);
     function load(){
       if(closed||sessionSnapshot().blocked)return;clearTimeout(pollTimer);request?.abort();const controller=new AbortController();request=controller;
       void api<DocumentView>(`/api/documents/${encodeURIComponent(id)}/view`,{signal:controller.signal}).then(value=>{
         if(closed||controller.signal.aborted||request!==controller)return;
+        if(value.operationTimeline)try{operationAnchor.current={value:parseOperationSeed(value.operationTimeline),receivedAt:performance.now()};}catch{operationAnchor.current=null;}
         setError(null);if(JSON.stringify(value)!==JSON.stringify(currentView.current)){currentView.current=value;setView(value);}document.title=value.document.title+' · Yourwiki';if(value.manifest.kind==='pending'&&value.document.previewState!=='failed')pollTimer=setTimeout(load,2000);
       }).catch(async error=>{if(closed||controller.signal.aborted||isAborted(error))return;if(error instanceof ApiError&&error.code==='NOT_FOUND'){try{const status=await api<{state:string;errorCode:string|null}>('/api/documents/'+encodeURIComponent(id)+'/processing',{signal:controller.signal});if(closed||controller.signal.aborted)return;if(['queued','preparing'].includes(status.state)){setError(null);pollTimer=setTimeout(load,500);return;}if(status.state==='failed'){setError(new ApiError(status.errorCode??'PREVIEW_FAILED'));return;}}catch{/* Ordinary missing or inaccessible file. */}}if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){if(!sessionSnapshot().blocked)onSessionLost();}else setError(error);});
     }
@@ -147,7 +154,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
   if(view?.document.capabilities.office===true&&!['md','markdown','txt','text'].includes(view.document.format)&&['document','table','presentation','pending'].includes(view.manifest.kind))officeMounted.current=true;
   const office=officeMounted.current;
   const chrome={fileInfoOpen,openFileInfo,sidebarOpen,toggleSidebar,openSidebar:()=>{setSidebarOpen(true);if(!matchMedia('(max-width:850px)').matches)saveFilePanel({open:true});},trash:view?.document.capabilities.googleTrash?<Suspense fallback={null}><GoogleTrashControl documentId={id} title={view.document.title} csrf={csrf} onSessionLost={onSessionLost} onRemoved={()=>{publishChanges({type:'all'});navigate('/settings');}}/></Suspense>:view&&admin?<button type="button" disabled={trashBusy} onClick={()=>{if(trashBusy)return;setTrashBusy(true);void requestNavigation(async()=>{try{const confirmation=await api<{confirmation:string;name:string}>('/api/admin/trash/confirmation/resource/'+encodeURIComponent(id));if(!window.confirm((document.documentElement.lang==='ru'?'Переместить в корзину: ':'Move to trash: ')+confirmation.name+'?'))return;await api('/api/admin/trash/objects/resource/'+encodeURIComponent(id),{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf},body:JSON.stringify(confirmation)});publishChanges({type:'all'});navigate('/');}catch(e){setError(e);}}).finally(()=>setTrashBusy(false));}}>{document.documentElement.lang==='ru'?'В корзину':'Move to trash'}</button>:null,settings:view&&admin?<button type="button" className="document-settings-button" aria-label={document.documentElement.lang==='ru'?'Настройки файла':'File settings'} title={document.documentElement.lang==='ru'?'Настройки файла':'File settings'} onClick={()=>setFileSettings(true)}><UiIcon name="settings" size={16}/><span>{document.documentElement.lang==='ru'?'Настройки файла':'File settings'}</span></button>:null,external:view?<ProviderSyncPanel delivery={<ProviderDeliveryPanel initial={view.sourceDelivery} documentId={id} accountId={accountId} csrf={csrf} write={view.document.capabilities.write} onSessionLost={onSessionLost}/>} activity={!sourceDenied&&view.googleActivity?<GoogleActivityNotice key={id} activity={view.googleActivity}/>:null} initial={view.sourceSync} initialAction={view.sourceSyncAction} csrf={csrf} write={view.document.capabilities.write} documentId={id} accountId={accountId} onSessionLost={onSessionLost}/>:null,recovery:view?<Suspense fallback={null}><OfficeRecoveryPanel documentId={id} csrf={csrf} onSessionLost={onSessionLost} autoOpen={recoveryAutoOpen}/></Suspense>:null,original:view&&!sourceDenied&&view.googleOriginal&&view.googleOriginal.reason!=='not_google'?<Suspense fallback={null}><GoogleOriginalControl key={id+JSON.stringify(view.googleOriginal)} initial={view.googleOriginal} documentId={id} csrf={csrf} onSessionLost={onSessionLost}/></Suspense>:null};
-  return <FileChromeContext.Provider value={chrome}><main id="content" className="document-page">{fileInfoOpen&&view&&<FileInformation document={view.document} onClose={()=>setFileInfoOpen(false)}/>}{fileSettings&&view&&<Suspense fallback={null}><ResourceSettings item={{id,title:view.document.title,kind:'document'}} csrf={csrf} onSessionLost={onSessionLost} onClose={()=>setFileSettings(false)}/></Suspense>}<header className="document-masthead">
+  return <FileChromeContext.Provider value={chrome}><main id="content" className="document-page">{fileInfoOpen&&view&&<ProviderOperationTimelineScope key={accountId+':'+id+':'+csrf} documentId={id} accountId={accountId} csrf={csrf} anchor={operationAnchor.current} onSessionLost={onSessionLost}><FileInformation document={view.document} onClose={()=>setFileInfoOpen(false)}/></ProviderOperationTimelineScope>}{fileSettings&&view&&<Suspense fallback={null}><ResourceSettings item={{id,title:view.document.title,kind:'document'}} csrf={csrf} onSessionLost={onSessionLost} onClose={()=>setFileSettings(false)}/></Suspense>}<header className="document-masthead">
     {view ? <DocumentBreadcrumbs document={view.document}/> : <Link href="/">{t.files}</Link>}
     <div className="document-masthead-row">
     <div className="document-identity">
@@ -174,21 +181,37 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
 
 export default function App() {
   const [authPaused,setAuthPaused]=useState(false);
+  const heartbeatRef=useRef<ReturnType<typeof startSessionHeartbeat>|null>(null);
+  const heartbeatHost=useRef<HTMLDivElement>(null);
   const [authEpoch,setAuthEpoch]=useState(0);
-  useEffect(()=>{if(!authChannel)return;const changed=()=>{blockSession();setError(new ApiError('SESSION_REQUIRED'));if(hasUnsavedChanges()){setAuthPaused(true);return;}setAccount(undefined);setAuthEpoch(value=>value+1);};authChannel.addEventListener('message',changed);return()=>authChannel.removeEventListener('message',changed);},[]);
+  useEffect(()=>{if(!authChannel)return;const changed=()=>{blockSession();setError(new ApiError('SESSION_REQUIRED'));if(hasUnsavedChanges()||hasActiveEditor()){setAuthPaused(true);return;}setAccount(undefined);setAuthEpoch(value=>value+1);};authChannel.addEventListener('message',changed);return()=>authChannel.removeEventListener('message',changed);},[]);
   const [libraryVisited,setLibraryVisited]=useState(location.pathname==='/'),[recentVisited,setRecentVisited]=useState(location.pathname==='/recent');
   useEffect(()=>{const update=()=>{if(location.pathname==='/')setLibraryVisited(true);};window.addEventListener('popstate',update);return()=>window.removeEventListener('popstate',update);},[]);
   const [account,setAccount]=useState<Account|null|undefined>(undefined),[path,setPath]=useState(location.pathname==='/dashboard'?'/main':location.pathname),[error,setError]=useState<unknown>(null);
   useEffect(()=>{
     if(!account&&document.documentElement.dataset.theme==='terminal'){
-      document.documentElement.dataset.theme='auto';
+      applyThemePreference('auto');
     }
   },[account]);
-  useEffect(()=>{const generation=sessionSnapshot().generation,controller=new AbortController();void api<Account>('/api/account',{signal:controller.signal}).then(value=>{if(!controller.signal.aborted){resumeSession();setAuthPaused(false);setAccount(value);}}).catch(error=>{if(!controller.signal.aborted&&generation===sessionSnapshot().generation&&!isAborted(error)){if(!(error instanceof ApiError&&error.code==='SESSION_REQUIRED'))setError(error);setAccount(null);}});return()=>controller.abort();},[authEpoch]);
+  useEffect(()=>{
+    const generation=sessionSnapshot().generation,controller=new AbortController();
+    void api<Account>('/api/account',{signal:controller.signal}).then(value=>{
+      if(controller.signal.aborted)return;
+      resumeSession();setAuthPaused(false);setError(null);setAccount(value);
+    }).catch(error=>{
+      if(controller.signal.aborted||generation!==sessionSnapshot().generation||isAborted(error))return;
+      if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){
+        setError(null);
+        setAccount(null);
+      }else setError(error);
+    });
+    return()=>controller.abort();
+  },[authEpoch]);
   useEffect(()=>{
     if(location.pathname==='/dashboard')history.replaceState(history.state,'','/main'+location.search+location.hash);
     let previousPath=location.pathname,moving=false,live=true;let requested:string|null=null;
     const move=(next:string)=>{
+      if(sessionSnapshot().blocked&&(hasActiveEditor()||hasUnsavedChanges()))return;
       if(next==='/dashboard'){next='/main';if(location.pathname==='/dashboard')history.replaceState(history.state,'','/main'+location.search+location.hash);}
       if(next===previousPath&&!moving)return;requested=next;if(moving)return;moving=true;
       void requestNavigation(()=>{if(!live||requested===null)return;if(location.pathname!==requested)history.pushState(null,'',requested);previousPath=requested;setPath(requested);if(requested==='/')setLibraryVisited(true);if(requested==='/recent')setRecentVisited(true);}).then(allowed=>{if(!allowed&&live&&location.pathname!==previousPath)history.pushState(null,'',previousPath);}).finally(()=>{moving=false;requested=null;});
@@ -205,12 +228,32 @@ export default function App() {
     }});
     return()=>{controller.abort();stop();};
   },[account,authPaused]);
-  function sessionLost(){blockSession();setAuthPaused(true);setError(new ApiError('SESSION_REQUIRED'));if(!hasUnsavedChanges())setAccount(null);}
-  function recoverSession(){void requestNavigation(()=>{setAccount(undefined);setAuthEpoch(value=>value+1);});}
+  useEffect(()=>{
+    if(!account||authPaused)return;
+    const heartbeat=startSessionHeartbeat({
+      signInHref:()=>wikiLoginStart(location).loginHref,
+      attachTo:heartbeatHost.current,
+      retainEditor:()=>hasUnsavedChanges()||hasActiveEditor(),
+      onExpire:concludeSession,
+    });
+    heartbeatRef.current=heartbeat;
+    return ()=>{heartbeat.stop();if(heartbeatRef.current===heartbeat)heartbeatRef.current=null;};
+  },[account?.user.id,account?.csrf]);
+  function concludeSession(){blockSession();setAuthPaused(true);if(!hasUnsavedChanges()&&!hasActiveEditor())setAccount(null);}
+  function sessionLost(){if(heartbeatRef.current)heartbeatRef.current.expire();else concludeSession();}
+  function recoverSession(){
+    if(hasUnsavedChanges()||hasActiveEditor()){
+      window.open(wikiLoginStart(location).loginHref,'_blank','noopener');
+      return;
+    }
+    void requestNavigation(()=>{setAccount(undefined);setAuthEpoch(value=>value+1);});
+  }
   async function signOut(){await requestNavigation(async()=>{try{const result=account?.yourspace?await api<{logoutUrl:string}>('/api/auth/yourspace/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}}):await api('/api/auth/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}});if(account?.yourspace&&result&&typeof result==='object'&&'logoutUrl' in result){const target=new URL(String(result.logoutUrl));if(target.origin!==account.yourspace.issuer)throw Error('Unexpected logout origin');location.assign(target.href);}blockSession();setAccount(null);setError(null);authChannel?.postMessage('changed');}catch(error){if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){blockSession();setAccount(null);setError(error);}else setError(error);}});}
   useEffect(()=>{if(!path.startsWith('/documents/'))document.title='Yourwiki';},[path]);
-  if(account===undefined)return <main id="content" className="loading"><LoadingSkeleton label={t.loading}/></main>;
+  if(account===undefined)return <main id="content" className="loading">{error
+    ? <ErrorBox error={error} retry={()=>{setError(null);setAuthEpoch(value=>value+1);}}/>
+    : <LoadingSkeleton label={t.loading}/>}</main>;
   if(!account)return <YourSpaceSignIn/>;
   let id='';try{if(path.startsWith('/documents/'))id=decodeURIComponent(path.slice('/documents/'.length));}catch{/* invalid URL handled below */}
-  return <OnboardingProvider key={account.user.id} userId={account.user.id} ru={preferredLanguage()==='ru'} notes={account.onboardingProcess??[]}><SiteHeader account={account} path={path} paused={authPaused} onSignOut={()=>authPaused?recoverSession():void signOut()}/>{!authPaused&&path!=='/account'&&account.yourspace&&<GuideHint topic="welcome"><Link href="/account">{preferredLanguage()==='ru'?'Заполнить профиль':'Complete your profile'}</Link></GuideHint>}{error?<ErrorBox error={error}/>:null}{libraryVisited&&<div className="library-route" hidden={path!=='/'}><Library key={account.user.id+account.csrf} onSessionLost={sessionLost} account={account} active={path==='/'}/></div>}{recentVisited&&<div className="library-route" hidden={path!=='/recent'}><Library key={account.user.id+account.csrf} recent onSessionLost={sessionLost} account={account} active={path==='/recent'}/></div>}{path==='/main'?<Suspense fallback={<p role="status">{t.loading}</p>}><Dashboard key={account.user.id+account.csrf} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost} renderDocument={id=><DocumentPage pageMode key={id} id={id} accountId={account.user.id} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/>}/></Suspense>:path.startsWith('/folders/')?<Suspense fallback={<p role="status">{t.loading}</p>}><Files key={path} parentId={decodeURIComponent(path.slice('/folders/'.length))} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/></Suspense>:id?<DocumentPage key={id} id={id} accountId={account.user.id} onSessionLost={sessionLost} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)}/>:path==='/account'?<Suspense fallback={<main id="content" className="loading" role="status">{t.loading}</main>}><AccountPage account={account} onSessionLost={sessionLost}/></Suspense>:path==='/settings'?['giga','simple'].includes(account.user.adminRole)?<Suspense fallback={<main id="content" className="loading"><LoadingSkeleton label={t.loading}/></main>}><SettingsPage key={account.user.id+account.csrf} account={account} onSessionLost={sessionLost}/></Suspense>:<main id="content" className="account-page"><h1>{t.settings}</h1><p role="alert">{t.settingsDenied}</p></main>:null}</OnboardingProvider>;
+  return <OnboardingProvider key={account.user.id} userId={account.user.id} ru={preferredLanguage()==='ru'} notes={account.onboardingProcess??[]}><SiteHeader account={account} path={path} paused={authPaused} onSignOut={()=>authPaused?recoverSession():void signOut()}/><div ref={heartbeatHost}/>{!authPaused&&path!=='/account'&&account.yourspace&&<GuideHint topic="welcome"><Link href="/account">{preferredLanguage()==='ru'?'Заполнить профиль':'Complete your profile'}</Link></GuideHint>}{error?<ErrorBox error={error}/>:null}{libraryVisited&&<div className="library-route" hidden={path!=='/'}><Library key={account.user.id+account.csrf} onSessionLost={sessionLost} account={account} active={path==='/'}/></div>}{recentVisited&&<div className="library-route" hidden={path!=='/recent'}><Library key={account.user.id+account.csrf} recent onSessionLost={sessionLost} account={account} active={path==='/recent'}/></div>}{path==='/main'?<Suspense fallback={<p role="status">{t.loading}</p>}><Dashboard key={account.user.id+account.csrf} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost} renderDocument={id=><DocumentPage pageMode key={id} id={id} accountId={account.user.id} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/>}/></Suspense>:path.startsWith('/folders/')?<Suspense fallback={<p role="status">{t.loading}</p>}><Files key={path} parentId={decodeURIComponent(path.slice('/folders/'.length))} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/></Suspense>:id?<DocumentPage key={id} id={id} accountId={account.user.id} onSessionLost={sessionLost} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)}/>:path==='/account'?<Suspense fallback={<main id="content" className="loading" role="status">{t.loading}</main>}><AccountPage account={account} onSessionLost={sessionLost}/></Suspense>:path==='/settings'?['giga','simple'].includes(account.user.adminRole)?<Suspense fallback={<main id="content" className="loading"><LoadingSkeleton label={t.loading}/></main>}><SettingsPage key={account.user.id+account.csrf} account={account} onSessionLost={sessionLost}/></Suspense>:<main id="content" className="account-page"><h1>{t.settings}</h1><p role="alert">{t.settingsDenied}</p></main>:null}</OnboardingProvider>;
 }

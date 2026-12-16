@@ -28,7 +28,7 @@ export function buildSetupApp(dataRoot:string,token:string){
    else {const manifestPath=body.manifestPath as string;if((await stat(manifestPath)).size>8*1024*1024)throw new Error('INVALID_MIGRATION_MANIFEST');let input;try{input=JSON.parse(await readFile(manifestPath,'utf8'));}catch{throw new Error('INVALID_MIGRATION_MANIFEST');}if(!input||typeof input!=='object')throw new Error('INVALID_MIGRATION_MANIFEST');result=await migrateLegacy(dataRoot,input);}
    done=true;return result;
   }catch(error){
-   const known=['EXISTING_DATA','DESTINATION_EXISTS','INVALID_PUBLIC_ORIGIN','INVALID_INSTALLATION','INVALID_MIGRATION_MANIFEST','ACTIVE_SOURCE','INVALID_LEGACY_DATABASE','ASSET_CHECKSUM_MISMATCH','SOURCE_CHANGED','BACKUP_CHECKSUM_MISMATCH','INCOMPLETE_BACKUP'];
+   const known=['LEGACY_SQLITE_REQUIRED','EXISTING_DATA','DESTINATION_EXISTS','INVALID_PUBLIC_ORIGIN','INVALID_INSTALLATION','INVALID_MIGRATION_MANIFEST','ACTIVE_SOURCE','INVALID_LEGACY_DATABASE','ASSET_CHECKSUM_MISMATCH','SOURCE_CHANGED','BACKUP_CHECKSUM_MISMATCH','INCOMPLETE_BACKUP'];
    const code=error instanceof Error&&known.includes(error.message)?error.message:'INSTALLATION_FAILED';return reply.code(['EXISTING_DATA','DESTINATION_EXISTS'].includes(code)?409:400).send({error:code});
   }finally{installing=false;}
  });return app;

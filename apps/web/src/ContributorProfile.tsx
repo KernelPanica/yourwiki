@@ -1,7 +1,13 @@
+import {avatarInitials} from '@yourworkspace/core';
+import {renderAvatar} from './sdk/shell-ui.js';
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 type User={id:string;name:string;username?:string;avatar?:string|null};
-function Avatar({user}:{user:User}){const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[user.avatar]);const words=user.name.trim().split(/\s+/),initials=(words.length>1?words[0]!.slice(0,1)+words.at(-1)!.slice(0,1):user.name.slice(0,2)).toUpperCase();return user.avatar&&!failed?<img className="file-editor-avatar" src={user.avatar} alt="" width="40" height="40" loading="lazy" onError={()=>setFailed(true)}/>:<span className="file-editor-avatar file-editor-initials" aria-hidden="true">{initials||'?'}</span>;}
+function Avatar({user}:{user:User}){
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>setFailed(false),[user.avatar]);
+ return <span className="file-editor-avatar" onErrorCapture={()=>setFailed(true)} dangerouslySetInnerHTML={{__html:renderAvatar({name:user.name,initials:avatarInitials(user.name,'words'),...(user.avatar&&!failed?{src:user.avatar}:{})})}}/>;
+}
 export default function ContributorProfile({user,ru}:{user:User;ru:boolean}){
  const [open,setOpen]=useState(false),[position,setPosition]=useState<{left:number;top:number}|null>(null),button=useRef<HTMLButtonElement>(null),card=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),id=useId();
  const keep=()=>{clearTimeout(timer.current);setOpen(true);},leave=()=>{clearTimeout(timer.current);timer.current=setTimeout(()=>setOpen(false),150);},close=()=>{clearTimeout(timer.current);setOpen(false);};

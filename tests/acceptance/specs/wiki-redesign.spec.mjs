@@ -92,7 +92,8 @@ test('document redesign evidence and real persistence',async({browser})=>{
  }
  await source.fill('# Согласованный план\n\nОбновлено после встречи команды.');
  await expect.poll(async()=>{const r=await context.request.get(origin+'/api/documents/'+id+'/text');return (await r.json()).source;}).toContain('Обновлено после встречи');
- await page.getByRole('tab',{name:'Code + preview',exact:true}).click();
+ await page.getByRole('button',{name:'View mode',exact:true}).click();
+ await page.getByRole('button',{name:'Code + preview',exact:true}).click();
  await expect(page.locator('.github-md-split')).toBeVisible();
  await page.screenshot({path:'/tmp/yw-redesign/wiki/'+(process.env.EVIDENCE_PHASE||'before')+'-split.png',fullPage:true});
  await page.getByRole('button',{name:'Full screen',exact:true}).click();

@@ -10,7 +10,9 @@ type Mount={connection_id:string;actor_id:string;group_id:string;connection_revi
 export class GoogleStorageWorker{
  private db:Database;private secrets:SecretConfigs;
  constructor(db:Database,secrets:SecretConfigs){this.db=db;this.secrets=secrets;}
- async runOnce(signal?:AbortSignal){if(signal?.aborted)return 'idle';return transaction(this.db,()=>{
+ async runOnce(signal?:AbortSignal){if(signal?.aborted)return 'idle';
+ if(!this.db.prepare("SELECT 1 FROM google_storage_mounts s JOIN provider_connections c ON c.id=s.connection_id JOIN users u ON u.id=s.actor_id JOIN groups g ON g.id=s.group_id WHERE c.enabled=1 AND u.active=1 AND u.admin_role='giga' AND g.trashed_at IS NULL AND g.purged_at IS NULL AND s.next_scan_at<=? LIMIT 1").get(Date.now()))return 'idle';
+ return transaction(this.db,()=>{
   const now=Date.now(),mount=this.db.prepare("SELECT s.* FROM google_storage_mounts s JOIN provider_connections c ON c.id=s.connection_id JOIN users u ON u.id=s.actor_id JOIN groups g ON g.id=s.group_id WHERE c.enabled=1 AND u.active=1 AND u.admin_role='giga' AND g.trashed_at IS NULL AND g.purged_at IS NULL AND s.next_scan_at<=? ORDER BY s.next_scan_at,s.connection_id LIMIT 1").get(now) as Mount|undefined;if(!mount)return 'idle';
   const connection=this.db.prepare('SELECT revision,encrypted_config FROM provider_connections WHERE id=?').get(mount.connection_id) as {revision:number;encrypted_config:string},config=this.secrets.decrypt(connection.encrypted_config);
   const update=(queue:Folder[],discovery:string|null,next=now+1000,error:string|null=null)=>this.db.prepare('UPDATE google_storage_mounts SET queue_json=?,discovery_id=?,next_scan_at=?,error_code=?,connection_revision=? WHERE connection_id=?').run(JSON.stringify(queue),discovery,next,error,connection.revision,mount.connection_id);

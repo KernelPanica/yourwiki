@@ -1,9 +1,10 @@
-import {openDatabase,transaction} from '../database.ts';
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
+import {transaction} from '../database.ts';
 import {oidcIssuer} from '../auth/yourspace-oidc.ts';
 /** Offline only, under release.lock. Never infer ownership from names or email. */
 export function linkIdentity(databasePath:string,input:{issuer:string;subject:string;userId:string}){
  if(typeof input.issuer!=='string'||oidcIssuer(input.issuer)!==input.issuer||typeof input.subject!=='string'||!input.subject||input.subject.length>255||/[\x00-\x20\x7f]/.test(input.subject)||typeof input.userId!=='string'||!input.userId)throw Error('INVALID_ARGUMENTS');
- const db=openDatabase(databasePath);
+ const db=openWorkspaceDatabase(databasePath);
  try{return transaction(db,()=>{
   const user=db.prepare('SELECT id FROM users WHERE id=? AND active=1 AND trashed_at IS NULL AND purged_at IS NULL').get(input.userId);if(!user)throw Error('INVALID_ARGUMENTS');
   const existing=db.prepare('SELECT user_id FROM yourspace_identities WHERE issuer=? AND subject=?').get(input.issuer,input.subject) as {user_id:string}|undefined;

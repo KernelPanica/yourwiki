@@ -25,7 +25,7 @@ const artifact=await storage.put((async function*(){yield Buffer.from('<h1>За�
 const claim=new JobQueue(db).claim(Date.now(),30000,'preview.prepare');
 await documents.publish(claim,{schemaVersion:1,documentId:document.documentId,revision:1,sourceDigest:document.blob.digest,converterVersion:'preview-v2',kind:'document',primary:'index.html',artifacts:[{...artifact,name:'index.html',mimeType:'text/html'}]});
 // Bootstraps this synthetic local identity only; no cookie copying or real login needed.
-app.get('/demo',async(_request,reply)=>{const session=createSession(db,'demo-owner');return reply.header('set-cookie',sessionCookieHeader(origin,session.token,session.maxAge)).redirect('/documents/'+document.documentId);});
+app.get('/demo',async(_request,reply)=>{const session=createSession(db,'demo-owner',Date.now(),undefined,_request.headers['user-agent']);return reply.header('set-cookie',sessionCookieHeader(origin,session.token,session.maxAge)).redirect('/documents/'+document.documentId);});
 await app.listen({host:'127.0.0.1',port});
 console.log('Wiki document demo: '+origin+'/demo');
 console.log('Synthetic data lasts until this launcher stops.');

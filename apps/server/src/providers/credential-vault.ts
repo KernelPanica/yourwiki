@@ -14,6 +14,11 @@ import {GoogleUploadJournal} from './google-upload-journal.ts';
 export type AdapterConnection={provider:Provider;config:Record<string,unknown>;reference:string};
 export type GoogleAuthorization={access:(options:ProviderCheck)=>Promise<string>;invalidate:(accessToken:string)=>void};
 type Mint={documentId:string;id:string;revision:number;provider:Provider;check:()=>void;attempt?:DeliveryAttempt};
+/** Zero observation time protects native destinations retained outside the listing. */
+export function rcloneCatalogueProbe(db:Database,connectionId:string,reference:string){
+ const row=db.prepare('SELECT e.metadata,CASE WHEN e.seen_at=0 THEN 0 WHEN m.scanned_at>e.seen_at THEN m.scanned_at ELSE e.seen_at END AS seen_at FROM rclone_drive_entries e JOIN rclone_drive_mounts m ON m.connection_id=e.connection_id WHERE e.connection_id=? AND e.reference=?').get(connectionId,reference) as {metadata:string;seen_at:number}|undefined;
+ return row?{fingerprint:rcloneFingerprint(rcloneEntry(JSON.parse(row.metadata))),checkedAt:row.seen_at}:null;
+}
 /** Worker-only credential boundary. Never inject into HTTP routes or DTOs. */
 export class CredentialVault {
  private db:Database;private configs:SecretConfigs;private auth:GoogleAuthPool;private minted=new WeakMap<AdapterConnection,Mint>();private closed=false;private ownsAuth=true;
@@ -42,7 +47,7 @@ export class CredentialVault {
   if(!mount){if(process.env.YOURWIKI_DRIVE_TRANSPORT==='rclone')throw new ProviderError('PROVIDER_UNAVAILABLE');return null;}
   const reference=this.googleSource(connection).reference;const entry=this.db.prepare('SELECT path FROM rclone_drive_entries WHERE connection_id=? AND reference=?').get(scope.id,reference) as {path:string}|undefined;if(!entry)throw new ProviderError('PROVIDER_SOURCE_CHANGED');const path=entry.path;
   const check=()=>{this.live();scope.check();const current=this.db.prepare('SELECT path FROM rclone_drive_entries WHERE connection_id=? AND reference=?').get(scope.id,reference) as {path:string}|undefined;if(current?.path!==path)throw new ProviderError('PROVIDER_SOURCE_CHANGED');};
-  const parentPath=path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';const parent=parentPath?this.db.prepare('SELECT reference FROM rclone_drive_entries WHERE connection_id=? AND path=?').get(scope.id,parentPath) as {reference:string}|undefined:undefined;return {maxBytes:(this.db.prepare('SELECT document_limit_bytes AS n FROM administration_state WHERE id=1').get() as {n:number}).n,parentId:parent?.reference,probe:()=>{check();const row=this.db.prepare('SELECT metadata,seen_at FROM rclone_drive_entries WHERE connection_id=? AND reference=?').get(scope.id,reference) as {metadata:string;seen_at:number}|undefined;return row?{fingerprint:rcloneFingerprint(rcloneEntry(JSON.parse(row.metadata))),checkedAt:row.seen_at}:null;},runtime:{binary:mount.binary_path,config:mount.config_path,mount:mount.mount_path,staging:mount.staging_path},reference,path,check,record:metadata=>{check();this.db.prepare('UPDATE rclone_drive_entries SET metadata=?,seen_at=? WHERE connection_id=? AND reference=?').run(JSON.stringify(metadata),Date.now(),scope.id,reference);}};
+  const parentPath=path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';const parent=parentPath?this.db.prepare('SELECT reference FROM rclone_drive_entries WHERE connection_id=? AND path=?').get(scope.id,parentPath) as {reference:string}|undefined:undefined;return {maxBytes:(this.db.prepare('SELECT document_limit_bytes AS n FROM administration_state WHERE id=1').get() as {n:number}).n,parentId:parent?.reference,probe:()=>{check();return rcloneCatalogueProbe(this.db,scope.id,reference);},runtime:{binary:mount.binary_path,config:mount.config_path,mount:mount.mount_path,staging:mount.staging_path},reference,path,check,record:metadata=>{check();this.db.prepare('UPDATE rclone_drive_entries SET metadata=?,seen_at=? WHERE connection_id=? AND reference=?').run(JSON.stringify(metadata),Date.now(),scope.id,reference);}};
  }
  /** Outgoing-only private receipt capability; caller copies cannot select another attempt. */
  googleUploads(connection:AdapterConnection){

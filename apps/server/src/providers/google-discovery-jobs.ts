@@ -35,8 +35,13 @@ export class GoogleDiscoveryRequests{
  status(user:string,id:string){return readTransaction(this.db,()=>{
   this.admin(user);if(!uuid(id))throw new DocumentError('INVALID_REQUEST');const row=this.row(id);if(!row||row.actor_id!==user||row.expires_at<=this.clock())throw new DocumentError('NOT_FOUND');const job=this.queue.status(id);if(!job)throw new DocumentError('NOT_FOUND');
   const current=!!this.db.prepare("SELECT 1 FROM provider_connections WHERE id=? AND revision=? AND enabled=1 AND provider='google'").get(row.connection_id,row.connection_revision);const page=current&&job.state==='succeeded'?this.page(row):null;
-  const safe=['PROVIDER_CONFIG_CHANGED','PROVIDER_SOURCE_CHANGED','PROVIDER_INVALID_REFERENCE','PROVIDER_CONFLICT','PROVIDER_UNAVAILABLE','ACCESS_DENIED','RETRY_EXHAUSTED'];
+  const safe=['PROVIDER_CANCELLED','PROVIDER_CONFIG_CHANGED','PROVIDER_SOURCE_CHANGED','PROVIDER_INVALID_REFERENCE','PROVIDER_CONFLICT','PROVIDER_UNAVAILABLE','ACCESS_DENIED','RETRY_EXHAUSTED'];
   return {operationId:id,state:current?job.state:'failed',hasMore:!!page?.nextPageToken,page:page?{folderId:page.folderId,items:page.items}:null,errorCode:!current?'PROVIDER_CONFIG_CHANGED':job.error_code?(safe.includes(job.error_code)?job.error_code:'PROVIDER_UNAVAILABLE'):null};
+ });}
+ cancel(user:string,id:string){return transaction(this.db,()=>{
+  this.admin(user);if(!uuid(id))throw new DocumentError('INVALID_REQUEST');const row=this.row(id);if(!row||row.actor_id!==user||row.expires_at<=this.clock())throw new DocumentError('NOT_FOUND');
+  this.db.prepare("UPDATE jobs SET state='failed',lease_token=NULL,lease_until=NULL,error_code='PROVIDER_CANCELLED' WHERE id=? AND kind=? AND state IN ('queued','running')").run(id,googleDiscoveryJobKind);
+  return this.status(user,id);
  });}
  reconciliation(user:string,id:string){return readTransaction(this.db,()=>{this.admin(user);if(!uuid(id))throw new DocumentError('INVALID_REQUEST');const row=this.row(id);if(!row||row.actor_id!==user)throw new DocumentError('NOT_FOUND');this.current(row);const scan=this.db.prepare('SELECT * FROM provider_google_reconciliations WHERE discovery_id=COALESCE((SELECT canonical_id FROM provider_google_reconciliations WHERE discovery_id=?),?)').get(id,id) as {job_id:string;checked:number;missing:number;restored:number;skipped:number;created_at:number;finished_at:number|null}|undefined;if(!scan)return {state:'not_requested',checked:0,missing:0,restored:0,skipped:0,errorCode:null};const job=this.queue.status(scan.job_id);return {state:job?.state??'failed',checked:scan.checked,missing:scan.missing,restored:scan.restored,skipped:scan.skipped,errorCode:job?.error_code??null};});}
  /** Trusted import selection only. The worker still verifies current source bytes/identity. */

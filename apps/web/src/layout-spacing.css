@@ -339,3 +339,26 @@
 :root .folder-create-form.yws-create-record-form{display:grid;grid-template-columns:minmax(0,1fr)}
 :root .folder-create-form .yws-create-record-fields{min-width:0;margin:0;padding:0;border:0}
 :root .folder-create-form .yws-field{max-width:480px;min-width:0}
+
+/* Recent documents and search results share the same linked rows. */
+:root .library .page-heading .search { margin: 0; align-self: center; }
+:root .library .file-list a { gap: 12px; min-height: 60px; padding: 10px 16px; }
+:root .library .file-format {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+:root .library .file-title {
+  color: var(--text);
+  font-weight: 600;
+  min-width: 0;
+  line-height: 1.4;
+}
+:root .library .file-opened { margin-top: 2px; font-size: 13px; }
+:root .library .file-open { display: grid; place-items: center; transform: rotate(-90deg); }
+@media (max-width: 760px) {
+  :root .library .page-heading { gap: 12px; }
+  :root .library .file-list a { padding-inline: 12px; gap: 10px; }
+}

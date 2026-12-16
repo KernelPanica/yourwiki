@@ -16,7 +16,8 @@ try{
  for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,()=>{void server.close().catch(()=>{process.exitCode=1;});});
  await server.listen({host,port});
  console.info(args.length?`Yourwiki configured backend listening on port ${port}`:'Yourwiki development backend: http://127.0.0.1:3100 (workspace not ready)');
-}catch{
+}catch(error){
+ if(error instanceof Error && error.name==='MigrationHistoryError')console.error(error.message);
  try{await app?.close();}catch{/* No input, paths or credentials in startup errors. */}
  console.error('Yourwiki backend could not start. Configured mode requires an initialized v2 database, storage, existing private key, public origin and built web directory; optional --port and --host.');process.exitCode=1;
 }

@@ -16,14 +16,19 @@ try {
   assert.throws(() => storageSelection('unknown'));
   for (const [index, providers] of [...storageTypes, 'smb,sftp', 'google'].entries()) {
     const transport = index === storageTypes.length + 1 ? 'rclone' : 'api';
-    const stage = join(temp,'profile-'+index);
+    const profileRoot = join(temp,'profile-'+index);
+    await mkdir(profileRoot);
+    await symlink(join(root,'apps/shared'),join(profileRoot,'shared'),'dir');
+    const stage = join(profileRoot,'server/src');
     const names = storageSelection(providers);
     execFileSync(process.execPath,[join(root,'tools/install-storage.mjs'),join(root,'apps/server/src'),stage,providers,transport]);
+    await symlink(join(root,'apps/server/vendor'),join(profileRoot,'server/vendor'),'dir');
     const dir = join(stage,'providers');
     assert.deepEqual((await readdir(join(dir,'drivers'))).sort(),names.map(p=>p+'.ts'));
     assert.equal(existsSync(join(stage,'rclone/manager-main.ts')),transport === 'rclone');
     assert.equal(existsSync(join(dir,'google-connect.ts')),names.includes('google'));
-    for (const protocol of ['sftp','smb']) assert.equal(existsSync(join(dir,'network_'+protocol+'.py')),names.includes(protocol));
+    assert.equal(existsSync(join(dir,'network-adapter.ts')),names.some(name=>['sftp','smb'].includes(name)));
+    assert(!(await readdir(dir)).some(name=>name.endsWith('.py')));
     const {installedDrivers} = await import(pathToFileURL(join(dir,'installed-storage.ts')));
     assert.deepEqual(Object.keys(installedDrivers).sort(),names);
     await import(pathToFileURL(join(stage,'configured-app.ts')));

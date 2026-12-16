@@ -1,3 +1,4 @@
+import {enterBackgroundOperation} from '../maintenance-runtime.ts';
 import {OfficeSourceGuard} from './source-guard.ts';
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify';
 import {transaction} from '../database.ts';
@@ -23,7 +24,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
  const cleanupInterval=options.cleanupIntervalMs??60000;
  if(!Number.isSafeInteger(cleanupInterval)||cleanupInterval<10||cleanupInterval>300000)throw new Error('Invalid office cleanup interval');
  let stopping=false,interval:ReturnType<typeof setInterval>|undefined,cleaning:Promise<void>|undefined;
- const cleanup=()=>{if(stopping||cleaning)return;try{openings.cleanup();}catch{/* Retry bounded opening cleanup on the next maintenance pass. */}cleaning=Promise.all([ingress.cleanupExpired(),prepared.cleanup()]).then(()=>{},()=>{}).finally(()=>{cleaning=undefined;});};
+ const cleanup=()=>{if(stopping||cleaning)return;const release=enterBackgroundOperation(db);if(!release)return;try{openings.cleanup();}catch{/* Retry bounded opening cleanup on the next maintenance pass. */}cleaning=Promise.all([ingress.cleanupExpired(),prepared.cleanup()]).then(()=>{},()=>{}).finally(()=>{cleaning=undefined;release();});};
  app.addHook('onReady',async()=>{if(stopping)return;cleanup();interval=setInterval(cleanup,cleanupInterval);interval.unref();});
  app.addHook('preClose',async()=>{stopping=true;openings.close();if(interval)clearInterval(interval);await Promise.all([ingress.close(),prepared.close()]);await cleaning;});
  const sourceGuard=new OfficeSourceGuard(db);app.addHook('preClose',async()=>sourceGuard.close());

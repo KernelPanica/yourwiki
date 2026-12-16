@@ -20,7 +20,9 @@ type Row={document_id:string;connection_id:string;actor_id:string;revision:numbe
 export class GoogleStoragePush{
  private db:Database;private store:BlobStore;private secrets:SecretConfigs;private auth:GoogleAuthPool;private request:typeof fetch;
  constructor(db:Database,store:BlobStore,secrets:SecretConfigs,auth:GoogleAuthPool,options:{fetch?:typeof fetch}={}){this.db=db;this.store=store;this.secrets=secrets;this.auth=auth;this.request=options.fetch??fetch;}
- async runOnce(parent?:AbortSignal){if(parent?.aborted)return 'idle';const now=Date.now(),slot=randomUUID(),row=transaction(this.db,()=>{
+ async runOnce(parent?:AbortSignal){if(parent?.aborted)return 'idle';const now=Date.now();
+ if(this.db.prepare("SELECT 1 FROM worker_slots WHERE name='provider-source' AND lease_until>?").get(now)||!this.db.prepare("SELECT 1 FROM google_storage_exports e JOIN provider_connections c ON c.id=e.connection_id JOIN resources r ON r.id=e.document_id WHERE e.state!='confirmed' AND e.next_attempt_at<=? AND c.enabled=1 AND r.trashed=0 LIMIT 1").get(now))return 'idle';
+ const slot=randomUUID(),row=transaction(this.db,()=>{
   if(this.db.prepare("SELECT 1 FROM worker_slots WHERE name='provider-source' AND lease_until>?").get(now))return null;
   const row=this.db.prepare("SELECT e.* FROM google_storage_exports e JOIN provider_connections c ON c.id=e.connection_id JOIN resources r ON r.id=e.document_id WHERE e.state!='confirmed' AND e.next_attempt_at<=? AND c.enabled=1 AND r.trashed=0 ORDER BY e.next_attempt_at,e.document_id LIMIT 1").get(now) as Row|undefined;
   if(row)this.db.prepare("INSERT INTO worker_slots VALUES('provider-source',?,?) ON CONFLICT(name) DO UPDATE SET token=excluded.token,lease_until=excluded.lease_until").run(slot,now+30000);return row;

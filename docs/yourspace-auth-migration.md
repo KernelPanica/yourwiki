@@ -39,11 +39,10 @@ Before deploying, run these read-only commands from the existing YourWiki instal
 
 ```sh
 docker compose config --quiet
-docker compose config --format json | python3 -c '
-import json, sys
-env = json.load(sys.stdin)["services"]["web"].get("environment", {})
-for key in ("YOURWIKI_PUBLIC_URL", "YOURWIKI_YOURSPACE_ISSUER", "YOURWIKI_YOURSPACE_CLIENT_ID", "YOURWIKI_YOURSPACE_CLIENT_SECRET_FILE"):
-    print(f"{key}={env.get(key, "")}")
+docker compose config --format json | node -e '
+const env = JSON.parse(require("node:fs").readFileSync(0, "utf8")).services.web.environment ?? {};
+for (const key of ["YOURWIKI_PUBLIC_URL", "YOURWIKI_YOURSPACE_ISSUER", "YOURWIKI_YOURSPACE_CLIENT_ID", "YOURWIKI_YOURSPACE_CLIENT_SECRET_FILE"])
+  console.log(key + "=" + (env[key] ?? ""));
 '
 ```
 

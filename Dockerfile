@@ -1,8 +1,17 @@
+ARG YOURWIKI_NODE_IMAGE=node:24-bookworm-slim
+ARG YWS_DATABASE_TYPE=integrated
 ARG YWS_CACHE_TYPE=integrated
+ARG YWS_SESSION_TYPE=integrated
 ARG YWS_PALETTE=olive
 ARG YWS_COLOR_MODE=adaptive
 ARG YOURWIKI_STORAGE_PROVIDERS=local
 ARG YOURWIKI_DRIVE_TRANSPORT=api
+
+FROM node:24-bookworm-slim AS database-tools-integrated
+RUN mkdir -p /selected
+FROM postgres:16-bookworm AS database-tools-postgres
+RUN mkdir -p /selected && cp /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/psql /selected/
+FROM database-tools-${YWS_DATABASE_TYPE} AS database-tools
 
 FROM golang:1.26-bookworm AS drive-build
 RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*
@@ -11,7 +20,7 @@ COPY docker/drive/drive-only.patch /build/drive-only.patch
 COPY docker/drive/build.sh /build/build.sh
 RUN sh /build/build.sh
 
-FROM node:24-bookworm-slim AS transport-api
+FROM ${YOURWIKI_NODE_IMAGE} AS transport-api
 FROM transport-api AS transport-rclone
 COPY --from=drive-build /out/rclone /usr/bin/rclone
 COPY --from=drive-build /out/rclone-LICENSE /usr/share/doc/yourwiki/rclone-LICENSE
@@ -22,58 +31,78 @@ RUN apt-get update && apt-get install -y --no-install-recommends fuse3 && rm -rf
     && ln -s /usr/bin/fusermount3 /opt/yourwiki-rclone-tools/fuse/usr/bin/fusermount3 \
     && chmod u+s /usr/bin/fusermount3
 
+FROM golang:1.27-bookworm AS network-build
+ARG YOURWIKI_STORAGE_PROVIDERS
+WORKDIR /build
+COPY tools/network-transport ./
+RUN sh build.sh "$YOURWIKI_STORAGE_PROVIDERS" /out
+
 FROM node:24-bookworm-slim AS web-build
 ARG YOURWIKI_STORAGE_PROVIDERS
 ARG YWS_PALETTE
 ARG YWS_COLOR_MODE
-RUN apt-get update && apt-get install -y --no-install-recommends librsvg2-bin python3 python3-pil && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends librsvg2-bin imagemagick && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/apps/web
 COPY vendor/sdk /app/vendor/sdk
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY apps/web ./
+COPY apps/shared/raster-image.ts apps/shared/package.json /app/apps/shared/
 COPY wiki/static/wiki /app/wiki/static/wiki
-COPY tools/install-appearance.mjs tools/appearance-icons.py /app/tools/
+COPY tools/sdk-compile-css.mjs tools/install-appearance.mjs tools/appearance-icons.mjs /app/tools/
 RUN node /app/tools/install-appearance.mjs --root /app --scope web --palette "$YWS_PALETTE" --color-mode "$YWS_COLOR_MODE"
 RUN npm run typecheck && npm run build
 
-# Native SQLite builds must work even when a prebuilt addon is unavailable.
+# better-sqlite3 ships Linux x64 and arm64 N-API binaries in the pinned package.
 FROM node:24-bookworm-slim AS server-build
+ARG YWS_DATABASE_TYPE
 ARG YWS_CACHE_TYPE
+ARG YWS_SESSION_TYPE
 ARG YOURWIKI_STORAGE_PROVIDERS
 ARG YOURWIKI_DRIVE_TRANSPORT
 ARG YWS_PALETTE
 ARG YWS_COLOR_MODE
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY vendor/sdk /app/vendor/sdk
 COPY apps/server/package.json apps/server/package-lock.json ./apps/server/
-RUN npm_config_nodedir=/usr/local npm ci --prefix apps/server
+RUN npm ci --prefix apps/server --ignore-scripts \
+    && cd apps/server && node -e "const db=new (require('better-sqlite3'))(':memory:'); db.prepare('SELECT 1').get(); db.close()"
+COPY tools/postgres/package*.json ./tools/postgres/
+RUN mkdir /selected-db && if [ "$YWS_DATABASE_TYPE" = postgres ]; then npm ci --prefix tools/postgres --omit=dev --ignore-scripts && cp -a tools/postgres /selected-db/; fi
 COPY apps/server/src ./apps/server/src
+COPY apps/web/src/terminal-theme.css ./apps/web/src/terminal-theme.css
+COPY apps/shared/raster-image.ts apps/shared/package.json ./apps/shared/
+COPY apps/server/vendor ./apps/server/vendor
 COPY apps/server/tsconfig.json ./apps/server/tsconfig.json
-COPY tools/install-appearance.mjs tools/install-cache.mjs ./tools/
+COPY tools/sdk-compile-css.mjs tools/install-appearance.mjs tools/install-cache.mjs tools/install-sessions.mjs ./tools/
 COPY tools/cache-redis ./tools/cache-redis
 RUN node tools/install-appearance.mjs --scope server --palette "$YWS_PALETTE" --color-mode "$YWS_COLOR_MODE"
 RUN node tools/install-cache.mjs --type "$YWS_CACHE_TYPE"
+RUN node tools/install-sessions.mjs --type "$YWS_SESSION_TYPE"
 RUN npm --prefix apps/server run typecheck \
     && npm prune --prefix apps/server --omit=dev \
     && npm cache clean --force
 
-RUN if [ "$YWS_CACHE_TYPE" = redis ]; then npm ci --prefix tools/cache-redis --omit=dev --ignore-scripts && cp -a tools/cache-redis/node_modules/* apps/server/node_modules/; fi \
+RUN if [ "$YWS_CACHE_TYPE" = redis ] || [ "$YWS_SESSION_TYPE" = redis ]; then npm ci --prefix tools/cache-redis --omit=dev --ignore-scripts && cp -a tools/cache-redis/node_modules/* apps/server/node_modules/; fi \
     && node tools/install-cache.mjs --type "$YWS_CACHE_TYPE"
 
 COPY tools/install-storage.mjs tools/specialize-google.mjs tools/google-api-driver.ts ./tools/
 COPY apps/web/storage-profile.mjs ./apps/web/storage-profile.mjs
-RUN node tools/install-storage.mjs apps/server/src /app/staged-storage-src "$YOURWIKI_STORAGE_PROVIDERS" "$YOURWIKI_DRIVE_TRANSPORT"
+RUN node tools/install-storage.mjs apps/server/src /app/staged-storage-src "$YOURWIKI_STORAGE_PROVIDERS" "$YOURWIKI_DRIVE_TRANSPORT" \
+    && if [ "$YWS_DATABASE_TYPE" = integrated ]; then rm -rf /app/staged-storage-src/postgres; else rm -f /app/staged-storage-src/postgres/product-schema.generate.ts /app/staged-storage-src/postgres/*.test.ts; if [ "$YOURWIKI_DRIVE_TRANSPORT" = api ]; then rm -rf apps/server/node_modules/better-sqlite3; fi; fi \
+    && node -e "require('fs').writeFileSync('/app/installation-database.json',JSON.stringify({type:process.argv[1]}))" "$YWS_DATABASE_TYPE"
 
-FROM python:3.13-slim AS diagrams
+FROM node:24-bookworm-slim AS diagrams
+RUN apt-get update && apt-get install -y --no-install-recommends unzip ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-COPY docker/fetch_drawio.py docker/fetch_drawio.py
-RUN python docker/fetch_drawio.py
+COPY docker/fetch_drawio.mjs docker/fetch_drawio.mjs
+RUN node docker/fetch_drawio.mjs
 
 FROM transport-${YOURWIKI_DRIVE_TRANSPORT} AS runtime
+ARG YWS_DATABASE_TYPE
 ARG YWS_CACHE_TYPE
-LABEL net.yws.cache-type=$YWS_CACHE_TYPE
+ARG YWS_SESSION_TYPE
+LABEL net.yws.cache-type=$YWS_CACHE_TYPE net.yws.session-type=$YWS_SESSION_TYPE net.yws.database-type=$YWS_DATABASE_TYPE
 ARG YOURWIKI_STORAGE_PROVIDERS
 ARG YOURWIKI_DRIVE_TRANSPORT
 ENV YOURWIKI_DRIVE_TRANSPORT=$YOURWIKI_DRIVE_TRANSPORT
@@ -84,20 +113,22 @@ LABEL net.yws.palette=$YWS_PALETTE net.yws.color-mode=$YWS_COLOR_MODE
 LABEL io.ecosystem.build-profile="${YWS_PALETTE}.${YWS_COLOR_MODE}.${YWS_CACHE_TYPE}.${YOURWIKI_STORAGE_PROVIDERS}.${YOURWIKI_DRIVE_TRANSPORT}"
 ENV NODE_ENV=production HOME=/tmp YOURWIKI_DATA=/data YOURWIKI_DRAWIO_ROOT=/app/drawio YOURWIKI_OFFICE_FONTS_ROOT=/app/office-fonts
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates util-linux bubblewrap libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu-core python3 python3-venv cabextract && rm -rf /var/lib/apt/lists/* \
+COPY --from=database-tools /selected/ /usr/local/bin/
+RUN apt-get update && if [ "$YWS_DATABASE_TYPE" = postgres ]; then apt-get install -y --no-install-recommends libpq5 libreadline8 liblz4-1 libzstd1 && pg_dump --version && pg_restore --version && psql --version; fi && apt-get install -y --no-install-recommends ca-certificates util-linux bubblewrap libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu-core cabextract && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 wiki && useradd --uid 10001 --gid wiki --no-create-home wiki \
     && mkdir -p /data /backups && chown wiki:wiki /data /backups
-RUN --mount=type=bind,from=server-build,source=/app/staged-storage-src/storage-installation.json,target=/tmp/installed.json \
-    --mount=type=bind,source=docker/v2/network-requirements.txt,target=/tmp/constraints.txt \
-    node -e "for(const p of require('/tmp/installed.json').providers){if(p==='smb')console.log('smbprotocol');if(p==='sftp')console.log('paramiko')}" > /tmp/network-selected.txt \
-    && if [ -s /tmp/network-selected.txt ]; then python3 -m venv /opt/yourwiki-network && /opt/yourwiki-network/bin/pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/network-selected.txt; fi \
-    && rm /tmp/network-selected.txt
+COPY --from=network-build /out/ /opt/
 COPY apps/server/package.json apps/server/package-lock.json ./apps/server/
+COPY --from=server-build /selected-db/ ./tools/
+COPY --from=server-build /app/installation-database.json ./installation-database.json
 COPY --from=server-build /app/installation-cache.json ./installation-cache.json
+COPY --from=server-build /app/installation-sessions.json ./installation-sessions.json
 COPY --from=server-build /app/apps/server/node_modules ./apps/server/node_modules
 COPY --from=server-build /app/staged-storage-src ./apps/server/src
+COPY --from=server-build /app/apps/shared ./apps/shared
+COPY --from=server-build /app/apps/server/vendor ./apps/server/vendor
 COPY --from=web-build /app/installation-appearance.json ./installation-appearance.json
-COPY docker/install_document_fonts.py ./docker/install_document_fonts.py
+COPY docker/install_document_fonts.mjs ./docker/install_document_fonts.mjs
 COPY package.json ./
 COPY --from=web-build /app/apps/web/dist ./apps/web/dist
 COPY --from=diagrams /build/wiki/static/drawio ./drawio
@@ -107,3 +138,13 @@ USER wiki
 EXPOSE 3100
 ENTRYPOINT ["/usr/local/bin/yourwiki-entrypoint"]
 CMD ["web"]
+
+# Preserve the existing integrated profile identity; external sessions add explicit storage axes.
+FROM runtime AS installed-integrated-integrated
+FROM runtime AS installed-integrated-redis
+LABEL io.ecosystem.build-profile="${YWS_PALETTE}.${YWS_COLOR_MODE}.${YWS_CACHE_TYPE}.${YOURWIKI_STORAGE_PROVIDERS}.${YOURWIKI_DRIVE_TRANSPORT}.integrated.redis"
+FROM runtime AS installed-postgres-integrated
+LABEL io.ecosystem.build-profile="${YWS_PALETTE}.${YWS_COLOR_MODE}.${YWS_CACHE_TYPE}.${YOURWIKI_STORAGE_PROVIDERS}.${YOURWIKI_DRIVE_TRANSPORT}.postgres.integrated"
+FROM runtime AS installed-postgres-redis
+LABEL io.ecosystem.build-profile="${YWS_PALETTE}.${YWS_COLOR_MODE}.${YWS_CACHE_TYPE}.${YOURWIKI_STORAGE_PROVIDERS}.${YOURWIKI_DRIVE_TRANSPORT}.postgres.redis"
+FROM installed-${YWS_DATABASE_TYPE}-${YWS_SESSION_TYPE} AS installed

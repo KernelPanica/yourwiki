@@ -1,3 +1,5 @@
+import type {DocumentOperationTimeline} from './providers/provider-operation-routes.ts';
+import {registerDocumentDownload} from './http/document-download.ts';
 import {documentBreadcrumbs} from './resource-breadcrumbs.ts';
 import {GoogleActivity} from './providers/google-activity.ts';
 import {GoogleOriginals} from './providers/google-grant-sync.ts';
@@ -24,7 +26,7 @@ const previewCsp = "sandbox allow-same-origin; default-src 'none'; script-src 'n
 const idSchema = { type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 128 } } };
 
 
-export function registerDocuments(app: FastifyInstance, db: Database, store: BlobStore, publicUrl: string, maxBytes = 4 * 1024 ** 3, officeConfigured = false, googleTrashConfigured = false, googleAccessConfigured = false): void {
+export function registerDocuments(app: FastifyInstance, db: Database, store: BlobStore, publicUrl: string, maxBytes = 4 * 1024 ** 3, officeConfigured = false, googleTrashConfigured = false, googleAccessConfigured = false,operationTimeline?:DocumentOperationTimeline): void {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error('Invalid file size limit');
   const service = new DocumentService(db, store, { maxBytes });
   db.function('yourwiki_title_matches',{deterministic:true},(title:unknown,query:unknown)=>typeof title==='string'&&typeof query==='string'&&title.normalize('NFKC').toLocaleLowerCase().includes(query.normalize('NFKC').toLocaleLowerCase())?1:0);
@@ -123,10 +125,12 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     return JSON.parse((await buffer(await store.read(digest))).toString()) as PreviewManifest;
   }
   app.get<{ Params: { id: string } }>('/api/documents/:id/view', { schema: { params: idSchema } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
+    try{const actor = identity(request, reply); if (!actor) return;
     const document = visible(actor.userId, request.params.id);
     if (!document) return notFound(request, reply);
-    if(!document.manifestDigest)return {document,manifest:{kind:'pending',primary:'',artifacts:[]},presentation:null,
+    const timelineCursor=operationTimeline?.baseline(document.id);
+    const timelineSeed=()=>operationTimeline&&timelineCursor!==undefined?{operationTimeline:operationTimeline.seed(actor,document.id,timelineCursor)}:{};
+    if(!document.manifestDigest)return {...timelineSeed(),document,manifest:{kind:'pending',primary:'',artifacts:[]},presentation:null,
       googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),
       sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id)};
     const value = await manifest(request, reply, document.id, document.manifestDigest);
@@ -137,7 +141,8 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
       if (!primary || primary.mimeType !== 'application/json' || primary.size > 1024 * 1024) throw new Error('Invalid presentation index');
       presentation = JSON.parse((await buffer(await store.read(primary.digest))).toString());
     }
-    try{return { googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),document, manifest: value, presentation,sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id) };}catch(error){return fail(error,request,reply);}
+    if(!identity(request,reply))return;
+    return {...timelineSeed(), googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),document, manifest: value, presentation,sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id) };}catch(error){return fail(error,request,reply);}
   });
   app.get<{ Params: { id: string; digest: string } }>('/api/documents/:id/previews/:digest', async (request, reply) => {
     const value = await manifest(request, reply, request.params.id, request.params.digest);
@@ -158,19 +163,13 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${asset.size}`);
     return reply.send(await store.read(asset.digest, range));
   });
-  app.get<{ Params: { id: string } }>('/api/documents/:id/content', { schema: { params: idSchema } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
-    const published = service.getPublished(actor.userId, request.params.id);
-    if (!published) return notFound(request, reply);
-    if (!access.allows(actor.userId, published.id, 'export')) return reply.code(403).send(errorEnvelope('ACCESS_DENIED', request.id));
-    const source = db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?').get(published.id, published.revision) as { digest: string; size: number };
-    const range = byteRange(request.headers.range, source.size);
-    reply.header('accept-ranges', 'bytes');
-    if (range === null) return reply.code(416).header('content-range', `bytes */${source.size}`).send(errorEnvelope('INVALID_RANGE', request.id));
-    reply.type('application/octet-stream').header('content-disposition', `attachment; filename="document.${published.format}"`);
-    reply.header('content-length', range ? range.end - range.start + 1 : source.size);
-    if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${source.size}`);
-    return reply.send(await store.read(source.digest, range));
+  registerDocumentDownload(app,store,request=>authenticateSession(db,sessionCookie(request)),(userId,id)=>{
+    const published=service.getPublished(userId,id);
+    if (!published) return null;
+    if (!access.allows(userId,id,'export')) return 'denied';
+    const source=db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?')
+      .get(id,published.revision) as {digest:string;size:number};
+    return {...source,format:published.format};
   });
 
   // Layer revisions and recovery IDs authorize lookup; raw blob digests never do.

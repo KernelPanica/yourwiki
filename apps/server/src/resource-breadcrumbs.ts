@@ -4,7 +4,7 @@ import {AccessService} from './access.ts';
 export type ResourceBreadcrumb = {id:string;title:string};
 
 /** Return readable folder ancestors only; never expose a denied folder's name or ID. */
-export function folderBreadcrumbs(db:Database,userId:string,parentId:string|null,access=new AccessService(db)):ResourceBreadcrumb[]{
+export function folderBreadcrumbs(db:Database,userId:string,parentId:string|null,access:Pick<AccessService,'allows'>=new AccessService(db)):ResourceBreadcrumb[]{
   const breadcrumbs:ResourceBreadcrumb[]=[];
   const visited=new Set<string>();
   let ancestor=parentId;

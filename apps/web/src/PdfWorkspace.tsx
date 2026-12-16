@@ -36,7 +36,7 @@ export default function PdfWorkspace({view,csrf}:{view:DocumentView;csrf:string}
   const [panning,setPanning]=useState(false),[toolMode,setToolMode]=useState<number>(pdfjs.AnnotationEditorType.NONE),[zoomValue,setZoomValue]=useState('page-width');
   const [canWrite,setCanWrite]=useState(view.document.capabilities.write),[canExport,setCanExport]=useState(view.document.capabilities.export),[savedLayer,setSavedLayer]=useState(0);
   const [recoveryId,setRecoveryId]=useState<string|null>(null);
-  const [status,setStatus]=useState(t.loading),[error,setError]=useState(''),[dirty,setDirty]=useState(false),[paused,setPaused]=useState(false),[ready,setReady]=useState(false),[page,setPage]=useState(1),[pages,setPages]=useState(0);
+  const [status,setStatus]=useState(t.loading),[error,setError]=useState(''),[pausedText,setPausedText]=useState(''),[dirty,setDirty]=useState(false),[paused,setPaused]=useState(false),[ready,setReady]=useState(false),[page,setPage]=useState(1),[pages,setPages]=useState(0);
   const [staleRevision,setStaleRevision]=useState(0);
   const [stale,setStale]=useState(false),[replace,setReplace]=useState(false);
   useEffect(()=>{
@@ -47,7 +47,7 @@ export default function PdfWorkspace({view,csrf}:{view:DocumentView;csrf:string}
     let timer:ReturnType<typeof setTimeout>|undefined,poll:ReturnType<typeof setInterval>|undefined,observer:ResizeObserver|undefined;
     let activeMode:number=pdfjs.AnnotationEditorType.NONE,selectedScale='page-width';
     let manager:{commitOrRemove:()=>void;endCurrentEditing:()=>void;undo:()=>void;redo:()=>void}|undefined,editable=view.document.capabilities.write,exportable=view.document.capabilities.export,checking=false,recheck=false;
-    panController.current.reset();setPanning(false);setToolMode(pdfjs.AnnotationEditorType.NONE);setZoomValue('page-width');if(container.current)container.current.inert=false;setCanWrite(view.document.capabilities.write);setCanExport(view.document.capabilities.export);setSavedLayer(0);setReady(false);setRecoveryId(null);setPaused(false);setError('');setDirty(false);setStale(false);setStatus(t.loading);
+    panController.current.reset();setPanning(false);setToolMode(pdfjs.AnnotationEditorType.NONE);setZoomValue('page-width');if(container.current)container.current.inert=false;setCanWrite(view.document.capabilities.write);setCanExport(view.document.capabilities.export);setSavedLayer(0);setReady(false);setRecoveryId(null);setPaused(false);setPausedText('');setError('');setDirty(false);setStale(false);setStatus(t.loading);
     const report=(message:string)=>{if(!abort.signal.aborted)setError(message);};
     const changed=()=>{if(!editable||!saveState||abort.signal.aborted)return;saveState.changed();setDirty(true);setStatus(t.dirty);clearTimeout(timer);if(!saveState.paused)timer=setTimeout(()=>void save(),1500);};
     async function save(){
@@ -76,7 +76,11 @@ export default function PdfWorkspace({view,csrf}:{view:DocumentView;csrf:string}
       }catch{report(t.downloadError);}
     }
     const leave=(event:BeforeUnloadEvent)=>{if(saveState?.dirty||saveState?.saving){event.preventDefault();event.returnValue='';}};
-    const removeGuard=registerNavigationGuard(()=>!(saveState?.dirty||saveState?.saving)||window.confirm(t.leave),()=>!!(saveState?.dirty||saveState?.saving));
+    const removeGuard=registerNavigationGuard(
+      ()=>!(saveState?.dirty||saveState?.saving)||window.confirm(t.leave),
+      ()=>!!(saveState?.dirty||saveState?.saving),
+      ()=>editable&&activeMode!==pdfjs.AnnotationEditorType.NONE&&activeMode!==pdfjs.AnnotationEditorType.DISABLE,
+    );
     window.addEventListener('beforeunload',leave);
     function lockEditing(){
       manager?.endCurrentEditing();
@@ -87,6 +91,10 @@ export default function PdfWorkspace({view,csrf}:{view:DocumentView;csrf:string}
     }
     const removeSessionListener=onSessionBlocked(()=>{
       if(abort.signal.aborted)return;
+      if(saveState?.dirty||saveState?.saving){
+        const nodes=container.current?.querySelectorAll<HTMLElement>('.freeTextEditor .internal')??[];
+        setPausedText(Array.from(nodes,node=>node.innerText||node.textContent||'').filter(Boolean).join('\n\n'));
+      }
       rangeSource?.abort();manager?.endCurrentEditing();editable=false;exportable=false;
       if(saveState)saveState.paused=true;
       clearTimeout(timer);setCanWrite(false);setCanExport(false);setPaused(true);report(t.accessLost);
@@ -154,7 +162,7 @@ export default function PdfWorkspace({view,csrf}:{view:DocumentView;csrf:string}
     <button type="button" disabled={!ready} aria-label={t.zoomOut} onClick={()=>actions.current.zoomStep(-.25)}>−</button><label>{t.zoom} <select aria-label={t.zoom} value={zoomValue} disabled={!ready} onChange={e=>actions.current.zoom(e.target.value)}><option value="page-width">{t.pageWidth}</option><option value="page-fit">{t.pageFit}</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option>{!['page-width','page-fit','0.5','0.75','1','1.25','1.5','2','3','4'].includes(zoomValue)&&<option value={zoomValue}>{Math.round(Number(zoomValue)*100)}%</option>}</select></label><button type="button" disabled={!ready} aria-label={t.zoomIn} onClick={()=>actions.current.zoomStep(.25)}>+</button><button type="button" disabled={!ready} aria-pressed={panning} onClick={()=>actions.current.pan(!panning)}>{t.pan}</button>
     {view.document.capabilities.write&&<fieldset className="pdf-edit-controls" disabled={!ready||!canWrite}><legend className="sr-only">{t.editControls}</legend><label>{t.tool} <select disabled={!ready||paused} aria-label={t.tool} value={toolMode} onChange={e=>actions.current.tool(Number(e.target.value))}><option value={pdfjs.AnnotationEditorType.NONE}>{t.select}</option><option value={pdfjs.AnnotationEditorType.FREETEXT}>{t.text}</option><option value={pdfjs.AnnotationEditorType.HIGHLIGHT}>{t.highlight}</option><option value={pdfjs.AnnotationEditorType.INK}>{t.ink}</option></select></label><details><summary>{t.parameters}</summary><div className="pdf-parameters"><button type="button" onClick={()=>actions.current.undo()}>{t.undo}</button><button type="button" onClick={()=>actions.current.redo()}>{t.redo}</button><label>{t.textSize} <input type="number" min="5" max="100" defaultValue="10" onChange={e=>{const value=Number(e.target.value);if(value>=5&&value<=100)actions.current.parameter(pdfjs.AnnotationEditorParamsType.FREETEXT_SIZE,value);}}/></label><label>{t.thickness} <input type="number" min="1" max="20" defaultValue="1" onChange={e=>{const value=Number(e.target.value);if(value>=1&&value<=20)actions.current.parameter(pdfjs.AnnotationEditorParamsType.INK_THICKNESS,value);}}/></label><label>{t.color} <input type="color" defaultValue="#000000" onChange={e=>{for(const type of [pdfjs.AnnotationEditorParamsType.FREETEXT_COLOR,pdfjs.AnnotationEditorParamsType.INK_COLOR,pdfjs.AnnotationEditorParamsType.HIGHLIGHT_COLOR])actions.current.parameter(type,e.target.value);}}/></label></div></details></fieldset>}
     <span role="status">{status}</span><FileViewControls full={full} setFull={setFull}/>
-  </div>{error&&<div className="notice error" role="alert"><p>{error}</p>{recoveryId&&canExport&&<a href={`/api/documents/${encodeURIComponent(view.document.id)}/pdf/recovery/${encodeURIComponent(recoveryId)}`} download>{t.recovery}</a>}</div>}{stale&&!replace&&<div className="notice" role="alert"><p>{t.stale}</p>{canExport&&<a href={`/api/documents/${encodeURIComponent(view.document.id)}/pdf/layers/${staleRevision}`} download>{t.earlierLayer}</a>}{canWrite&&<button type="button" onClick={()=>{if(window.confirm(t.replaceConfirm))setReplace(true);}}>{t.newLayer}</button>}</div>}
+  </div>{pausedText&&<label className="pdf-draft-copy">{document.documentElement.lang==='ru'?'Текст заметок для копирования':'Annotation text to copy'}<textarea readOnly value={pausedText}/></label>}{error&&<div className="notice error" role="alert"><p>{error}</p>{recoveryId&&canExport&&<a href={`/api/documents/${encodeURIComponent(view.document.id)}/pdf/recovery/${encodeURIComponent(recoveryId)}`} download>{t.recovery}</a>}</div>}{stale&&!replace&&<div className="notice" role="alert"><p>{t.stale}</p>{canExport&&<a href={`/api/documents/${encodeURIComponent(view.document.id)}/pdf/layers/${staleRevision}`} download>{t.earlierLayer}</a>}{canWrite&&<button type="button" onClick={()=>{if(window.confirm(t.replaceConfirm))setReplace(true);}}>{t.newLayer}</button>}</div>}
     <div className="pdf-stage"><div className={"pdf-container"+(panning?" pdf-pan":"")} ref={container} tabIndex={0} role="region" aria-label={t.pageLabel} onPointerDownCapture={e=>{if(!panning)return;const node=e.currentTarget,rect=node.getBoundingClientRect();if(panController.current.begin({id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button,type:e.pointerType},{left:rect.left,top:rect.top,width:node.clientWidth,height:node.clientHeight,scrollLeft:node.scrollLeft,scrollTop:node.scrollTop})){node.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();}}} onPointerMove={e=>{const scroll=panController.current.move({id:e.pointerId,x:e.clientX,y:e.clientY});if(scroll){e.currentTarget.scrollLeft=scroll.left;e.currentTarget.scrollTop=scroll.top;e.preventDefault();}}} onPointerCancel={e=>panController.current.end(e.pointerId)} onLostPointerCapture={e=>panController.current.end(e.pointerId)} onInput={()=>actions.current.changed()} onPointerUpCapture={e=>{if(panController.current.end(e.pointerId)){if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);return;}actions.current.pointerChanged(e.target as Element);}} onKeyUp={e=>{if(((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase()))||['Delete','Backspace'].includes(e.key))actions.current.changed();}}><div className="pdfViewer"/></div></div>
   </section>;
 }

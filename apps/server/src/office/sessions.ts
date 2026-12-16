@@ -3,7 +3,7 @@ import {googleLifecyclePending} from '../providers/google-lifecycle-guard.ts';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {hasIncomingSourceConflict} from '../providers/source-conflict.ts';
 import {AccessService} from '../access.ts';
-import {authenticateSession,tokenHash} from '../auth/sessions.ts';
+import {authenticateSession,authenticateSessionHash,pruneSessionReferences,tokenHash} from '../auth/sessions.ts';
 import {transaction,type Database} from '../database.ts';
 import {officeFormats} from './formats.ts';
 import {OfficeError} from './errors.ts';
@@ -37,6 +37,8 @@ export class OfficeSessions {
    if(!row||row.superseded){
     const id=randomUUID();this.db.prepare('INSERT INTO office_sessions(id,document_id,base_revision,base_digest,expires_at,created_at) VALUES(?,?,?,?,?,?)').run(id,documentId,original.local_revision,original.digest,now+lease,now);row=this.row(id)!;
    }
+   const parents=this.db.prepare('SELECT DISTINCT browser_session_hash FROM office_tokens LIMIT 256').all() as {browser_session_hash:string}[];
+   pruneSessionReferences(this.db,parents.map(row=>row.browser_session_hash),now);
    this.db.prepare('DELETE FROM office_tokens WHERE expires_at<=? OR NOT EXISTS(SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=office_tokens.browser_session_hash AND s.user_id=office_tokens.user_id AND s.expires_at>? AND s.auth_version=u.auth_version AND u.active=1)').run(now,now);
    const tokens=this.db.prepare('SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN browser_session_hash=? THEN 1 ELSE 0 END),0) AS own FROM office_tokens WHERE expires_at>?').get(actor.tokenHash,now) as {total:number;own:number};
    if(tokens.total>=4096||tokens.own>=64)throw new OfficeError('OFFICE_LIMIT');
@@ -47,10 +49,11 @@ export class OfficeSessions {
   });
  }
  private capability(sessionId:string,token:string,now:number,parent:string|null=null){
-  return this.db.prepare(`SELECT t.user_id,t.writable FROM office_tokens t JOIN sessions s ON s.token_hash=t.browser_session_hash AND s.user_id=t.user_id JOIN users u ON u.id=t.user_id
+  const row=this.db.prepare(`SELECT t.user_id,t.writable,t.browser_session_hash FROM office_tokens t JOIN sessions s ON s.token_hash=t.browser_session_hash AND s.user_id=t.user_id JOIN users u ON u.id=t.user_id
     WHERE t.token_hash=? AND t.office_session_id=? AND t.expires_at>? AND s.expires_at>? AND s.auth_version=u.auth_version AND u.active=1 AND (? IS NULL OR t.browser_session_hash=?)
     AND NOT EXISTS(SELECT 1 FROM office_openings o WHERE o.capability_hash=t.token_hash AND o.office_session_id=t.office_session_id AND o.browser_session_hash=t.browser_session_hash
-     AND (o.state='cancelled' OR (o.state='ready' AND o.claimed_at IS NULL AND o.handoff_deadline<=?)))`).get(tokenHash(token),sessionId,now,now,parent,parent,now) as {user_id:string;writable:number}|undefined;
+     AND (o.state='cancelled' OR (o.state='ready' AND o.claimed_at IS NULL AND o.handoff_deadline<=?)))`).get(tokenHash(token),sessionId,now,now,parent,parent,now) as {user_id:string;writable:number;browser_session_hash:string}|undefined;
+  return row&&authenticateSessionHash(this.db,row.browser_session_hash,now)?row:undefined;
  }
  authorize(sessionId:string,token:string){
   return transaction(this.db,()=>{
@@ -88,7 +91,8 @@ export class OfficeSessions {
   });
  }
  private retireUnused(sessionId:string,now:number){
-  const remaining=this.db.prepare('SELECT 1 FROM office_tokens t JOIN sessions s ON s.token_hash=t.browser_session_hash JOIN users u ON u.id=t.user_id WHERE t.office_session_id=? AND t.expires_at>? AND s.expires_at>? AND s.user_id=t.user_id AND u.auth_version=s.auth_version AND u.active=1 LIMIT 1').get(sessionId,now,now);
+  const parents=this.db.prepare('SELECT DISTINCT s.token_hash FROM office_tokens t JOIN sessions s ON s.token_hash=t.browser_session_hash JOIN users u ON u.id=t.user_id WHERE t.office_session_id=? AND t.expires_at>? AND s.expires_at>? AND s.user_id=t.user_id AND u.auth_version=s.auth_version AND u.active=1').all(sessionId,now,now) as {token_hash:string}[];
+  const remaining=parents.some(row=>!!authenticateSessionHash(this.db,row.token_hash,now));
   if(!remaining)this.db.prepare("UPDATE office_sessions SET expires_at=?,lock_value='',lock_expires_at=0 WHERE id=? AND pending_operation_id IS NULL").run(now,sessionId);
  }
  /** Possession authorizes only revoking this opaque capability; no document access or save. */

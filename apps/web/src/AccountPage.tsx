@@ -3,6 +3,7 @@ import type {Account} from './api.ts';
 import {GuideHint} from './Onboarding.tsx';
 import {tr} from './administration/shared.tsx';
 import './account-profile.css';
+import './account-compact.css';
 
 const AccountPreferences=lazy(()=>import('./administration/AccountPreferences.tsx'));
 const GoogleIdentityPanel=lazy(()=>import('./GoogleIdentityPanel.tsx'));

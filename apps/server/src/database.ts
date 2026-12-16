@@ -1,8 +1,14 @@
 import {providerNames,supportsDriveMounts} from './providers/installed-providers.ts';
+import {installProviderOperationWriter} from './providers/provider-operation-writer.ts';
 import {performance} from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync } from 'node:fs';
-import Sqlite from 'better-sqlite3';
+import type Sqlite from 'better-sqlite3';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+function postgresRuntime(): typeof import('./postgres/runtime.ts') { return createRequire(import.meta.url)('./postgres/runtime.ts'); }
+function postgresSchema(): typeof import('./postgres/product-schema.ts') { return createRequire(import.meta.url)('./postgres/product-schema.ts'); }
+import {validateSessionConfiguration} from './auth/sessions.ts';
 import { applicationId, migrations, migrationForeignKeyRebuilds } from './schema.ts';
 export type Database = Sqlite.Database;
 
@@ -31,15 +37,53 @@ export function transaction<T>(db: Database, action: () => T): T {
 
 /** Consistent WAL metadata snapshot without reserving the writer lock; reject accidental writes. */
 export function readTransaction<T>(db: Database, action: () => T): T {
+  if ('readSnapshot' in db && typeof db.readSnapshot === 'function') return db.readSnapshot(action);
   const wasReadOnly = db.pragma('query_only', { simple: true }) === 1;
   if (!wasReadOnly) db.pragma('query_only = ON');
   try { return executeTransaction(db, action, 'deferred'); }
   finally { if (!wasReadOnly) db.pragma('query_only = OFF'); }
 }
 
+export function databaseEngine(env: NodeJS.ProcessEnv = process.env): 'sqlite'|'postgres' {
+  const type = env.YOURWIKI_DATABASE_TYPE ?? 'integrated';
+  if (type === 'postgres' || type === 'postgresql') return 'postgres';
+  if (!['integrated','sqlite'].includes(type)) throw new Error('Unsupported database type');
+  if (env.YOURWIKI_DATABASE_URL || env.YOURWIKI_DATABASE_URL_FILE) throw new Error('PostgreSQL URL requires PostgreSQL database type');
+  return 'sqlite';
+}
+function postgresUrl(): string {
+  if (process.env.YOURWIKI_DATABASE_URL && process.env.YOURWIKI_DATABASE_URL_FILE) throw new Error('Configure one PostgreSQL URL source');
+  const address = process.env.YOURWIKI_DATABASE_URL_FILE ? readFileSync(process.env.YOURWIKI_DATABASE_URL_FILE,'utf8').trim() : process.env.YOURWIKI_DATABASE_URL;
+  if (!address) throw new Error('PostgreSQL URL is required');
+  const parsed = new URL(address);
+  if (!['postgres:','postgresql:'].includes(parsed.protocol) || !parsed.hostname || !parsed.pathname.slice(1)) throw new Error('Invalid PostgreSQL URL');
+  return address;
+}
+function sqliteDriver(): typeof Sqlite { return createRequire(import.meta.url)('better-sqlite3'); }
+
+/** Open an existing configured engine without creating or migrating its schema. */
+export function openExistingDatabase(path: string, options: {readonly?:boolean;allowPendingMigrations?:boolean} = {}): Database {
+  if (databaseEngine() === 'postgres') {
+    const db = new (postgresRuntime().PostgresDatabase)(postgresUrl());
+    try { postgresSchema().assertPostgresProductSchema(db,options.allowPendingMigrations); if (options.readonly) db.pragma('query_only=ON'); return db as unknown as Database; }
+    catch (error) { db.close(); throw error; }
+  }
+  const Sqlite = sqliteDriver();
+  const db = installProviderOperationWriter(new Sqlite(path,{readonly:options.readonly,fileMustExist:true}));
+  if (db.pragma('application_id',{simple:true}) !== applicationId) { db.close(); throw new Error('Not a YourWiki database'); }
+  return db;
+}
+
 export function openDatabase(path: string): Database {
+  validateSessionConfiguration();
+  if (databaseEngine() === 'postgres') {
+    const db = new (postgresRuntime().PostgresDatabase)(postgresUrl());
+    try { postgresSchema().initializePostgresProductSchema(db); return db as unknown as Database; }
+    catch (error) { db.close(); throw error; }
+  }
+  const Sqlite = sqliteDriver();
   const existed = path !== ':memory:' && existsSync(path);
-  const db = new Sqlite(path);
+  const db = installProviderOperationWriter(new Sqlite(path));
   try {
     if (!existed && path !== ':memory:') chmodSync(path, 0o600);
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'").all();

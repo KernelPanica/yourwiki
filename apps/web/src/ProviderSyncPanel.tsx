@@ -1,3 +1,4 @@
+import {useOperationTimelineBlock} from './ProviderOperationTimeline.tsx';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {ProviderSyncClient,parseProviderSync,type SyncSnapshot} from './provider-sync-client.ts';
 import {ProviderSyncActionClient,parseSyncAction,type SyncActionSnapshot,type SyncAction} from './provider-sync-action-client.ts';
@@ -14,6 +15,7 @@ export default function ProviderSyncPanel({documentId,accountId,initial,initialA
   if(!current.snapshot().value)void current.load();if(initialAction===undefined)void control.load();
   return()=>{remove();removeActions();changes();current.dispose();control.dispose();client.current=null;actions.current=null;};
  },[documentId,accountId,csrf,write]);
+ useOperationTimelineBlock(holder.accountId===accountId&&holder.documentId===documentId&&(holder.state.blocked||holder.action.blocked));
  if(holder.accountId!==accountId||holder.documentId!==documentId)return null;
  const state=holder.state,action=holder.action,value=state.value;if(state.blocked||action.blocked)return null;
  const visible=value&&['staged','conflict','failed','interrupted','cleanup','blocked'].includes(value.state),label=value&&value.state in t?t[value.state as keyof typeof t]:null;

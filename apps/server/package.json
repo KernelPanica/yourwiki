@@ -28,8 +28,9 @@
     "tar-stream": "3.2.2",
     "yauzl": "3.4.0",
     "yazl": "3.3.1",
-    "@yourworkspace/tokens": "file:../../vendor/sdk/yourworkspace-tokens-1.5.0.tgz",
-    "@yourworkspace/cache": "file:../../vendor/sdk/yourworkspace-cache-1.0.0.tgz"
+    "@yourworkspace/tokens": "file:../../vendor/sdk/yourworkspace-tokens-1.6.0.tgz",
+    "@yourworkspace/cache": "file:../../vendor/sdk/yourworkspace-cache-1.0.0.tgz",
+    "@yourworkspace/api-keys": "file:../../vendor/sdk/yourworkspace-api-keys-1.1.0.tgz"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",

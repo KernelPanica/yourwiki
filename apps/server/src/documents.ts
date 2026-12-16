@@ -14,12 +14,8 @@ import { JobQueue } from './jobs.ts';
 import type { ClaimedJob } from './jobs.ts';
 import type { BlobRef, BlobStore } from './storage/blobs.ts';
 
-export interface PreviewArtifact extends BlobRef { name: string; mimeType: string }
-export interface PreviewManifest {
-  schemaVersion: 1; documentId: string; revision: number; sourceDigest: string;
-  converterVersion: string; kind: 'document' | 'table' | 'presentation' | 'pdf' | 'canvas' | 'drawio' | 'file';
-  primary: string; artifacts: PreviewArtifact[];
-}
+import {snapshotManifest, storeVerifiedManifest, type PreviewManifest} from './preview-manifest.ts';
+export type {PreviewArtifact, PreviewManifest} from './preview-manifest.ts';
 export {DocumentError} from './document-errors.ts';
 type Doc = { id: string; title: string; format: string; local_revision: number; published_revision: number | null; provider_revision: number | null };
 type Actor = { active: number; admin_role: string };
@@ -205,22 +201,11 @@ export class DocumentService {
   }
 
   async publish(claim: ClaimedJob, value: PreviewManifest): Promise<'published' | 'superseded'> {
-    // Snapshot the manifest before async verification; caller mutation cannot
-    // swap the references that were verified for different published references.
-    let manifest: PreviewManifest;
-    try {
-      const encoded = JSON.stringify(value);
-      if (Buffer.byteLength(encoded) > 1024 * 1024) throw new Error();
-      manifest = JSON.parse(encoded);
-    } catch { throw new DocumentError('INVALID_PREVIEW'); }
-    this.validateManifest(manifest);
+    const manifest = snapshotManifest(value);
     this.assertClaim(claim, manifest);
     const source = this.db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?')
       .get(manifest.documentId, manifest.revision) as BlobRef | undefined;
-    if (!source || source.digest !== manifest.sourceDigest || !await this.store.verify(source)) throw new DocumentError('INVALID_PREVIEW');
-    for (const asset of manifest.artifacts) if (!await this.store.verify(asset)) throw new DocumentError('INVALID_PREVIEW');
-    const encoded = Buffer.from(JSON.stringify(manifest));
-    const ref = await this.store.put((async function* () { yield encoded; })(), { maxBytes: 1024 * 1024 });
+    const ref = await storeVerifiedManifest(this.store, source, manifest);
     return transaction(this.db, () => {
       this.assertClaim(claim, manifest);
       const doc = this.db.prepare('SELECT d.local_revision,d.preview_job_id,r.trashed FROM documents d JOIN resources r ON r.id=d.id WHERE d.id=?').get(manifest.documentId) as { local_revision: number; preview_job_id: string; trashed: number } | undefined;
@@ -245,17 +230,5 @@ export class DocumentService {
     if (!this.queue.owns(claim, this.clock())) throw new DocumentError('LEASE_LOST');
     const job = this.queue.status(claim.id)!;
     if (job.kind !== 'preview.prepare' || job.payload.documentId !== manifest.documentId || job.payload.revision !== manifest.revision || job.payload.converterVersion !== manifest.converterVersion) throw new DocumentError('INVALID_PREVIEW');
-  }
-  private validateManifest(value: PreviewManifest): void {
-    if (!value || value.schemaVersion !== 1 || typeof value.documentId !== 'string' || !Number.isSafeInteger(value.revision) || value.revision < 1
-      || !/^[a-f0-9]{64}$/.test(value.sourceDigest) || typeof value.converterVersion !== 'string' || !value.converterVersion || value.converterVersion.length > 128
-      || !['document','table','presentation','pdf','canvas','drawio','file'].includes(value.kind) || !Array.isArray(value.artifacts) || !value.artifacts.length || value.artifacts.length > 10000) throw new DocumentError('INVALID_PREVIEW');
-    const names = new Set<string>();
-    for (const asset of value.artifacts) {
-      if (!asset || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(asset.name) || names.has(asset.name) || !/^[a-f0-9]{64}$/.test(asset.digest)
-        || !Number.isSafeInteger(asset.size) || asset.size < 0 || typeof asset.mimeType !== 'string' || !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(asset.mimeType)) throw new DocumentError('INVALID_PREVIEW');
-      names.add(asset.name);
-    }
-    if (!names.has(value.primary)) throw new DocumentError('INVALID_PREVIEW');
   }
 }

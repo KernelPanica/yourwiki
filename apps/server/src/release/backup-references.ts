@@ -2,12 +2,15 @@ import {retiredOfficeDigests} from '../storage/originals-main.ts';
 import {originalMetadataReferences} from '../storage/rclone-originals.ts';
 import {lstat,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import Sqlite from 'better-sqlite3';
+import type Sqlite from 'better-sqlite3';
+import {createRequire} from 'node:module';
+const sqliteDriver=():typeof Sqlite=>createRequire(import.meta.url)('better-sqlite3');
+import type {Database} from '../database.ts';
 import {sha256File} from './backup.ts';
 /** Verify accepted main-store references in addition to file manifest checksums.
  * In-progress upload/preparation namespaces are copied whole but are not main-store blobs yet. */
-export async function verifyStoredReferences(workspace:string){
- const db=new Sqlite(join(workspace,'database.sqlite3'),{readonly:true,fileMustExist:true}),checked=new Set<string>();
+export async function verifyStoredReferences(workspace:string,database?:Database,references?:Map<string,number>){
+ const db=database??new (sqliteDriver())(join(workspace,'database.sqlite3'),{readonly:true,fileMustExist:true}),checked=new Set<string>();
  try{
  const has=(table:string)=>Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table));
  // In original mode a backup preserves settings/ACL and external references,
@@ -25,7 +28,7 @@ export async function verifyStoredReferences(workspace:string){
   const retired=has('rclone_discarded_payloads')?db.prepare('SELECT size FROM rclone_discarded_payloads WHERE digest=?').get(digest) as {size:number}|undefined:undefined;
   if(retired&&discardable.has(digest)){if(size!==undefined&&size!==retired.size)throw Error('INVALID_RETIRED_STORAGE_REFERENCE');return '';}
  }
- const path=join(workspace,'storage','blobs',digest.slice(0,2),digest.slice(2)),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink()||size!==undefined&&info.size!==size)throw new Error('MISSING_STORAGE_REFERENCE');if(!checked.has(digest)){if(await sha256File(path)!==digest)throw new Error('CORRUPT_STORAGE_BLOB');checked.add(digest);}return path;};
+ const path=join(workspace,'storage','blobs',digest.slice(0,2),digest.slice(2)),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink()||size!==undefined&&info.size!==size)throw new Error('MISSING_STORAGE_REFERENCE');references?.set(digest,info.size);if(!checked.has(digest)){if(await sha256File(path)!==digest)throw new Error('CORRUPT_STORAGE_BLOB');checked.add(digest);}return path;};
   for(const table of ['document_versions','recovery_copies','pdf_layer_versions','save_operations','content_attachments'])if(has(table)){
    if(table==='document_versions'){
     for(const row of db.prepare("SELECT v.digest,v.size,(v.revision=d.local_revision AND (b.document_id IS NULL OR b.confirmed_revision<>v.revision OR c.enabled=1 AND (CASE WHEN json_valid(b.fingerprint) THEN json_extract(b.fingerprint,'$[0]') ELSE '' END)<>'rclone-drive-v1' OR c.enabled=0 AND d.format NOT IN ('docx','xlsx','pptx','doc','xls','ppt','odt','ods','odp') AND NOT EXISTS(SELECT 1 FROM rclone_external_payloads x WHERE x.digest=v.digest AND x.size=v.size))) AS mustLocal FROM document_versions v JOIN documents d ON d.id=v.document_id LEFT JOIN provider_source_bindings b ON b.document_id=d.id LEFT JOIN provider_connections c ON c.id=b.connection_id").iterate() as Iterable<{digest:string;size:number;mustLocal:number}>)await verify(row.digest,row.size,external&&row.mustLocal===1);
@@ -34,5 +37,5 @@ export async function verifyStoredReferences(workspace:string){
   }
   if(has('history_entries'))for(const row of db.prepare("SELECT DISTINCT digest,size FROM history_entries e WHERE import_id IS NULL OR EXISTS(SELECT 1 FROM history_imports i WHERE i.id=e.import_id AND i.state='committed')").iterate() as Iterable<{digest:string;size:number}>)await verify(row.digest,row.size);
   if(has('preview_manifests'))for(const row of db.prepare('SELECT DISTINCT manifest_digest FROM preview_manifests').iterate() as Iterable<{manifest_digest:string}>){const path=await verify(row.manifest_digest,undefined,true),info=await lstat(path);if(info.size>16*1024**2)throw new Error('INVALID_PREVIEW_MANIFEST');const manifest=JSON.parse(await readFile(path,'utf8'));if(!Array.isArray(manifest.artifacts))throw new Error('INVALID_PREVIEW_MANIFEST');for(const artifact of manifest.artifacts)await verify(artifact.digest,artifact.size,artifact.digest!==manifest.sourceDigest);}
- }finally{db.close();}
+ }finally{if(!database)db.close();}
 }

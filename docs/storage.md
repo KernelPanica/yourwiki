@@ -1,6 +1,6 @@
 # Storage provider setup
 
-All connections are direct Python adapters. Set up one dedicated location per workspace and do not edit its managed files outside Yourwiki. The administrator's storage credentials authorize the server; every member still passes the wiki's own permission checks. A provider account's sharing permissions do not replace wiki permissions.
+Connections use TypeScript adapters; SMB and SFTP use a profile-selected native Go subprocess. Set up one dedicated location per workspace and do not edit its managed files outside Yourwiki. The administrator's storage credentials authorize the server; every member still passes the wiki's own permission checks. A provider account's sharing permissions do not replace wiki permissions.
 
 ## Local
 
@@ -29,7 +29,7 @@ expires after ten minutes. An empty folder ID creates a new Drive folder.
 
 Your OAuth application's publishing/test-user configuration determines who can authorize and how long its credentials remain valid. Configure the consent screen for your intended deployment. See [Google's web-server OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server).
 
-After connecting an existing Drive folder, adopt its files with `docker compose exec web python manage.py scan_storage`. This reads the root folder tree and creates Yourwiki records for supported files; it does not delete, rename, or rewrite Drive files. Files are assigned to the first administrator and first group, so review permissions after scanning.
+After connecting an existing Drive folder, use its discovery/import controls in the storage settings. Review the selected files and destination permissions before importing. Historical `manage.py scan_storage` commands are not supported by the current server.
 
 ## OneDrive
 
@@ -43,7 +43,7 @@ Provide `owner/repository`, an existing writable branch, a dedicated relative pa
 
 ## SMB
 
-Provide server hostname, port (445 by default), existing share and directory, username/password, and optional domain. The server must support SMB2/SMB3 and signing. The adapter connects directly using Python `smbprotocol`; the Docker container needs network access to the share. The installer does not mount it on the host or create a share.
+Provide server hostname, port (445 by default), existing share and directory, username/password, and optional domain. The server must support SMB2/SMB3 and signing. The selected Go transport connects directly using SMB2 or SMB3; the Docker container needs network access to the share. The installer does not mount it on the host or create a share.
 
 ## SFTP
 
@@ -51,36 +51,53 @@ Provide hostname, port (22 by default), existing absolute directory, username, a
 
 Also supply a verified server host key in `ssh-ed25519 BASE64...` (or other supported key type) format, obtained from your server administrator. Unknown or changed keys are rejected. Do not rely on an unverified key scan as proof of identity.
 
-## Live provider tests
+## Native network transport and verification
 
-Set `YOURWIKI_STORAGE_TEST_CONFIG` to a private JSON file containing selected provider configurations. Tests create/update/delete only unique `.yourwiki-probe-*` files; use dedicated test locations. Do not commit this file.
+Docker builds `tools/network-transport` with only the selected SMB/SFTP build tags.
+A profile without either protocol has no network executable. The runtime has no
+Python interpreter or pip environment. Credentials and private keys travel over
+private subprocess stdin; they are not arguments or diagnostics. Cancellation
+terminates that operation's process. SFTP pins the supplied server public key;
+SMB requires message signing. Password/domain and encrypted SFTP key support are
+preserved. Existing `network-v1` checksum baselines are accepted when their
+original identity and digest still match; new receipts use `network-v2`.
 
-```json
-{
-  "local": {"provider": "local", "root": "/tmp/wiki-test-docs"},
-  "github": {
-    "provider": "github", "repository": "owner/test-repo",
-    "branch": "main", "root": "wiki-tests", "token": "YOUR_TOKEN"
-  },
-  "sftp": {
-    "provider": "sftp", "host": "sftp.example.com", "port": 22,
-    "root": "/srv/wiki-tests", "username": "wiki", "password": "YOUR_PASSWORD",
-    "host_key": "ssh-ed25519 VERIFIED_BASE64_KEY"
-  },
-  "smb": {
-    "provider": "smb", "host": "fileserver", "port": 445,
-    "share": "docs", "root": "wiki-tests", "username": "wiki",
-    "password": "YOUR_PASSWORD", "domain": ""
-  }
-}
-```
+Each listing is limited to 10,000 entries. SMB reads bounded directory pages;
+SFTP bounds both response packet size and entry count before accumulation.
+Reads/uploads retain the configured export byte limit (maximum 4 GiB), private
+local spool files, staged remote writes, an authorization check before commit,
+fresh baseline checks, and read-back verification. A remote rename is not an
+atomic compare-and-swap against other clients: a writer racing after the final
+check remains an optimistic concurrency limitation.
 
-Google and OneDrive test configs use `provider`, `client_id`, `client_secret`, `refresh_token`, and `root` (the provider folder ID); OneDrive optionally adds `tenant`. Live tests do not persist rotated refresh tokens, so use disposable test authorization and reauthorize if needed.
+The bridge rejects reported SFTP symlinks and SMB reparse points, validates each
+configured-root/path component, and sends SMB metadata requests without link
+resolution retries. An SMB server can expose its local Unix symlink as ordinary
+file metadata; the client cannot detect a hidden server-side link. This was
+observed with the disposable Samba fixture even when `testparm` reported
+`follow symlinks = No`. Use a dedicated share whose server-side policy confines
+all accessible paths, including server-side links. The tests do not establish
+Windows junction/reparse behavior against a live Windows server.
+
+For developer verification, build outside the source tree, then use the cached
+(or explicitly pulled) disposable test images. The fixture script creates and
+removes its own containers and loopback ports; it never uses an existing share.
 
 ```sh
-YOURWIKI_STORAGE_TEST_CONFIG=/private/storage-test.json \
-  .venv/bin/python -m pytest tests/test_live_storage.py -q
+cd tools/network-transport
+go test -tags smb,sftp ./...
+go build -tags smb,sftp -o /tmp/yourwiki-network .
+cd ../..
+node tools/release/test-native-network.mjs /tmp/yourwiki-network
+node tools/release/test-storage-profiles.mjs
 ```
+
+The live fixture verifies exact binary create/read/replace, empty and nested
+listings, existing-target and stale-baseline conflicts, path/byte limits,
+staging cleanup, wrong SFTP host keys and SFTP symlink rejection. It does not
+contact external accounts. For a manually built development executable, set
+`YOURWIKI_NETWORK_TRANSPORT` to its absolute path; Docker uses
+`/opt/yourwiki-network/transport`.
 
 SFTP overwrites use the OpenSSH `posix-rename` extension so an interrupted upload cannot truncate the original. Servers without this extension reject replacement safely. SMB and local storage also replace a completed temporary file atomically.
 

@@ -93,6 +93,14 @@ export class PostgresDatabase {
     };
     return statement;
   }
+  // A local guard plus BEGIN ... READ ONLY avoids changing session defaults
+  // on both sides of every read, including when a connection is replaced.
+  readSnapshot<T>(action:()=>T):T {
+    const previous=this.queryOnly;
+    this.queryOnly=true;
+    try { return this.transaction(action)(); }
+    finally { this.queryOnly=previous; }
+  }
   transaction<T, A extends unknown[]>(callback: (...args: A) => T, advisoryLock = 7681054001) {
     const run = (...args: A): T => {
       const level = this.depth,

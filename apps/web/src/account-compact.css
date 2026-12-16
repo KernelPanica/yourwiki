@@ -1,0 +1,103 @@
+/* Scoped account layout; adapts to the panel width rather than the viewport. */
+:root .account-hub .account-settings {container:account-settings / inline-size}
+:root .account-hub .account-settings > .account-preferences {
+ min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;
+ background:var(--surface);box-shadow:none;font-size:14px;line-height:1.5;
+}
+:root .account-hub .account-preferences button {
+ min-height:44px;max-width:100%;margin:0;padding:10px 12px;
+ white-space:normal;overflow-wrap:anywhere;line-height:1.4;
+}
+:root .account-hub .account-preferences header {margin:0 0 16px}
+:root .account-hub .account-preferences header h2 {margin:0;font-size:18px;line-height:1.4}
+:root .account-hub .account-profile-settings .account-profile-row {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-block:16px;
+}
+:root .account-hub .account-profile-settings .account-profile-row:last-child {padding-bottom:0}
+:root .account-hub .account-profile-settings .account-profile-select :is(label,span) {
+ min-width:0;margin:0;font-size:14px;font-weight:600;line-height:1.5;
+}
+:root .account-hub .account-profile-select select {
+ width:100%;min-width:0;max-width:100%;min-height:44px;margin:0;font-size:14px;
+}
+:root .account-hub .account-language-switcher {
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-width:0;
+ padding:3px;gap:3px;border-color:var(--control-line,var(--line));
+}
+:root .account-hub .account-language-switcher button {
+ min-width:0;padding:8px 12px;color:var(--text);font-size:14px;
+}
+:root .account-hub .account-language-switcher button[aria-pressed=true] {
+ background:var(--text);color:var(--surface);font-weight:700;
+}
+:root .account-hub .account-profile-settings label.account-profile-motion {
+ flex-direction:row-reverse;justify-content:space-between;gap:16px;
+ min-width:0;min-height:44px;font-size:14px;line-height:1.5;
+}
+:root .account-hub .account-profile-motion > span {min-width:0;flex:1}
+:root .account-hub .account-profile-settings .account-profile-hint {
+ margin:0;padding:0;font-size:13px;line-height:1.5;
+}
+:root .account-hub .account-profile-tips {display:grid;justify-items:stretch;gap:8px;min-width:0}
+:root .account-hub .account-profile-tips h3 {margin:0;font-size:14px;line-height:1.5;font-weight:600}
+:root .account-hub .account-profile-settings .account-profile-tips label.check {
+ display:flex;flex-direction:row-reverse;justify-content:space-between;
+ gap:16px;margin:0;min-height:44px;font-size:14px;line-height:1.5;
+}
+:root body .account-hub .account-profile-tips label.check input {
+ appearance:none;display:grid;align-items:center;flex:none;
+ inline-size:36px;block-size:20px;min-height:20px;margin:0;padding:2px;
+ border:1px solid var(--control-line);border-radius:999px;
+ background:var(--surface-inset);color:var(--muted);cursor:pointer;box-shadow:none;
+}
+:root .account-hub .account-profile-tips label.check input::before {
+ content:'';inline-size:14px;block-size:14px;border-radius:50%;background:currentColor;
+}
+:root body .account-hub .account-profile-tips label.check input:checked {
+ border-color:var(--accent);background:var(--accent);color:#fff;
+}
+:root .account-hub .account-profile-tips label.check input:checked::before {transform:translateX(16px)}
+:root .account-hub .account-profile-tips > button {justify-self:start;margin-top:4px}
+:root .account-hub .account-profile-settings .account-save {
+ margin-top:16px;padding-top:16px;font-size:13px;line-height:1.5;
+}
+:root .account-hub .account-sessions .account-sessions-heading {
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+ margin-bottom:12px;
+}
+:root .account-hub .account-sessions-heading h2 {flex:1 1 160px}
+:root .account-hub .account-sessions-heading button {flex:0 1 auto}
+:root .account-hub .account-sessions .account-sessions-description {margin:0;color:var(--muted)}
+:root .account-hub .account-session-list {margin:16px 0;padding:0;border-top:1px solid var(--line)}
+:root .account-hub .account-session-list li {
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 0;
+}
+:root .account-hub .account-session-list li > div {flex:1 1 160px;min-width:0}
+:root .account-hub .account-session-list li > button {flex:0 1 auto}
+:root .account-hub .account-session-list p {margin:4px 0 0;font-size:13px}
+:root .account-hub .account-session-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+:root .account-hub .account-session-actions button {width:100%;text-align:start}
+:root .account-hub .account-session-status {margin:12px 0 0;font-size:13px}
+:root .account-hub .account-session-status:empty {margin:0}
+:root .account-hub .account-photo-actions {display:flex;flex-wrap:wrap;gap:8px}
+:root .account-hub .account-photo-row > div {flex:1;min-width:0}
+:root .account-hub .account-preferences :is(button,input,select):focus-visible {
+ outline:2px solid var(--accent);outline-offset:3px;
+}
+@container account-settings (min-width:32rem) {
+ :root .account-hub .account-profile-settings .account-profile-select {
+  grid-template-columns:minmax(0,1fr) minmax(0,220px);align-items:center;gap:16px;
+ }
+ :root .account-hub .account-session-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container account-settings (max-width:22rem) {
+ :root .account-hub .account-sessions-heading button {width:100%}
+ :root .account-hub .account-session-list li > button {width:100%}
+ :root .account-hub .account-profile-photo .account-photo-row {flex-wrap:wrap;gap:12px}
+ :root .account-hub .account-photo-row > div {flex-basis:100%}
+}
+@media(forced-colors:active) {
+ :root body .account-hub .account-profile-tips label.check input {appearance:auto}
+ :root .account-hub .account-profile-tips label.check input::before {content:none}
+ :root .account-hub .account-language-switcher button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
+}

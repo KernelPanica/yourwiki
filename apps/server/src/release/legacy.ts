@@ -3,8 +3,9 @@ import {randomUUID,createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {lstat,mkdir,copyFile,rename,rm,readdir,realpath,chmod} from 'node:fs/promises';
 import {join,basename,isAbsolute,relative} from 'node:path';
-import Sqlite from 'better-sqlite3';
-import {openDatabase,transaction,type Database} from '../database.ts';
+import type Sqlite from 'better-sqlite3';
+import {createRequire} from 'node:module';
+import {databaseEngine,openDatabase,transaction,type Database} from '../database.ts';
 import {BlobStore,type BlobRef} from '../storage/blobs.ts';
 import {loadSecretCodec} from '../providers/secret-key.ts';
 import {SecretConfigs} from '../providers/secret-config.ts';
@@ -27,6 +28,8 @@ async function copyTree(source:string,destination:string){const info=await lstat
 /** Import only a stopped, standalone legacy backup and explicit exported assets.
  * Unsupported state is kept byte-for-byte and blocks promotion, never discarded or replayed. */
 export async function migrateLegacy(dataRoot:string,input:LegacyMigrationInput){
+ if(databaseEngine()!=='sqlite')throw new Error('LEGACY_SQLITE_REQUIRED');
+ const SqliteDriver:typeof Sqlite=createRequire(import.meta.url)('better-sqlite3');
  if(input.autoLocalAssets!==undefined&&typeof input.autoLocalAssets!=='boolean')throw new Error('INVALID_MIGRATION_MANIFEST');if(input.version!==1||!input.assets||typeof input.assets!=='object'||Array.isArray(input.assets)||!Array.isArray(input.privateTrees))throw new Error('INVALID_MIGRATION_MANIFEST');const origin=publicOrigin(input.publicUrl);await ensureFreshRoot(dataRoot);await regular(input.databasePath);await regular(input.secretKeyPath);
  for(const suffix of ['-wal','-journal'])try{if((await lstat(input.databasePath+suffix)).size)throw new Error('ACTIVE_SOURCE');}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
  const sourceHash=await sha256File(input.databasePath),stage=join(dataRoot,'migration-'+randomUUID()),paths=workspacePaths(stage),archive=join(stage,'legacy');await mkdir(stage,{mode:0o700});await mkdir(archive,{mode:0o700});const identities:{table:string;source:string;target:string}[]=[],assetReceipts:{sourceKeySha256:string;digest:string;size:number}[]=[];const blockers:string[]=[],mapped:Record<string,number>={},counts:Record<string,number>={};let db:Database|undefined,source:Sqlite.Database|undefined;
@@ -34,7 +37,7 @@ export async function migrateLegacy(dataRoot:string,input:LegacyMigrationInput){
   await copyFile(input.databasePath,join(archive,'source.sqlite3'));await chmod(join(archive,'source.sqlite3'),0o600);if(await sha256File(join(archive,'source.sqlite3'))!==sourceHash)throw new Error('SOURCE_CHANGED');await copyFile(input.secretKeyPath,paths.secretKeyPath);await chmod(paths.secretKeyPath,0o600);
   const codec=await loadSecretCodec(paths.secretKeyPath);try{
    const check=codec.decrypt(codec.encrypt(Buffer.from('yourwiki-release-self-test')));if(check.toString()!=='yourwiki-release-self-test')throw new Error('KEY_VERIFICATION_FAILED');check.fill(0);
-   source=new Sqlite(join(archive,'source.sqlite3'),{readonly:true,fileMustExist:true});if(source.pragma('application_id',{simple:true})!==0||source.pragma('quick_check',{simple:true})!=='ok'||(source.pragma('foreign_key_check') as unknown[]).length)throw new Error('INVALID_LEGACY_DATABASE');
+   source=new SqliteDriver(join(archive,'source.sqlite3'),{readonly:true,fileMustExist:true});if(source.pragma('application_id',{simple:true})!==0||source.pragma('quick_check',{simple:true})!=='ok'||(source.pragma('foreign_key_check') as unknown[]).length)throw new Error('INVALID_LEGACY_DATABASE');
    const tables=new Set((source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as {name:string}[]).map(row=>row.name));if(!['wiki_user','wiki_workspace','wiki_document','auth_group'].every(name=>tables.has(name)))throw new Error('INVALID_LEGACY_DATABASE');
    for(const table of tables)counts[table]=(source.prepare(`SELECT COUNT(*) AS count FROM ${quote(table)}`).get() as {count:number}).count;
    for(const required of ['wiki_siteconfiguration','wiki_trashentry','wiki_savesession','wiki_officesession','wiki_writeattempt','wiki_providertrashstate','wiki_collaboration','wiki_sourcelease','wiki_pendingdeletion','wiki_providergrant','wiki_providerexportrestriction','wiki_providersyncstate','wiki_officefontactivation','wiki_user_invite_groups'])if(!tables.has(required))blockers.push('UNKNOWN_CAPABILITY:'+required);

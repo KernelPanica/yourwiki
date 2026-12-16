@@ -1,8 +1,9 @@
+import {openBoundExistingDatabase} from '../workspace-binding.ts';
 import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {mkdir,lstat,rename,rm,chmod,utimes} from 'node:fs/promises';
 import {join} from 'node:path';
-import Sqlite from 'better-sqlite3';
+
 import {RcloneClient,type RcloneRuntime} from '../rclone/client.ts';
 import type {OriginalSource} from './rclone-originals.ts';
 export type RcloneReference={digest:string;size:number;md5:string;reference:string;source_connection_id:string;access_connection_id:string;parent_id:string|null;binary_path:string;config_path:string;mount_path:string;staging_path:string};
@@ -12,7 +13,7 @@ export async function referencedSource(databasePath:string,root:string,ref:Rclon
  if(!/^[a-f0-9]{64}$/.test(ref.digest)||!/^[a-f0-9]{32}$/.test(ref.md5)||!/^[-\w]{1,256}$/.test(ref.reference)||!Number.isSafeInteger(ref.size)||ref.size<0||ref.size>4*1024**3)throw Error('INVALID_REMOTE_STORAGE_REFERENCE');
  const runtime:RcloneRuntime={binary:ref.binary_path,config:ref.config_path,mount:ref.mount_path,staging:ref.staging_path},client=new RcloneClient(runtime);
  let parent=ref.parent_id&&/^[-\w]{1,256}$/.test(ref.parent_id)?ref.parent_id:null;
- const checkAccess=()=>{const db=new Sqlite(databasePath,{readonly:true,fileMustExist:true});try{if(!db.prepare("SELECT 1 FROM provider_connections WHERE id=? AND enabled=1 AND provider='google'").get(ref.access_connection_id))throw Error('PROVIDER_CONFIG_CHANGED');}finally{db.close();}client.check();};
+ const checkAccess=()=>{const db=openBoundExistingDatabase(databasePath,{readonly:true});try{if(!db.prepare("SELECT 1 FROM provider_connections WHERE id=? AND enabled=1 AND provider='google'").get(ref.access_connection_id))throw Error('PROVIDER_CONFIG_CHANGED');}finally{db.close();}client.check();};
  const check=async()=>{
   checkAccess();
   const list=async(query:string)=>{const rows=JSON.parse(await client.command(['backend','query','drive:',query],{check:checkAccess},180000));if(!Array.isArray(rows)||rows.length>100000)throw Error('INVALID_REMOTE_CATALOGUE');return rows.find((row:any)=>row.id===ref.reference);};

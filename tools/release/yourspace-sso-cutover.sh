@@ -68,20 +68,18 @@ services:
     volumes:
       - $release/space-src:/app/src:ro
 YAML
-python3 - <<'PY'
-from pathlib import Path
-for path,base,extra in [('/home/yourwiki/.env',None,'/home/yourwiki/compose.yourspace-sso.yaml'),('/opt/yourspace/.env','/opt/yourspace/compose.yaml','/opt/yourspace/compose.yourwiki-sso.yaml')]:
- p=Path(path);lines=p.read_text().splitlines();found=False
- for i,line in enumerate(lines):
-  if line.startswith('COMPOSE_FILE='):
-   current=line.split('=',1)[1].strip('\"\'');parts=current.split(':')
-   if extra not in parts:parts.append(extra)
-   lines[i]='COMPOSE_FILE='+':'.join(parts);found=True
- if not found:
-  if base is None:raise RuntimeError('Existing Wiki Compose path required')
-  lines.append('COMPOSE_FILE='+base+':'+extra)
- p.write_text('\n'.join(lines)+'\n');p.chmod(0o600)
-PY
+node --input-type=module <<'JS'
+import {readFileSync,writeFileSync,chmodSync} from 'node:fs';
+for(const [path,base,extra] of [['/home/yourwiki/.env',null,'/home/yourwiki/compose.yourspace-sso.yaml'],['/opt/yourspace/.env','/opt/yourspace/compose.yaml','/opt/yourspace/compose.yourwiki-sso.yaml']]){
+ const lines=readFileSync(path,'utf8').split(/\r?\n/);if(lines.at(-1)==='')lines.pop();let found=false;
+ for(let i=0;i<lines.length;i++)if(lines[i].startsWith('COMPOSE_FILE=')){
+  const parts=lines[i].slice('COMPOSE_FILE='.length).replace(/^['"]+|['"]+$/g,'').split(':');
+  if(!parts.includes(extra))parts.push(extra);lines[i]='COMPOSE_FILE='+parts.join(':');found=true;
+ }
+ if(!found){if(base===null)throw Error('Existing Wiki Compose path required');lines.push('COMPOSE_FILE='+base+':'+extra);}
+ writeFileSync(path,lines.join('\n')+'\n');chmodSync(path,0o600);
+}
+JS
 install -d -m 755 /etc/yourwiki
 install -m 400 -o 10001 -g 10001 "$backup/client.secret" /etc/yourwiki/yourspace-client.secret
 # Checkpointed staged files are installed as a pair while all writers remain stopped.

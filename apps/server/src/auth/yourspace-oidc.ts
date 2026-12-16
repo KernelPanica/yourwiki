@@ -1,6 +1,8 @@
+import {externalSubjectStatus,oidcStatusUrl,yourSpaceSubjectStatus} from './sdk-identity-freshness.ts';
+import {withSigningKeyRefresh} from './sdk-signing-keys.ts';
 import {createPublicKey,verify} from 'node:crypto';
 import type {webcrypto} from 'node:crypto';
-export type YourspaceLoginOptions={issuer:string;clientId:string;clientSecret:string;mode?:'yourspace'|'oidc';fetch?:typeof fetch;integrationBearer?:boolean;integrationExternalBearer?:boolean;integrationOrigin?:string};
+export type YourspaceLoginOptions={issuer:string;clientId:string;clientSecret:string;mode?:'yourspace'|'oidc';fetch?:typeof fetch;integrationBearer?:boolean;integrationExternalBearer?:boolean;integrationOrigin?:string;statusUrl?:string};
 export class YourspaceError extends Error{kind:'invalid'|'unavailable'|'unlinked'|'mfa_required'|'identity_conflict';constructor(kind:'invalid'|'unavailable'|'unlinked'|'mfa_required'|'identity_conflict'){super(kind);this.kind=kind;}}
 export type GoogleIdentity={subject:string;email:string};
 export type CentralProfile={username?:string;name?:string;google:GoogleIdentity|null|undefined};
@@ -27,9 +29,9 @@ export function integrationOrigin(value:string){
  return url.origin;
 }
 export class YourspaceOidc{
- readonly issuer:string;readonly clientId:string;readonly external:boolean;private secret:string;private fetch:typeof fetch;
+ readonly issuer:string;readonly clientId:string;readonly external:boolean;private secret:string;private fetch:typeof fetch;private readonly statusUrl?:string;
  private metadata:Record<string,string>|undefined;private until=0;private timeoutMs:number;private privateOrigin:string|undefined;
- constructor(options:YourspaceLoginOptions,timeoutMs=8000){if(!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>8000)bad();this.timeoutMs=timeoutMs;this.external=options.mode==='oidc';this.issuer=this.external?oidcIssuer(options.issuer):issuerOrigin(options.issuer);this.clientId=options.clientId;this.secret=options.clientSecret;this.fetch=options.fetch??fetch;this.privateOrigin=options.integrationOrigin?integrationOrigin(options.integrationOrigin):undefined;if(!(this.external?/^[^\x00-\x20\x7f]{1,255}$/:/^[a-z0-9-]{2,40}$/).test(this.clientId)||!this.secret||this.secret.length>512)bad();}
+ constructor(options:YourspaceLoginOptions,timeoutMs=8000){if(!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>8000)bad();this.timeoutMs=timeoutMs;this.external=options.mode==='oidc';this.issuer=this.external?oidcIssuer(options.issuer):issuerOrigin(options.issuer);this.clientId=options.clientId;this.secret=options.clientSecret;this.fetch=options.fetch??fetch;this.statusUrl=oidcStatusUrl(options.statusUrl);this.privateOrigin=options.integrationOrigin?integrationOrigin(options.integrationOrigin):undefined;if(!(this.external?/^[^\x00-\x20\x7f]{1,255}$/:/^[a-z0-9-]{2,40}$/).test(this.clientId)||!this.secret||this.secret.length>512)bad();}
  async json(url:string,init:RequestInit={},trustedOrigin=new URL(this.external?url:this.issuer).origin){
   if(new URL(url).origin!==trustedOrigin)bad();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeoutMs);
   try{const r=await this.fetch(url,{...init,redirect:'error',signal:controller.signal});if(r.status===400||r.status===401||r.status===403)bad();if(!r.ok||!r.body)throw new YourspaceError('unavailable');
@@ -56,16 +58,21 @@ export class YourspaceOidc{
   if(typeof response.id_token!=='string'||response.id_token.length>32768||!/^Bearer$/i.test(response.token_type)||!this.validToken(response.access_token)||!Number.isSafeInteger(response.expires_in)||response.expires_in<1||response.expires_in>(this.external?86400:900))bad();
   const parts=response.id_token.split('.');if(parts.length!==3||parts.some((p:string)=>!p||!/^[A-Za-z0-9_-]+$/.test(p)))bad();
   let h:any,c:any;try{h=JSON.parse(Buffer.from(parts[0],'base64url').toString());c=JSON.parse(Buffer.from(parts[1],'base64url').toString());}catch{bad();}
-  if(!h||h.alg!=='RS256'||typeof h.kid!=='string'||h.kid.length>128||h.crit||h.jku||h.x5u)bad();
-  const keys=await this.json(m.jwks_uri);if(!Array.isArray(keys.keys)||keys.keys.length>32)bad();const matches=keys.keys.filter((key:any)=>key.kid===h.kid&&key.kty==='RSA'&&(!key.alg||key.alg==='RS256')&&(!key.use||key.use==='sig'));
-  if(matches.length!==1)bad();try{const key=createPublicKey({key:matches[0] as webcrypto.JsonWebKey,format:'jwk'});if((key.asymmetricKeyDetails?.modulusLength??0)<2048||!verify('sha256',Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url')))bad();}catch{bad();}
+  if(!h||h.alg!=='RS256'||typeof h.kid!=='string'||!h.kid||h.kid.length>128||h.crit||h.jku||h.x5u)bad();
+  const signingKey=await withSigningKeyRefresh<webcrypto.JsonWebKey&{kid?:string}>(h.kid,async fresh=>{
+   const keys=await this.json(m.jwks_uri,fresh?{cache:'no-store',headers:{'cache-control':'no-cache',pragma:'no-cache'}}:{});
+   if(!Array.isArray(keys.keys)||keys.keys.length>32)bad();return keys.keys;
+  },key=>!!key&&typeof key==='object'&&key.kid===h.kid&&key.kty==='RSA'&&(!key.alg||key.alg==='RS256')&&(!key.use||key.use==='sig'));
+  if(!signingKey)bad();try{const key=createPublicKey({key:signingKey!,format:'jwk'});if((key.asymmetricKeyDetails?.modulusLength??0)<2048||!verify('sha256',Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url')))bad();}catch{bad();}
   const now=Math.floor(Date.now()/1000),aud=typeof c?.aud==='string'?[c.aud]:c?.aud;
-  if(!c||c.iss!==this.issuer||!Array.isArray(aud)||!aud.includes(this.clientId)||aud.length>1&&c.azp!==this.clientId||c.azp!==undefined&&c.azp!==this.clientId||(initial||!this.external||c.nonce!==undefined)&&c.nonce!==nonce||typeof c.sub!=='string'||!c.sub||c.sub.length>(this.external?255:128)||/[\x00-\x20\x7f]/.test(c.sub)||!Number.isSafeInteger(c.exp)||c.exp<=now||c.exp>now+(this.external?86400:900)||!Number.isSafeInteger(c.iat)||c.iat>now+30||c.iat>c.exp)bad();
+  if(!c||c.iss!==this.issuer||!Array.isArray(aud)||!aud.includes(this.clientId)||aud.length>1&&c.azp!==this.clientId||c.azp!==undefined&&c.azp!==this.clientId||(initial||!this.external||c.nonce!==undefined)&&c.nonce!==nonce||typeof c.sub!=='string'||!c.sub||c.sub.length>(this.external?255:128)||/[\x00-\x20\x7f]/.test(c.sub)||!Number.isSafeInteger(c.exp)||c.exp<=now||c.exp>now+(this.external?86400:900)||!Number.isSafeInteger(c.iat)||c.iat>now+30||c.iat>c.exp||c.nbf!==undefined&&(!Number.isSafeInteger(c.nbf)||c.nbf>now))bad();
   const info=await this.userinfo(response.access_token);if(info.sub!==c.sub)bad();
   if(response.refresh_token!==undefined&&!this.validToken(response.refresh_token))bad();
   return {profile:this.external?{username:typeof info.preferred_username==='string'?info.preferred_username:undefined,name:typeof info.name==='string'?info.name:undefined,google:undefined}:centralProfile(info),refreshToken:response.refresh_token as string|undefined,subject:c.sub as string,mfa:Array.isArray(c.amr)&&c.amr.includes('mfa'),accessToken:response.access_token as string,expiresAt:Math.min(c.exp*1000,Date.now()+response.expires_in*1000)};
  }
- async userinfo(token:string){const m=await this.discovery(),info=await this.json(m.userinfo_endpoint,{headers:{authorization:'Bearer '+token}});if(typeof info.sub!=='string'||!info.sub||!this.external&&info.yourspace_status==='left')bad();return info;}
+ externalStatus(subject:string){return this.statusUrl?externalSubjectStatus(this.fetch,this.statusUrl,this.clientId,this.secret,subject):undefined;}
+ directoryStatus(subject:string){return yourSpaceSubjectStatus(this.fetch,this.privateOrigin??this.issuer,this.clientId,this.secret,subject);}
+ async userinfo(token:string){const m=await this.discovery(),info=await this.json(m.userinfo_endpoint,{cache:'no-store',headers:{authorization:'Bearer '+token,'cache-control':'no-cache'}});if(typeof info.sub!=='string'||!info.sub||info.active===false||info.yourspace_status==='left')bad();return info;}
  async introspect(token:string,operation?:string){
   let endpoint:string, targetOrigin:string;
   if(operation){

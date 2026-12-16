@@ -1,7 +1,7 @@
 import {transaction,readTransaction,type Database} from '../database.ts';
 import {AccessService} from '../access.ts';
 import {DocumentService,DocumentError} from '../documents.ts';
-import type {SessionIdentity} from '../auth/sessions.ts';
+import {authenticateSessionHash,type SessionIdentity} from '../auth/sessions.ts';
 import {JobQueue,type ClaimedJob} from '../jobs.ts';
 import type {BlobStore} from '../storage/blobs.ts';
 import {providerOriginContext} from './version-origins.ts';
@@ -17,7 +17,7 @@ function input(value:unknown):Input{if(!value||typeof value!=='object'||Array.is
 export class SyncActions {
  private db:Database;private docs:DocumentService;private access:AccessService;private queue:JobQueue;private clock:()=>number;
  constructor(db:Database,store:BlobStore,options:{clock?:()=>number}={}){this.db=db;this.docs=new DocumentService(db,store);this.access=new AccessService(db);this.queue=new JobQueue(db);this.clock=options.clock??Date.now;}
- private actor(user:string,hash:string){if(!this.db.prepare('SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.user_id=? AND s.expires_at>? AND u.active=1 AND u.auth_version=s.auth_version').get(hash,user,this.clock()))throw new DocumentError('SESSION_REQUIRED');}
+ private actor(user:string,hash:string){if(authenticateSessionHash(this.db,hash,this.clock())?.userId!==user)throw new DocumentError('SESSION_REQUIRED');}
  private document(user:string,id:string){if(!this.docs.processingStatus(user,id))throw new DocumentError('NOT_FOUND');if(!this.access.allows(user,id,'write'))throw new DocumentError('ACCESS_DENIED');return providerOriginContext(this.db,id);}
  private ticket(row:TicketRow):SyncActionTicket{return {requestId:row.id,documentId:row.document_id,action:row.kind,state:row.state,errorCode:row.error_code===null?null:publicCodes.includes(row.error_code)?row.error_code:'PROVIDER_UNAVAILABLE'};}
  status(user:string,documentId:string,requestId:string):SyncActionTicket{return readTransaction(this.db,()=>{if(!this.docs.processingStatus(user,documentId))throw new DocumentError('NOT_FOUND');if(!uuid(requestId))throw new DocumentError('INVALID_REQUEST');const row=this.db.prepare('SELECT id,document_id,kind,state,error_code FROM provider_sync_actions WHERE id=? AND document_id=?').get(requestId,documentId) as TicketRow|undefined;if(!row)throw new DocumentError('NOT_FOUND');return this.ticket(row);});}

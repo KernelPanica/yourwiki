@@ -1,3 +1,4 @@
+import {bindShellMenu} from './sdk/shell-ui.js';
 import {motionEnabled} from './motion.ts';
 
 /** Animate only the trusted inline Wiki book; external product images stay untouched. */
@@ -54,20 +55,7 @@ export function installSiteSwitcher(){
   image.addEventListener('error',fallback);if(image.complete&&image.naturalWidth===0)fallback();
  }
  installLogoMotion(switcher);
- const items=()=>[...switcher.querySelectorAll<HTMLAnchorElement>('.appswitch-item')];
- const close=(focus:boolean)=>{if(!switcher.open)return;switcher.open=false;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();};
- switcher.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(switcher.open)));
- trigger.setAttribute('aria-expanded',String(switcher.open));
- document.addEventListener('click',e=>{if(!switcher.contains(e.target as Node))close(false);});
- document.addEventListener('focusin',e=>{if(!switcher.contains(e.target as Node))close(false);});
- switcher.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&switcher.open){e.preventDefault();e.stopPropagation();close(true);return;}
-  if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
-  const list=items();if(!list.length)return;e.preventDefault();switcher.open=true;trigger.setAttribute('aria-expanded','true');
-  const at=list.indexOf(document.activeElement as HTMLAnchorElement);
-  const next=e.key==='Home'?0:e.key==='End'?list.length-1:e.key==='ArrowDown'?(at+1)%list.length:at<=0?list.length-1:at-1;
-  list[next]!.focus();
- });
+ bindShellMenu(switcher);
  const language=()=>{
   const ru=document.documentElement.lang.toLowerCase().startsWith('ru');
   document.querySelector('.appbar')?.setAttribute('aria-label',ru?'Сайты YourSpace':'YourSpace sites');

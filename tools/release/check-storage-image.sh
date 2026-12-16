@@ -20,9 +20,8 @@ if (p.driveTransport==="rclone") {
  assert.deepEqual(names,["drive","local"]);
 }
 if (fs.existsSync("/opt/yourwiki-network")) {
- const packages=JSON.parse(execFileSync("/opt/yourwiki-network/bin/python",["-I","-c","import json,importlib.util; print(json.dumps({n:bool(importlib.util.find_spec(n)) for n in [\"paramiko\",\"smbclient\"]}))"],{encoding:"utf8"}));
- assert.equal(packages.paramiko,p.providers.includes("sftp"));
- assert.equal(packages.smbclient,p.providers.includes("smb"));
+ const protocols=JSON.parse(execFileSync("/opt/yourwiki-network/transport",["--protocols"],{encoding:"utf8"}));
+ assert.deepEqual(protocols,p.providers.filter(name=>["sftp","smb"].includes(name)).sort());
 }
 await import("./apps/server/src/configured-app.ts");
 console.log(JSON.stringify({profile:p,appearance:a}));

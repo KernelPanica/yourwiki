@@ -1,0 +1,5 @@
+.provider-operation-timeline { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.provider-operation-timeline h3 { margin: 0 0 8px; font-size: 14px; }
+.provider-operation-timeline ol { display: grid; gap: 12px; margin: 8px 0 0; padding-inline-start: 20px; }
+.provider-operation-timeline li { padding-inline-start: 4px; overflow-wrap: anywhere; }
+.provider-operation-timeline time { display: block; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

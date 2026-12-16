@@ -1,0 +1,11 @@
+import {readFile, writeFile, rm} from 'node:fs/promises';
+import {resolve, join} from 'node:path';
+const args=process.argv.slice(2), option=(key,fallback)=>{const at=args.indexOf(key);return at<0?fallback:args[at+1];};
+const root=resolve(option('--root',process.cwd())),type=option('--type','integrated');
+if(!['integrated','redis'].includes(type))throw Error('YWS_SESSION_TYPE must be integrated or redis');
+const auth=join(root,'apps/server/src/auth');
+await readFile(join(auth,'session-stores',type+'.ts'));
+await writeFile(join(auth,'installed-session-store.ts'),`export {sessionType,sessionStore} from './session-stores/${type}.ts';\n`);
+for(const other of ['integrated','redis'].filter(value=>value!==type))await rm(join(auth,'session-stores',other+'.ts'),{force:true});
+if(type!=='redis')await rm(join(auth,'session-stores/redis-worker.mjs'),{force:true});
+await writeFile(join(root,'installation-sessions.json'),JSON.stringify({type})+'\n');

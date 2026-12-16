@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { stat } from 'node:fs/promises';
-import { openDatabase } from '../database.ts';
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 import { BlobStore } from '../storage/blobs.ts';
 import { PreviewWorker } from './preview-worker.ts';
 
@@ -11,8 +11,8 @@ if (![2,4].includes(args.length) || !args.slice(0,2).every(isAbsolute) || (args.
   process.exitCode = 1;
 } else {
   try {
-    if (!(await stat(args[0])).isFile() || !(await stat(args[1])).isDirectory()) throw new Error('Missing initialized workspace');
-    const db = openDatabase(args[0]);
+    if (!(await stat(args[1])).isDirectory()) throw new Error('Missing initialized workspace');
+    const db = openWorkspaceDatabase(args[0]);
     try {
       const store = await BlobStore.open(args[1]);
       const controller = new AbortController();

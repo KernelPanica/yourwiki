@@ -1,3 +1,4 @@
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 import {createHash} from 'node:crypto';
 import {RcloneRecovery,probeRclone} from './recovery.ts';
 /** Starts each authorized Drive mount before application readiness. Watches OAuth changes. */
@@ -7,14 +8,14 @@ import {readFileSync} from 'node:fs';
 import {join,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {openDatabase} from '../database.ts';
+
 import {loadSecretCodec} from '../providers/secret-key.ts';
 import {SecretConfigs} from '../providers/secret-config.ts';
 import {assertRcloneMounted} from '../providers/rclone-mount-guard.ts';
 const [workspace,settingsPath]=process.argv.slice(2);if(!workspace||!settingsPath||!isAbsolute(workspace))throw Error('Explicit workspace/settings required');
 const settings=JSON.parse(await readFile(settingsPath,'utf8')) as {toolsDir:string;runtimeDir:string;dataDir:string};
 if(!Object.values(settings).every(isAbsolute))throw Error('Absolute rclone paths required');
-const db=openDatabase(join(workspace,'database.sqlite3')),codec=await loadSecretCodec(join(workspace,'encryption.key')),secrets=new SecretConfigs(codec),controller=new AbortController(),children=new Map<string,ReturnType<typeof spawn>>(),roots=new Map<string,string>();
+const db=openWorkspaceDatabase(join(workspace,'database.sqlite3')),codec=await loadSecretCodec(join(workspace,'encryption.key')),secrets=new SecretConfigs(codec),controller=new AbortController(),children=new Map<string,ReturnType<typeof spawn>>(),roots=new Map<string,string>();
 async function stopChild(child:ReturnType<typeof spawn>){if(child.exitCode!==null||child.signalCode!==null)return;await new Promise<void>(resolve=>{const timer=setTimeout(()=>child.kill('SIGKILL'),15000);timer.unref();child.once('exit',()=>{clearTimeout(timer);resolve();});child.kill('SIGTERM');});}
 for(const name of ['SIGTERM','SIGINT'] as const)process.once(name,()=>controller.abort());
 const recovery=new RcloneRecovery(db);

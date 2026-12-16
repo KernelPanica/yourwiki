@@ -1,6 +1,7 @@
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 import {lstat,readFile,unlink} from 'node:fs/promises';
 import {join} from 'node:path';
-import {openDatabase,transaction} from '../database.ts';
+import {databaseEngine,transaction} from '../database.ts';
 import {BlobStore} from '../storage/blobs.ts';
 import {syncDirectory,workspacePaths} from '../release/workspace.ts';
 
@@ -17,12 +18,12 @@ const retained=['provider_source_bindings','history_previews','office_sessions',
  */
 export async function purgeOfflineWorkspace(workspace:string){
  const paths=workspacePaths(workspace);
- for(const path of [workspace,paths.databasePath,paths.storagePath,join(paths.storagePath,'blobs')]){const info=await lstat(path);if(info.isSymbolicLink())throw new Error('UNSAFE_WORKSPACE_ENTRY');}
- const db=openDatabase(paths.databasePath),store=await BlobStore.open(paths.storagePath);
+ for(const path of [workspace,...(databaseEngine()==='sqlite'?[paths.databasePath]:[]),paths.storagePath,join(paths.storagePath,'blobs')]){const info=await lstat(path);if(info.isSymbolicLink())throw new Error('UNSAFE_WORKSPACE_ENTRY');}
+ const db=openWorkspaceDatabase(paths.databasePath),store=await BlobStore.open(paths.storagePath);
  const cleaned:string[]=[];
  let completed=0,blocked=0,deletedBlobs=0,preservedBlobs=0;
- const tables=new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[]).map(r=>r.name));
- const columns=(table:string)=>(db.prepare(`PRAGMA table_info(${quote(table)})`).all() as {name:string;type:string}[]);
+ const tables=new Set((db.prepare(databaseEngine()==='postgres'?"SELECT table_name AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'":"SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[]).map(r=>r.name));
+ const columns=(table:string)=>(databaseEngine()==='postgres'?db.prepare("SELECT column_name AS name,data_type AS type FROM information_schema.columns WHERE table_schema='public' AND table_name=?").all(table):db.prepare(`PRAGMA table_info(${quote(table)})`).all()) as {name:string;type:string}[];
  const collectRow=(row:Record<string,unknown>,into:Set<string>)=>{for(const [key,value] of Object.entries(row))if(/digest$/.test(key)&&typeof value==='string'&&digestPattern.test(value))into.add(value);};
  const manifestDigests=async(digest:string,into:Set<string>)=>{
   const path=await store.localFile(digest),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink()||info.size>16*1024**2)throw new Error('INVALID_PREVIEW_MANIFEST');
@@ -68,7 +69,7 @@ export async function purgeOfflineWorkspace(workspace:string){
    db.prepare('DELETE FROM resource_purge_blobs WHERE digest=?').run(digest);
   }
   for(const id of cleaned)db.prepare("UPDATE resource_purge_cleanup SET state='complete',completed_at=? WHERE resource_id=?").run(Date.now(),id);
-  if((db.pragma('foreign_key_check') as unknown[]).length)throw new Error('PURGE_REFERENCE_INTEGRITY');
+  if(databaseEngine()==='sqlite'&&(db.pragma('foreign_key_check') as unknown[]).length)throw new Error('PURGE_REFERENCE_INTEGRITY');
   return {completed,blocked,deletedBlobs,preservedBlobs};
  }finally{db.close();}
 }

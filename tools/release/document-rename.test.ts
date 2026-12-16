@@ -1,3 +1,4 @@
+import {PreviewWorker} from '../../apps/server/src/worker/preview-worker.ts';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -33,7 +34,7 @@ test('rename requires write permission and preserves stable Wiki links, source b
   const id = created.documentId, route = '/api/documents/' + id;
   db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run(
     JSON.stringify({reader: {read:true}, writer:{read:true,write:true}, stranger:{read:false}}),id);
-  db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(id);
+  assert.equal(await new PreviewWorker(db,storage).runOnce(),'published',JSON.stringify(db.prepare('SELECT kind,error_code FROM jobs').all()));
   db.exec("INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES('source','local','Source','synthetic',1,1)");
   db.prepare(`INSERT INTO provider_source_bindings(document_id,connection_id,reference,fingerprint,confirmed_revision,created_at)
     VALUES(?, 'source', 'source-doc-id', 'unchanged', 1, 1)`).run(id);
@@ -75,4 +76,8 @@ test('rename requires write permission and preserves stable Wiki links, source b
   assert.equal(restored.statusCode,200,restored.body);
   assert.equal((await get()).json().title,'After.md');
   assert.equal((await get()).json().id,id);
+  const download=await app.inject({url:route+'/content',headers:{...headers.reader,range:'bytes=0-8'}});
+  assert.equal(download.statusCode,206);
+  assert.equal(download.body,'Synthetic');
+
 });

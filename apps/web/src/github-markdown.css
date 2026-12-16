@@ -1,1 +1,27 @@
 @import '@yourworkspace/markdown-editor/styles.css';
+
+.markdown-workspace .md-compact {
+  --color-primary: var(--accent);
+  --color-on-primary: var(--on-accent);
+  --color-surface-raised: var(--surface);
+  --color-text: var(--text);
+  --color-surface-subtle: var(--surface-inset);
+  --border: var(--control-line);
+  --panel: var(--surface);
+}
+.markdown-workspace .md-compact .github-md-source .cm-editor {
+  min-height: min(45dvh, 26rem);
+  max-height: 60dvh;
+}
+.markdown-workspace .md-compact .github-md-source .cm-content { min-height: min(45dvh, 26rem); }
+.markdown-workspace .md-compact .github-md-panes .markdown-preview {max-height:60dvh}
+.markdown-workspace .md-compact .md-compact-menu {max-width:100%}
+@media (max-width: 650px) {
+  .markdown-workspace .md-compact .github-md-split .cm-editor,
+  .markdown-workspace .md-compact .github-md-split .cm-content {min-height: 24dvh; max-height: 30dvh}
+  .markdown-workspace .md-compact .github-md-split .markdown-preview {max-height: 25dvh}
+}
+.markdown-workspace .md-compact .cm-scroller {overflow:auto}
+.markdown-workspace .md-compact .github-md-split > * {min-width:0}
+.markdown-workspace .md-compact .md-compact-bar {border-top:1px solid var(--line);padding-block:6px}
+.markdown-workspace .md-compact .md-compact-menu {border:1px solid var(--control-line)}

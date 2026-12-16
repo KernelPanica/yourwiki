@@ -75,7 +75,7 @@ export function queueGoogleStorageExport(db:Database,id:string,_actor:string){
  write('providers/credential-vault.ts',vault);
  write('providers/worker-main.ts',`import {isAbsolute} from 'node:path';
 import {stat} from 'node:fs/promises';
-import {openDatabase} from '../database.ts';
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 import {BlobStore} from '../storage/blobs.ts';
 import {loadSecretCodec} from './secret-key.ts';
 import {SecretConfigs} from './secret-config.ts';
@@ -88,9 +88,9 @@ import {createProviderResolvers} from './provider-resolvers.ts';
 const args=process.argv.slice(2);
 if(args.length!==3||!args.every(isAbsolute)){console.error('Expected database, storage and secret key paths');process.exitCode=1;}
 else try{
- if(!(await stat(args[0])).isFile()||!(await stat(args[1])).isDirectory())throw Error('Missing initialized workspace');
+ if(!(await stat(args[1])).isDirectory())throw Error('Missing initialized workspace');
  const codec=await loadSecretCodec(args[2]);
- try{const db=openDatabase(args[0]);try{
+ try{const db=openWorkspaceDatabase(args[0]);try{
   const store=await BlobStore.open(args[1]),vault=new CredentialVault(db,new SecretConfigs(codec)),controller=new AbortController(),stop=()=>controller.abort();
   process.once('SIGINT',stop);process.once('SIGTERM',stop);
   try{const resolve=createProviderResolvers(vault),loop=new ProviderLoop(new IngressScheduler(db),new DeliveryWorker(db,store,vault,resolve.outgoing),new IngressWorker(db,store,vault,resolve.incoming));await loop.run(controller.signal);}
@@ -101,7 +101,7 @@ else try{
  removed.push(...specializeRclone(root));
  for(const path of walk(root)){
   const p=relative(root,path).replaceAll('\\','/');
-  if((p.startsWith('providers/google-')&&!p.endsWith('-schema.ts'))||p.startsWith('providers/rclone-')||p.startsWith('rclone/')&&!p.endsWith('-schema.ts')&&!p.endsWith('/cutover-policy.ts')||['storage/rclone-originals.ts','storage/rclone-reference.ts','storage/originals-main.ts','storage/original-cache-worker.ts'].includes(p)){
+  if((p.startsWith('providers/google-')&&!p.endsWith('-schema.ts'))||p.startsWith('providers/rclone-')||p.startsWith('rclone/')&&!p.endsWith('-schema.ts')&&!p.endsWith('/legacy-visibility.ts')||['storage/rclone-originals.ts','storage/rclone-reference.ts','storage/originals-main.ts','storage/original-cache-worker.ts'].includes(p)){
    rmSync(path);removed.push(p);
   }
  }
@@ -111,8 +111,6 @@ else try{
 function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):[join(dir,e.name)]);}
 function specializeRclone(root){
  const read=p=>readFileSync(join(root,p),'utf8'),write=(p,s)=>writeFileSync(join(root,p),s),removed=[];
- const cutoverPath='rclone/cutover-policy.ts';
- if(existsSync(join(root,cutoverPath))){let cutover=read(cutoverPath);const boundary=cutover.indexOf('/** Trusted CLI boundary;');if(boundary>=0)cutover=cutover.slice(0,boundary);cutover=cutover.replace("import {transaction,type Database} from '../database.ts';","import type {Database} from '../database.ts';").replace("import {ProviderError} from '../providers/adapter.ts';\n",'');write(cutoverPath,cutover);}
 
  // Never reinterpret an external-originals workspace as an ordinary local store.
  let blobs=read('storage/blobs.ts');const dynamic=blobs.indexOf("      const {RcloneOriginalStore,originalResolver}=await import('./rclone-originals.ts');");
@@ -127,7 +125,7 @@ export class OfficeSourceGuard {constructor(..._args:unknown[]){} async check(..
 
  for(const path of files(root)){
   const p=relative(root,path).replaceAll('\\','/');
-  if(p.startsWith('providers/rclone-')||p.startsWith('rclone/')&&!p.endsWith('-schema.ts')&&!p.endsWith('/cutover-policy.ts')||['storage/rclone-originals.ts','storage/rclone-reference.ts','storage/originals-main.ts','storage/original-cache-worker.ts'].includes(p)){rmSync(path);removed.push(p);}
+  if(p.startsWith('providers/rclone-')||p.startsWith('rclone/')&&!p.endsWith('-schema.ts')&&!p.endsWith('/legacy-visibility.ts')||['storage/rclone-originals.ts','storage/rclone-reference.ts','storage/originals-main.ts','storage/original-cache-worker.ts'].includes(p)){rmSync(path);removed.push(p);}
  }
  return removed;
 }

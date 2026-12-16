@@ -1,16 +1,18 @@
+import {databaseEngine} from '../database.ts';
+import {openBoundExistingDatabase} from '../workspace-binding.ts';
 import {Readable} from 'node:stream';
 import {createReadStream,lstatSync,unlinkSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {lstat,unlink,open,mkdir,rename,rm} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
-import Sqlite from 'better-sqlite3';
+import {type Database} from '../database.ts';
 import {referencedSource,type RcloneReference} from './rclone-reference.ts';
 import {BlobStore,type ByteRange,type BlobRef} from './blobs.ts';
 import {RcloneClient,rcloneFingerprint,rcloneNativeFormat,rclonePath,type RcloneEntry} from '../rclone/client.ts';
 export type OriginalSource=BlobRef&{path:string;md5:string;commitEviction?:(remove:()=>number)=>number;canEvict?:()=>boolean;prepare?:()=>Promise<void>;check:()=>Promise<void>};
 export type OriginalResolver=(digest:string)=>Promise<OriginalSource|null>;
 function digest(value:string){if(!/^[a-f0-9]{64}$/.test(value))throw Error('Invalid blob digest');}
-export const protectedPayload=(database:Sqlite.Database,value:string)=>Boolean(database.prepare("SELECT 1 FROM recovery_copies WHERE digest=? UNION ALL SELECT 1 FROM content_attachments WHERE digest=? UNION ALL SELECT 1 FROM pdf_layer_versions WHERE digest=? UNION ALL SELECT 1 FROM history_entries WHERE digest=? UNION ALL SELECT 1 FROM save_operations WHERE digest=? AND state='staged' UNION ALL SELECT 1 FROM documents d JOIN document_versions v ON v.document_id=d.id AND v.revision=d.local_revision LEFT JOIN provider_source_bindings b ON b.document_id=d.id LEFT JOIN provider_connections c ON c.id=b.connection_id WHERE v.digest=? AND (b.document_id IS NULL OR b.confirmed_revision<>v.revision OR (CASE WHEN json_valid(b.fingerprint) THEN json_extract(b.fingerprint,'$[0]') ELSE '' END)<>'rclone-drive-v1' OR c.enabled=0 AND d.format NOT IN ('docx','xlsx','pptx','doc','xls','ppt','odt','ods','odp') AND NOT EXISTS(SELECT 1 FROM rclone_external_payloads x WHERE x.digest=v.digest AND x.size=v.size)) LIMIT 1").get(value,value,value,value,value,value));
+export const protectedPayload=(database:Database,value:string)=>Boolean(database.prepare("SELECT 1 FROM recovery_copies WHERE digest=? UNION ALL SELECT 1 FROM content_attachments WHERE digest=? UNION ALL SELECT 1 FROM pdf_layer_versions WHERE digest=? UNION ALL SELECT 1 FROM history_entries WHERE digest=? UNION ALL SELECT 1 FROM save_operations WHERE digest=? AND state='staged' UNION ALL SELECT 1 FROM documents d JOIN document_versions v ON v.document_id=d.id AND v.revision=d.local_revision LEFT JOIN provider_source_bindings b ON b.document_id=d.id LEFT JOIN provider_connections c ON c.id=b.connection_id WHERE v.digest=? AND (b.document_id IS NULL OR b.confirmed_revision<>v.revision OR (CASE WHEN json_valid(b.fingerprint) THEN json_extract(b.fingerprint,'$[0]') ELSE '' END)<>'rclone-drive-v1' OR c.enabled=0 AND d.format NOT IN ('docx','xlsx','pptx','doc','xls','ppt','odt','ods','odp') AND NOT EXISTS(SELECT 1 FROM rclone_external_payloads x WHERE x.digest=v.digest AND x.size=v.size)) LIMIT 1").get(value,value,value,value,value,value));
 
 const currentSources=`SELECT v.digest,v.size,b.connection_id,b.reference,b.fingerprint,e.path,e.metadata,
  m.binary_path,m.config_path,m.mount_path,m.staging_path
@@ -24,14 +26,14 @@ export type SourceRow=BlobRef&{connection_id:string;reference:string;fingerprint
  * Native exports and unconfirmed edits stay in the local outbox until cutover. */
 export function originalResolver(databasePath:string,options:{checkRemote?:(row:SourceRow,client:RcloneClient)=>Promise<RcloneEntry>}={}):OriginalResolver{
  return async value=>{
-  digest(value);const db=new Sqlite(databasePath,{readonly:true,fileMustExist:true});let row:SourceRow|undefined;const directories=new Map<string,string>();
+  digest(value);const db=openBoundExistingDatabase(databasePath,{readonly:true});let row:SourceRow|undefined;const directories=new Map<string,string>();
   try{
    db.pragma('busy_timeout=5000');row=db.prepare(currentSources+' WHERE v.digest=? ORDER BY b.created_at DESC LIMIT 1').get(value) as SourceRow|undefined;
    if(row?.path.includes('/')){const parent=row.path.slice(0,row.path.lastIndexOf('/')),folder=db.prepare('SELECT reference,metadata FROM rclone_drive_entries WHERE connection_id=? AND path=?').get(row.connection_id,parent) as {reference:string;metadata:string}|undefined;
     if(folder){const metadata=JSON.parse(folder.metadata);if(metadata.IsDir===true&&metadata.ID===folder.reference&&/^[-\w]{1,256}$/.test(folder.reference))directories.set(parent,folder.reference);}
    }
   }finally{db.close();}
-  if(!row){const snapshot=new Sqlite(databasePath,{readonly:true,fileMustExist:true});let external:RcloneReference|undefined;
+  if(!row){const snapshot=openBoundExistingDatabase(databasePath,{readonly:true});let external:RcloneReference|undefined;
    try{external=snapshot.prepare(`SELECT x.*,m.binary_path,m.config_path,m.mount_path,m.staging_path FROM rclone_external_payloads x JOIN provider_connections c ON c.id=x.access_connection_id AND c.enabled=1 AND c.provider='google' JOIN rclone_drive_mounts m ON m.connection_id=c.id WHERE x.digest=?`).get(value) as RcloneReference|undefined;}finally{snapshot.close();}
    return external?referencedSource(databasePath,join(dirname(databasePath),'storage'),external):null;
   }
@@ -42,15 +44,15 @@ export function originalResolver(databasePath:string,options:{checkRemote?:(row:
   const check=async()=>{
    const current=options.checkRemote?await options.checkRemote(row!,client):await client.stat(row!.path,{check(){}});
    if(current.ID!==row!.reference||rcloneFingerprint(current)!==row!.fingerprint||current.Size!==row!.size)throw Error('PROVIDER_SOURCE_CHANGED');
-   const snapshot=new Sqlite(databasePath,{readonly:true,fileMustExist:true});
+   const snapshot=openBoundExistingDatabase(databasePath,{readonly:true});
    try{if(!snapshot.prepare(currentSources+' WHERE v.digest=? AND b.reference=? AND b.fingerprint=? AND e.path=? LIMIT 1').get(value,row!.reference,row!.fingerprint,row!.path))throw Error('PROVIDER_SOURCE_CHANGED');}finally{snapshot.close();}
   };
   const canEvict=()=>{
-   const snapshot=new Sqlite(databasePath,{readonly:true,fileMustExist:true});
+   const snapshot=openBoundExistingDatabase(databasePath,{readonly:true});
    try{return !protectedPayload(snapshot,value)&&(snapshot.prepare('SELECT history_enabled FROM app_state WHERE id=1').get() as {history_enabled:number}).history_enabled===0;}finally{snapshot.close();}
   };
   const commitEviction=(remove:()=>number)=>{
-   const database=new Sqlite(databasePath,{fileMustExist:true});database.pragma('busy_timeout=5000');database.pragma('synchronous=FULL');
+   const database=openBoundExistingDatabase(databasePath,{});database.pragma('busy_timeout=5000');if(databaseEngine()==='sqlite')database.pragma('synchronous=FULL');
    try{
     database.prepare('INSERT INTO rclone_remote_payloads(digest,size,connection_id,reference,fingerprint,evicted_at) VALUES(?,?,?,?,?,?) ON CONFLICT(digest) DO UPDATE SET connection_id=excluded.connection_id,reference=excluded.reference,fingerprint=excluded.fingerprint,evicted_at=excluded.evicted_at').run(value,row!.size,row!.connection_id,row!.reference,row!.fingerprint,Date.now());
     return database.transaction(()=>{
@@ -114,11 +116,11 @@ export class RcloneOriginalStore extends BlobStore{
  }
 }
 /** Snapshot metadata only. Per-file deletion still revalidates remote and local identity. */
-export function originalDigests(databasePath:string):string[]{
- const db=new Sqlite(databasePath,{readonly:true,fileMustExist:true});try{return (db.prepare('SELECT DISTINCT digest FROM ('+currentSources+')').all() as {digest:string}[]).map(r=>r.digest);}finally{db.close();}
+export function originalDigests(databasePath:string,observedOnly=false):string[]{
+ const db=openBoundExistingDatabase(databasePath,{readonly:true});try{return (db.prepare('SELECT DISTINCT digest FROM ('+currentSources+(observedOnly?' WHERE e.seen_at>0':'')+')').all() as {digest:string}[]).map(r=>r.digest);}finally{db.close();}
 }
 
-export function originalMetadataReferences(db:Sqlite.Database):Map<string,number>{
+export function originalMetadataReferences(db:Database):Map<string,number>{
  const result=new Map<string,number>();
  for(const row of db.prepare('SELECT digest,size FROM rclone_external_payloads').iterate() as Iterable<BlobRef>)result.set(row.digest,row.size);
  for(const row of db.prepare(currentSources).iterate() as Iterable<SourceRow>){

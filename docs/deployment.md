@@ -1,5 +1,7 @@
 # Deployment and operations
 
+> Historical guide for the retired Django server. Use the [current installation and backup instructions](../README.md) for a Node.js deployment.
+
 ## Reverse proxy
 
 The application and one-time installer bind port 8000 inside the container. Compose publishes it on host loopback port 3000. Set `YOURWIKI_PORT` for a different host port. The setup and application services must not run simultaneously because they share this port.

@@ -46,3 +46,34 @@
 details.onboarding-process > summary {
   cursor: pointer;
 }
+
+/* Only the settings form, not the inline guide on a document. */
+.settings-panels section.onboarding-process {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  min-width: 0;
+}
+.settings-panels section.onboarding-process h2,
+.settings-panels section.onboarding-process form,
+.settings-panels section.onboarding-process .onboarding-actions {
+  margin: 0;
+}
+.settings-panels section.onboarding-process form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-panels section.onboarding-process label { min-width: 0; font-weight: 600; }
+.settings-panels section.onboarding-process :is(textarea, select, input) {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+.settings-panels section.onboarding-process textarea { min-height: 7rem; resize: vertical; }
+.settings-panels section.onboarding-process .onboarding-actions button { white-space: normal; }
+@container (min-width: 36rem) {
+  .settings-panels section.onboarding-process form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-panels section.onboarding-process form > :not(label:has(textarea)) { grid-column: 1 / -1; }
+}

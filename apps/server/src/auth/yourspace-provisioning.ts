@@ -33,5 +33,5 @@ export function syncYourspaceGoogle(db:Database,issuer:string,subject:string,use
   db.prepare('INSERT INTO provider_google_identities(user_id,subject,email,verified_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET subject=excluded.subject,email=excluded.email,verified_at=excluded.verified_at,active=1,revision=revision+1').run(userId,google.subject,google.email,Date.now());
   db.exec('UPDATE app_state SET acl_epoch=acl_epoch+1 WHERE id=1');
  }
- db.prepare('INSERT INTO yourspace_google_bindings(issuer,subject,user_id,google_subject) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET issuer=excluded.issuer,subject=excluded.subject,google_subject=excluded.google_subject').run(issuer,subject,userId,google.subject);
+ if(managed?.google_subject!==google.subject)db.prepare('INSERT INTO yourspace_google_bindings(issuer,subject,user_id,google_subject) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET issuer=excluded.issuer,subject=excluded.subject,google_subject=excluded.google_subject').run(issuer,subject,userId,google.subject);
 }

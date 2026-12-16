@@ -552,7 +552,7 @@ if [ "$install_document_fonts" -eq 1 ]; then
  done
  docker_cmd compose -f compose.yaml run --rm --no-deps --user 0:0 \
   -v "$font_directory:/fonts" -v "$active_font_directory:/active-fonts" \
-  --entrypoint python3 setup /app/docker/install_document_fonts.py --accept-eula \
+  --entrypoint node setup /app/docker/install_document_fonts.mjs --accept-eula \
   --directory /fonts --active-directory /active-fonts
  printf '%s\n' '[OK] Private document fonts installed. Save active documents before restarting Collabora to load newly installed fonts.'
 fi

@@ -1,0 +1,24 @@
+# Optional infrastructure. Select profiles independently; host-published ports are unnecessary.
+services:
+  postgres:
+    profiles: [postgres]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: yourwiki
+      POSTGRES_USER: yourwiki
+      POSTGRES_PASSWORD: ${YOURWIKI_POSTGRES_PASSWORD:-}
+    volumes: [yourwiki-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, yourwiki, -d, yourwiki]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    profiles: [redis]
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - yourwiki-redis:/data
+volumes:
+  yourwiki-redis:
+  yourwiki-postgres:

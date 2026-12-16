@@ -1,13 +1,11 @@
+import {waitForGoogle,discardGoogleResponse} from './google-wait.ts';
 import {googleJson} from './google-json.ts';
 import type {GoogleAuthorization} from './credential-vault.ts';
 import {ProviderError,type ProviderCheck} from './adapter.ts';
 type Options={fetch?:typeof fetch;timeoutMs?:number};
 class AuthorityFailure{cause:unknown;constructor(cause:unknown){this.cause=cause;}}
 function unavailable(){return new ProviderError('PROVIDER_UNAVAILABLE');}
-function interrupt<T>(work:Promise<T>,signal:AbortSignal):Promise<T>{
- if(signal.aborted){void work.catch(()=>{});return Promise.reject(unavailable());}
- return new Promise((resolve,reject)=>{const abort=()=>{signal.removeEventListener('abort',abort);reject(unavailable());};signal.addEventListener('abort',abort,{once:true});work.then(value=>{signal.removeEventListener('abort',abort);resolve(value);},error=>{signal.removeEventListener('abort',abort);reject(error);});});
-}
+
 export function googleFileId(id:unknown):string{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,256}$/.test(id))throw new ProviderError('PROVIDER_INVALID_REFERENCE');return id;}
 /** Fixed-origin metadata/permissions GETs only. Source bytes and provider writes use separate protocols. */
 export class GoogleReadHttp{
@@ -33,10 +31,10 @@ export class GoogleReadHttp{
  private async read(path:string,query:URLSearchParams,options:ProviderCheck,allowMissing=false):Promise<Record<string,unknown>|null>{
   if(this.closed||options.signal?.aborted)throw new ProviderError('PROVIDER_CANCELLED');if(this.active.size>=8)throw unavailable();
   const controller=new AbortController();let done!:()=>void;this.active.set(controller,new Promise<void>(resolve=>done=resolve));const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();const timer=setTimeout(abort,this.timeoutMs);
-  const check=async()=>{if(controller.signal.aborted)throw unavailable();try{await interrupt(Promise.resolve().then(()=>options.check()),controller.signal);}catch(error){if(controller.signal.aborted)throw unavailable();throw new AuthorityFailure(error);}if(controller.signal.aborted)throw unavailable();};
+  const check=async()=>{if(controller.signal.aborted)throw unavailable();try{await waitForGoogle(Promise.resolve().then(()=>{if(controller.signal.aborted)throw unavailable();return options.check();}),controller.signal);}catch(error){if(controller.signal.aborted)throw unavailable();throw new AuthorityFailure(error);}if(controller.signal.aborted)throw unavailable();};
   try{for(let attempt=0;attempt<2;attempt++){
-    await check();const token=await interrupt(this.auth.access({signal:controller.signal,check}),controller.signal);await check();if(typeof token!=='string'||token.length<1||token.length>65536||/[^\x21-\x7e]/.test(token))throw new ProviderError('PROVIDER_CONFIG_CHANGED');
-    const response=await interrupt(this.request('https://www.googleapis.com/drive/v3/'+path+'?'+query.toString(),{method:'GET',redirect:'manual',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{accept:'application/json',authorization:'Bearer '+token}}).then(response=>{if(controller.signal.aborted){void response.body?.cancel().catch(()=>{});throw unavailable();}return response;}),controller.signal);
+    await check();const token=await waitForGoogle(this.auth.access({signal:controller.signal,check}),controller.signal);await check();if(typeof token!=='string'||token.length<1||token.length>65536||/[^\x21-\x7e]/.test(token))throw new ProviderError('PROVIDER_CONFIG_CHANGED');
+    const response=await waitForGoogle(this.request('https://www.googleapis.com/drive/v3/'+path+'?'+query.toString(),{method:'GET',redirect:'manual',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,headers:{accept:'application/json',authorization:'Bearer '+token}}),controller.signal,{discard:discardGoogleResponse});
     // Even an early authorization failure must cancel the body without leaking its JSON.
     try{await check();}catch(error){void response.body?.cancel().catch(()=>{});throw error;}
     if(response.status===401){void response.body?.cancel().catch(()=>{});this.auth.invalidate(token);if(attempt===0)continue;throw new ProviderError('PROVIDER_CONFIG_CHANGED');}

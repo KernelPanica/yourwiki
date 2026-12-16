@@ -18,19 +18,18 @@ try {
   const optional = {
     'github-adapter.ts':'github', 'onedrive-adapter.ts':'onedrive',
     'local-adapter.ts':'local','local-storage.ts':'local','local-paths.ts':'local',
-    'network_smb.py':'smb','network_sftp.py':'sftp',
   };
   const network = has('smb') || has('sftp');
   await cp(source,target,{recursive:true,filter(path) {
     const name=relative(source,path);
-    if (name.includes('__pycache__') || name.endsWith('.pyc')) return false;
+    if (name.includes('__pycache__') || name.endsWith('.pyc') || name.endsWith('.py')) return false;
     // The historical bridge fixtures only work with both a local mount and a Drive mount.
     if (['rclone/provision-main.ts','rclone/bridge-main.ts'].includes(name)) return has('local') && transport === 'rclone';
     if (name.startsWith('providers/drivers/')) return has(name.slice('providers/drivers/'.length).replace(/\.ts$/, ''));
     if (!name.startsWith('providers/')) return true;
     const file = name.slice('providers/'.length);
     if (optional[file]) return has(optional[file]);
-    if (['network-adapter.ts','network-transport.py','network_common.py'].includes(file)) return network;
+    if (['network-adapter.ts'].includes(file)) return network;
     return true;
   }});
   const providerDir = join(target,'providers');

@@ -1,3 +1,4 @@
+import './sdk/session-heartbeat.css';
 import '@yourworkspace/tokens/styles.css';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
@@ -9,5 +10,7 @@ import './terminal-theme.css';
 import './site-switcher.css';
 import './scrollbars.css';
 import {installSiteSwitcher} from './site-switcher.ts';
+import {restoreAccent} from '@yourworkspace/tokens/accent';
+restoreAccent('yourwiki');
 installSiteSwitcher();
 createRoot(document.getElementById('root')!).render(<App/>);

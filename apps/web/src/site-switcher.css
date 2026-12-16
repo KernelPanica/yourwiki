@@ -37,3 +37,39 @@
 
 /* Compatibility with an already built Wiki client during a scoped rollout. */
 .with-appbar #root .skip{display:none}
+
+/* Map the shared account controls to this product's surface tokens. */
+.header-account{--panel-solid:var(--surface-raised);--hover:var(--accent-wash);--accent-soft:var(--accent-wash);--shadow-lg:var(--shadow-float)}
+:root .header-account .shell-profile-panel{width:264px;max-width:calc(100vw - 24px);z-index:60}
+:root .header-account .shell-profile-item{min-height:44px;padding:10px 12px;border:0;background:transparent;box-shadow:none;color:var(--text);border-radius:8px;white-space:normal}
+:root .header-account .shell-profile-item:hover{background:var(--accent-wash)}
+:root .header-account .shell-profile-trigger{min-width:44px;min-height:44px;padding:4px}
+.file-editor-avatar>.shell-avatar{width:100%;height:100%;font-size:inherit}
+
+:root .header-account .shell-profile-panel {
+  top: calc(100% + 8px);
+  padding: 6px;
+  border-radius: 12px;
+}
+:root .header-account .shell-profile-name { padding: 8px 12px 0; font-size: 15px; }
+:root .header-account .shell-profile-subtitle {
+  margin-bottom: 4px;
+  padding: 2px 12px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+:root .header-account .shell-profile-panel .shell-profile-item {
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+:root .header-account .shell-profile-item svg { width: 18px; height: 18px; }
+:root .header-account .shell-profile-item:focus-visible { background: var(--accent-wash); }
+@media (pointer: coarse) {
+  :root .header-account .shell-profile-panel .shell-profile-item { min-height: 44px; }
+}

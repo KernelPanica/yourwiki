@@ -1,9 +1,10 @@
+import {openWorkspaceDatabase} from '../workspace-binding.ts';
 /** Operator-only idempotent provisioning. Uses existing central Google authorization. */
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {openDatabase} from '../database.ts';
+
 import {loadSecretCodec} from '../providers/secret-key.ts';
 import {SecretConfigs} from '../providers/secret-config.ts';
 import {GoogleAuthPool} from '../providers/google-auth-pool.ts';
@@ -15,7 +16,7 @@ import {BlobStore} from '../storage/blobs.ts';
 import {DocumentService} from '../documents.ts';
 import {bindExistingSource} from '../providers/source-bindings.ts';
 const [workspace,testRoot,mode]=process.argv.slice(2);if(!workspace||!testRoot||!['init','verify'].includes(mode))throw Error('Explicit provisioning mode required');
-const db=openDatabase(join(workspace,'database.sqlite3')),codec=await loadSecretCodec(join(workspace,'encryption.key')),configs=new SecretConfigs(codec),pool=new GoogleAuthPool(db,configs),admin=(db.prepare("SELECT id FROM users WHERE active=1 AND admin_role='giga' AND purged_at IS NULL ORDER BY username='admin' DESC,id LIMIT 1").get() as {id:string}).id;
+const db=openWorkspaceDatabase(join(workspace,'database.sqlite3')),codec=await loadSecretCodec(join(workspace,'encryption.key')),configs=new SecretConfigs(codec),pool=new GoogleAuthPool(db,configs),admin=(db.prepare("SELECT id FROM users WHERE active=1 AND admin_role='giga' AND purged_at IS NULL ORDER BY username='admin' DESC,id LIMIT 1").get() as {id:string}).id;
 let settings:any;const path=join(testRoot,'settings.json');try{settings=JSON.parse(await readFile(path,'utf8'));}catch{}
 const source=settings?.sourceConnectionId??(db.prepare("SELECT c.id FROM provider_connections c JOIN google_storage_mounts s ON s.connection_id=c.id WHERE c.provider='google' AND c.enabled=1 ORDER BY c.id LIMIT 1").get() as {id:string}).id,revision=(db.prepare('SELECT revision FROM provider_connections WHERE id=?').get(source) as {revision:number}).revision,scope={check(){}},http=new GoogleControlHttp({access:s=>pool.access(source,revision,s),invalidate:token=>pool.invalidate(source,revision,token)});
 try{

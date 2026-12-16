@@ -1,3 +1,4 @@
+import {enterBackgroundOperation} from './maintenance-runtime.ts';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { Readable } from 'node:stream';
 import type { Database } from './database.ts';
@@ -13,7 +14,8 @@ export function registerUploads(app: FastifyInstance, db: Database, store: BlobS
   const uploads = new ResumableUploads(db, store, options), origin = new URL(publicUrl).origin;
   let cleaning: Promise<void> | null = null;
   const cleanup = () => {
-    if (!cleaning) cleaning = uploads.cleanupExpired().catch(() => {}).finally(() => { cleaning = null; });
+    if(cleaning)return;const release=enterBackgroundOperation(db);if(!release)return;
+    cleaning = uploads.cleanupExpired().catch(() => {}).finally(() => { cleaning = null;release(); });
   };
   const interval = setInterval(cleanup, 60_000); interval.unref();
   app.addHook('onReady', async () => { cleanup(); });

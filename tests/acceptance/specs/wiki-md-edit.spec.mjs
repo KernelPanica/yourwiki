@@ -62,9 +62,15 @@ test('Markdown split preview and autosave survive reload', async ({browser}, tes
     await expect(page.getByText('Initial',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Edit',exact:true}).click();
     await expect(page.locator('.text-editor-toolbar [role=group]')).toHaveCount(0);
-    await expect(page.locator('.github-md-tabs [role=tab]')).toHaveCount(4);
-    const split = page.getByRole('tab',{name:/^(Split|Code \+ preview)$/});
-    if (await split.getAttribute('aria-selected') !== 'true') await split.click();
+    const tools=page.locator('.md-compact-bar');
+    await expect(tools).toBeVisible();
+    await expect(page.locator('.github-md-tabs')).toHaveCount(0);
+    const insert=tools.getByRole('button',{name:'Insert',exact:true});
+    await insert.click();
+    await expect(tools.getByText('Saved replies',{exact:true})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await tools.getByRole('button',{name:'View mode'}).click();
+    await tools.getByRole('button',{name:'Code + preview',exact:true}).click();
     const editor = page.getByRole('textbox',{name:'Markdown source'});
     await editor.fill(markdown);
     await saveStarted;
@@ -88,8 +94,14 @@ test('Markdown split preview and autosave survive reload', async ({browser}, tes
       const response=await context.request.get(origin+'/api/documents/'+id+'/text');
       return (await response.json()).source;
     },{timeout:10000}).toBe(updatedMarkdown);
+    const invalid=page.waitForEvent("filechooser");
+    await insert.click();
+    await tools.getByRole("button",{name:"Upload image"}).click();
+    await (await invalid).setFiles({name:"invalid.png",mimeType:"image/png",buffer:Buffer.from("not an image")});
+    await expect(page.getByRole("alert").filter({hasText:"Image format is not supported"})).toBeVisible();
     const fileChooser = page.waitForEvent('filechooser');
-    await page.getByRole('button',{name:'Image',exact:true}).click();
+    await insert.click();
+    await tools.getByRole('button',{name:'Upload image'}).click();
     await (await fileChooser).setFiles({
       name:'pixel.png', mimeType:'image/png',
       buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURf8AABniCTcAAAAHdElNRQfqDAMTFTSkL98jAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEyLTAzVDE5OjIxOjUyKzAwOjAwND2TGwAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMi0wM1QxOToyMTo1MiswMDowMEVgK6cAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMDNUMTk6MjE6NTIrMDA6MDASdQp4AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==','base64'),
@@ -98,7 +110,16 @@ test('Markdown split preview and autosave survive reload', async ({browser}, tes
     await expect(image).toBeVisible();
     await expect(image).toHaveJSProperty('naturalWidth',1);
     const imageUrl = await image.getAttribute('src');
-    const savedMarkdown = updatedMarkdown+'![pixel.png]('+imageUrl+')\n';
+    const file=page.waitForEvent('filechooser');
+    await insert.click();
+    await tools.getByRole('button',{name:'Attach file'}).click();
+    const bytes=Buffer.from('test attachment');
+    await (await file).setFiles({name:'notes.txt',mimeType:'text/plain',buffer:bytes});
+    const link=preview.getByRole('link',{name:'notes.txt'});
+    await expect(link).toBeVisible();
+    const fileUrl=await link.getAttribute('href');
+    expect(fileUrl).toMatch(/\/attachments\/[^/]+\/content$/);
+    const savedMarkdown=updatedMarkdown+'![pixel.png]('+imageUrl+')\n[notes.txt]('+fileUrl+')\n';
     await expect.poll(async()=>{
       const response=await context.request.get(origin+'/api/documents/'+id+'/text');
       return (await response.json()).source;
@@ -110,6 +131,11 @@ test('Markdown split preview and autosave survive reload', async ({browser}, tes
     await page.reload();
     await expect(page.getByText('underlined text')).toBeVisible();
     await expect(page.locator('.markdown-preview img[alt="pixel.png"]')).toBeVisible();
+    const restored=page.locator('.markdown-preview').getByRole('link',{name:'notes.txt'});
+    await expect(restored).toHaveAttribute('href',fileUrl);
+    const download=await context.request.get(new URL(fileUrl,origin).href);
+    expect(download.ok()).toBe(true);
+    expect(await download.body()).toEqual(bytes);
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:testInfo.outputPath('md-document-phone.png')});
