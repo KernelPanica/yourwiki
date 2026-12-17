@@ -63,13 +63,13 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   function visible(userId: string, id: string) {
     const document = service.getAvailable(userId, id);
     const storagePending=!!db.prepare("SELECT 1 FROM google_storage_exports WHERE document_id=? AND state!='confirmed'").get(id);
-    return document ? { ...document,breadcrumbs:documentBreadcrumbs(db,userId,id,access),...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format), ...(googleTrashConfigured&&db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id)?{googleTrash:true}:{}),write: !storagePending && access.allows(userId, id, 'write'), export: access.allows(userId, id, 'export') } } : null;
+    return document ? { ...document,breadcrumbs:documentBreadcrumbs(db,userId,id,access),...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format) && access.allowsSourceDelivery(userId,id), ...(googleTrashConfigured&&db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id)?{googleTrash:true}:{}),write: !storagePending && access.allows(userId, id, 'write'), export: access.allowsSourceDelivery(userId, id) } } : null;
   }
   app.get<{Querystring:{after?:string;limit?:string}}>('/api/recent', (request,reply)=>{
     const actor=identity(request,reply);if(!actor)return;
     const query=request.query;
     if(Object.keys(query).some(key=>!['after','limit'].includes(key))||query.after!==undefined&&typeof query.after!=='string'||query.limit!==undefined&&(typeof query.limit!=='string'||!/^[1-9][0-9]{0,2}$/.test(query.limit)))return reply.code(400).send(errorEnvelope('INVALID_REQUEST',request.id));
-    try{const page=recent.list(actor.userId,{after:query.after,limit:query.limit===undefined?undefined:Number(query.limit)});return {...page,items:page.items.map(document=>({...document,capabilities:{office:officeConfigured&&officeFormats.has(document.format),write:access.allows(actor.userId,document.id,'write'),export:access.allows(actor.userId,document.id,'export')}}))};}catch(error){return fail(error,request,reply);}
+    try{const page=recent.list(actor.userId,{after:query.after,limit:query.limit===undefined?undefined:Number(query.limit)});return {...page,items:page.items.map(document=>({...document,capabilities:{office:officeConfigured&&officeFormats.has(document.format)&&access.allowsSourceDelivery(actor.userId,document.id),write:access.allows(actor.userId,document.id,'write'),export:access.allowsSourceDelivery(actor.userId,document.id)}}))};}catch(error){return fail(error,request,reply);}
   });
   app.post<{Params:{id:string}}>('/api/documents/:id/visit',{schema:{params:idSchema}},(request,reply)=>{
     const actor=identity(request,reply,true);if(!actor)return;
@@ -116,13 +116,16 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   // A manifest receipt, not a caller-supplied digest, authorizes asset lookup.
   async function manifest(request: FastifyRequest, reply: FastifyReply, id: string, digest: string) {
     const actor = identity(request, reply); if (!actor) return null;
-    if (!/^[a-f0-9]{64}$/.test(digest) || !service.getPublished(actor.userId, id)
-      || !db.prepare('SELECT 1 FROM preview_manifests WHERE document_id=? AND manifest_digest=?').get(id, digest)) {
+    const source=/^[a-f0-9]{64}$/.test(digest)&&service.getPublished(actor.userId,id)
+      ? db.prepare('SELECT v.digest,v.size FROM preview_manifests p JOIN document_versions v ON v.document_id=p.document_id AND v.revision=p.revision WHERE p.document_id=? AND p.manifest_digest=?').get(id,digest) as {digest:string;size:number}|undefined
+      : undefined;
+    if (!source) {
       notFound(request, reply); return null;
     }
     const info = await store.stat(digest);
     if (info.size > 1024 * 1024) throw new Error('Invalid stored manifest size');
-    return JSON.parse((await buffer(await store.read(digest))).toString()) as PreviewManifest;
+    const value=JSON.parse((await buffer(await store.read(digest))).toString()) as PreviewManifest;
+    return {actor,source,value};
   }
   app.get<{ Params: { id: string } }>('/api/documents/:id/view', { schema: { params: idSchema } }, async (request, reply) => {
     try{const actor = identity(request, reply); if (!actor) return;
@@ -133,8 +136,9 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if(!document.manifestDigest)return {...timelineSeed(),document,manifest:{kind:'pending',primary:'',artifacts:[]},presentation:null,
       googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),
       sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id)};
-    const value = await manifest(request, reply, document.id, document.manifestDigest);
-    if (!value) return;
+    const receipt = await manifest(request, reply, document.id, document.manifestDigest);
+    if (!receipt) return;
+    const value=receipt.value;
     let presentation = null;
     if (value.kind === 'presentation') {
       const primary = value.artifacts.find(item => item.name === value.primary);
@@ -145,15 +149,18 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     return {...timelineSeed(), googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),document, manifest: value, presentation,sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id) };}catch(error){return fail(error,request,reply);}
   });
   app.get<{ Params: { id: string; digest: string } }>('/api/documents/:id/previews/:digest', async (request, reply) => {
-    const value = await manifest(request, reply, request.params.id, request.params.digest);
-    if (!value) return;
-    return value;
+    const receipt = await manifest(request, reply, request.params.id, request.params.digest);
+    if (!receipt) return;
+    return receipt.value;
   });
   app.get<{ Params: { id: string; digest: string; name: string } }>('/api/documents/:id/previews/:digest/assets/:name', async (request, reply) => {
-    const value = await manifest(request, reply, request.params.id, request.params.digest);
-    if (!value) return;
+    const receipt = await manifest(request, reply, request.params.id, request.params.digest);
+    if (!receipt) return;
+    const value=receipt.value;
     const asset = value.artifacts.find(item => item.name === request.params.name);
     if (!asset) return notFound(request, reply);
+    if(asset.digest===receipt.source.digest&&!access.allowsSourceDelivery(receipt.actor.userId,request.params.id))
+      return reply.code(403).send(errorEnvelope('ACCESS_DENIED',request.id));
     reply.header('content-security-policy', previewCsp);
     reply.header('cross-origin-resource-policy', 'same-origin');
     const range = byteRange(request.headers.range, asset.size);
@@ -166,7 +173,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   registerDocumentDownload(app,store,request=>authenticateSession(db,sessionCookie(request)),(userId,id)=>{
     const published=service.getPublished(userId,id);
     if (!published) return null;
-    if (!access.allows(userId,id,'export')) return 'denied';
+    if (!access.allowsSourceDelivery(userId,id)) return 'denied';
     const source=db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?')
       .get(id,published.revision) as {digest:string;size:number};
     return {...source,format:published.format};
@@ -185,7 +192,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
       ? db.prepare('SELECT digest,size FROM recovery_copies WHERE id=? AND document_id=? AND author_id=?').get(params.recoveryId, params.id, actor.userId)
       : db.prepare('SELECT digest,size FROM pdf_layer_versions WHERE document_id=? AND revision=?').get(params.id, params.revision)) as { digest: string; size: number } | undefined;
     if (!blob) return notFound(request, reply);
-    if (recovery && !access.allows(actor.userId, params.id, 'export')) return reply.code(403).send(errorEnvelope('ACCESS_DENIED', request.id));
+    if (!access.allowsSourceDelivery(actor.userId, params.id)) return reply.code(403).send(errorEnvelope('ACCESS_DENIED', request.id));
     const range = byteRange(request.headers.range, blob.size);
     reply.header('accept-ranges', 'bytes').header('cross-origin-resource-policy', 'same-origin');
     reply.header('content-security-policy', previewCsp);
