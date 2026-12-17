@@ -1,3 +1,4 @@
+import {setAccentAccount} from '@yourworkspace/tokens/accent';
 import {startSessionHeartbeat} from './sdk/session-heartbeat';
 import {wikiLoginStart} from './auth/login-return';
 import {applyThemePreference} from './preferences.ts';
@@ -184,7 +185,7 @@ export default function App() {
   const heartbeatRef=useRef<ReturnType<typeof startSessionHeartbeat>|null>(null);
   const heartbeatHost=useRef<HTMLDivElement>(null);
   const [authEpoch,setAuthEpoch]=useState(0);
-  useEffect(()=>{if(!authChannel)return;const changed=()=>{blockSession();setError(new ApiError('SESSION_REQUIRED'));if(hasUnsavedChanges()||hasActiveEditor()){setAuthPaused(true);return;}setAccount(undefined);setAuthEpoch(value=>value+1);};authChannel.addEventListener('message',changed);return()=>authChannel.removeEventListener('message',changed);},[]);
+  useEffect(()=>{if(!authChannel)return;const changed=()=>{setAccentAccount('yourwiki',null);blockSession();setError(new ApiError('SESSION_REQUIRED'));if(hasUnsavedChanges()||hasActiveEditor()){setAuthPaused(true);return;}setAccount(undefined);setAuthEpoch(value=>value+1);};authChannel.addEventListener('message',changed);return()=>authChannel.removeEventListener('message',changed);},[]);
   const [libraryVisited,setLibraryVisited]=useState(location.pathname==='/'),[recentVisited,setRecentVisited]=useState(location.pathname==='/recent');
   useEffect(()=>{const update=()=>{if(location.pathname==='/')setLibraryVisited(true);};window.addEventListener('popstate',update);return()=>window.removeEventListener('popstate',update);},[]);
   const [account,setAccount]=useState<Account|null|undefined>(undefined),[path,setPath]=useState(location.pathname==='/dashboard'?'/main':location.pathname),[error,setError]=useState<unknown>(null);
@@ -197,10 +198,12 @@ export default function App() {
     const generation=sessionSnapshot().generation,controller=new AbortController();
     void api<Account>('/api/account',{signal:controller.signal}).then(value=>{
       if(controller.signal.aborted)return;
+      setAccentAccount('yourwiki',value.user.yourspaceSubject??'local:'+value.user.id);
       resumeSession();setAuthPaused(false);setError(null);setAccount(value);
     }).catch(error=>{
       if(controller.signal.aborted||generation!==sessionSnapshot().generation||isAborted(error))return;
       if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){
+        setAccentAccount('yourwiki',null);
         setError(null);
         setAccount(null);
       }else setError(error);
@@ -239,7 +242,7 @@ export default function App() {
     heartbeatRef.current=heartbeat;
     return ()=>{heartbeat.stop();if(heartbeatRef.current===heartbeat)heartbeatRef.current=null;};
   },[account?.user.id,account?.csrf]);
-  function concludeSession(){blockSession();setAuthPaused(true);if(!hasUnsavedChanges()&&!hasActiveEditor())setAccount(null);}
+  function concludeSession(){setAccentAccount('yourwiki',null);blockSession();setAuthPaused(true);if(!hasUnsavedChanges()&&!hasActiveEditor())setAccount(null);}
   function sessionLost(){if(heartbeatRef.current)heartbeatRef.current.expire();else concludeSession();}
   function recoverSession(){
     if(hasUnsavedChanges()||hasActiveEditor()){
@@ -248,7 +251,7 @@ export default function App() {
     }
     void requestNavigation(()=>{setAccount(undefined);setAuthEpoch(value=>value+1);});
   }
-  async function signOut(){await requestNavigation(async()=>{try{const result=account?.yourspace?await api<{logoutUrl:string}>('/api/auth/yourspace/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}}):await api('/api/auth/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}});if(account?.yourspace&&result&&typeof result==='object'&&'logoutUrl' in result){const target=new URL(String(result.logoutUrl));if(target.origin!==account.yourspace.issuer)throw Error('Unexpected logout origin');location.assign(target.href);}blockSession();setAccount(null);setError(null);authChannel?.postMessage('changed');}catch(error){if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){blockSession();setAccount(null);setError(error);}else setError(error);}});}
+  async function signOut(){await requestNavigation(async()=>{try{const result=account?.yourspace?await api<{logoutUrl:string}>('/api/auth/yourspace/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}}):await api('/api/auth/logout',{method:'POST',headers:{'x-csrf-token':account!.csrf}});setAccentAccount('yourwiki',null);if(account?.yourspace&&result&&typeof result==='object'&&'logoutUrl' in result){const target=new URL(String(result.logoutUrl));if(target.origin!==account.yourspace.issuer)throw Error('Unexpected logout origin');location.assign(target.href);}blockSession();setAccount(null);setError(null);authChannel?.postMessage('changed');}catch(error){if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){setAccentAccount('yourwiki',null);blockSession();setAccount(null);setError(error);}else setError(error);}});}
   useEffect(()=>{if(!path.startsWith('/documents/'))document.title='Yourwiki';},[path]);
   if(account===undefined)return <main id="content" className="loading">{error
     ? <ErrorBox error={error} retry={()=>{setError(null);setAuthEpoch(value=>value+1);}}/>

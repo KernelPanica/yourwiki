@@ -50,16 +50,26 @@ function avatarImage(src, size, fallback) {
   const alt = url(fallback);
   return `<img class="appswitch-logo" alt="" width="${size}" height="${size}" src="${url(src)}"${alt ? ` data-fallback="${alt}"` : ""}>`;
 }
+var productArtwork = {
+  yourspace: '<g transform="rotate(-35 16 16)" stroke-width="1.5"><ellipse cx="16" cy="16" rx="11" ry="5"/><circle cx="16" cy="16" r="6.25" fill="var(--yws-brand-tile,#565449)"/><path d="M27 16A11 5 0 0 1 5 16"/><circle cx="27" cy="16" r="2.4" fill="var(--yws-brand-tile,#565449)"/></g>',
+  yourdash: '<path d="M9 23v-7M16 23V9M23 23v-4" stroke-width="2.5"/>',
+  yourtask: '<path d="M23.5 17.75v2.75a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4h8a4 4 0 0 1 3.35 1.81" stroke-width="1.8"/><path d="m11.5 15.75 3.5 3.5 10-10" stroke-width="2.25"/>',
+  yourwiki: '<path d="M6 7h6a4 4 0 0 1 4 4v14a5 5 0 0 0-5-4H6z M26 7h-6a4 4 0 0 0-4 4v14a5 5 0 0 1 5-4h5z" stroke-width="2"/>'
+};
+function productMark(id, size) {
+  const artwork = Object.hasOwn(productArtwork, id) ? productArtwork[id] : void 0;
+  return artwork ? `<svg class="appswitch-logo" data-shell-product="${esc(id)}" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="var(--yws-brand-tile,#565449)"/><g fill="none" stroke="var(--yws-brand-foreground,#FFFBF4)" stroke-linecap="round" stroke-linejoin="round">${artwork}</g></svg>` : void 0;
+}
 function renderProductSwitcher(options) {
   const { products, translations } = options;
   const here = products.find((p) => p.id === options.currentId) ?? products[0];
   if (!here) return "";
-  const mark = (p, size) => p.markHtml ?? (url(p.logo) ? avatarImage(p.logo, size, p.fallbackLogo) : renderAvatar({ name: p.name }));
+  const mark = (p, size) => p.markHtml ?? productMark(p.id, size) ?? (url(p.logo) ? avatarImage(p.logo, size, p.fallbackLogo) : renderAvatar({ name: p.name }));
   const rows = products.map((p) => {
     const current = p.id === here.id;
     const link = url(p.href);
     const currentMark = current ? renderShellIcon("check", "appswitch-check") + `<span class="vh"${translated(translations?.currentLabel)}>${esc(options.currentLabel)}</span>` : "";
-    return `<li><a class="appswitch-item"${link ? ` href="${link}"` : ' aria-disabled="true"'}${current ? ' aria-current="true"' : ""}>${mark(p, 32)}<span class="appswitch-text"><span class="appswitch-name">${esc(p.name)}</span><span class="appswitch-desc"${translated(p.descriptionTranslations)}>${esc(p.description)}</span></span>${currentMark}</a></li>`;
+    return `<li><a class="appswitch-item" data-shell-product-id="${esc(p.id)}"${current ? ' data-shell-current="true"' : ' style="--yws-brand-tile:#565449;--yws-brand-foreground:#FFFBF4"'}${link ? ` href="${link}"` : ' aria-disabled="true"'}${current ? ' aria-current="true"' : ""}>${mark(p, 32)}<span class="appswitch-text"><span class="appswitch-name">${esc(p.name)}</span><span class="appswitch-desc"${translated(p.descriptionTranslations)}>${esc(p.description)}</span></span>${currentMark}</a></li>`;
   }).join("");
   return `<details class="appswitch"${options.id ? ` id="${esc(options.id)}"` : ""}><summary class="appswitch-trigger">${options.triggerMarkHtml ?? mark(here, 28)}<span class="appswitch-current">${esc(here.name)}</span><span class="vh"${translated(translations?.openLabel)}>${esc(options.openLabel)}</span>${renderShellIcon("chevron", "appswitch-chevron")}</summary><div class="appswitch-menu"><p class="appswitch-title" aria-hidden="true"${translated(translations?.label)}>${esc(options.label)}</p><ul>${rows}</ul></div></details>`;
 }
@@ -172,12 +182,101 @@ function bind(trigger, panel, details, options) {
     if (details) panel.hidden = false;
   };
 }
+var accentTiles = { blue: "#0C5CAB", olive: "#565449", orange: "#9A4627", purple: "#7147A4", green: "#477B19" };
+var siblingAccentSharing = {
+  domain: "ageofsilence.net",
+  origins: { yourspace: "https://space.ageofsilence.net", yourwiki: "https://wiki.ageofsilence.net", yourtask: "https://taska.ageofsilence.net", yourdash: "https://dash.ageofsilence.net" }
+};
+function sharingFor(win, configured) {
+  if (configured === false) return;
+  const config = configured ?? siblingAccentSharing;
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(config.domain)) return;
+  const origins = /* @__PURE__ */ new Map();
+  try {
+    for (const [id, value] of Object.entries(config.origins)) {
+      if (!Object.hasOwn(productArtwork, id)) return;
+      const origin = new URL(value);
+      if (origin.protocol !== "https:" || origin.port || origin.username || origin.password || origin.origin !== value || !origin.hostname.endsWith("." + config.domain)) return;
+      origins.set(id, origin.origin);
+    }
+  } catch {
+    return;
+  }
+  if (![...origins.values()].includes(win.location.origin)) return;
+  return { domain: config.domain, origins };
+}
+function bindProductAccents(details, configured) {
+  const doc = details.ownerDocument;
+  const win = doc.defaultView;
+  if (!win || !details.classList.contains("appswitch")) return () => {
+  };
+  const sharing = sharingFor(win, configured);
+  const currentId = details.querySelector("[data-shell-current]")?.dataset.shellProductId;
+  const validAccent = (value) => value && Object.hasOwn(accentTiles, value) ? value : void 0;
+  const scope = () => doc.documentElement.dataset.ywsAccentScope ?? "";
+  const scoped = () => /^[a-f0-9]{32}$/.test(scope());
+  const cookieName = (id) => "yws.brand." + id + "." + scope();
+  const publish = () => {
+    if (!scoped() || !currentId) return;
+    const accent = validAccent(doc.documentElement.getAttribute("data-yws-accent"));
+    const palette = validAccent(doc.documentElement.dataset.ywsPalette ?? null) ?? "olive";
+    try {
+      win.localStorage.setItem(cookieName(currentId), accent ?? palette);
+    } catch {
+    }
+    if (!sharing || sharing.origins.get(currentId) !== win.location.origin) return;
+    const value = accent ?? "default." + palette;
+    try {
+      doc.cookie = `${cookieName(currentId)}=${value}; Domain=${sharing.domain}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
+    } catch {
+    }
+  };
+  const sharedAccent = (id, href) => {
+    if (!scoped() || !sharing || sharing.origins.get(id) !== new URL(href).origin) return;
+    const value = doc.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(cookieName(id) + "="))?.split("=")[1];
+    return validAccent(value?.startsWith("default.") ? value.slice(8) : value ?? null);
+  };
+  const sync = () => {
+    for (const row of details.querySelectorAll("[data-shell-product-id]:not([data-shell-current])")) {
+      let accent;
+      const id = row.dataset.shellProductId ?? "";
+      try {
+        if (row.hasAttribute("href")) {
+          accent = sharedAccent(id, row.href);
+          if (!accent && scoped() && new URL(row.href).origin === win.location.origin) accent = validAccent(win.localStorage.getItem(cookieName(id)));
+        }
+      } catch {
+      }
+      row.style.setProperty("--yws-brand-tile", accentTiles[accent ?? "olive"]);
+      row.style.setProperty("--yws-brand-foreground", "#FFFBF4");
+    }
+  };
+  publish();
+  sync();
+  const observer = new win.MutationObserver(() => {
+    publish();
+    sync();
+  });
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-yws-accent", "data-yws-palette", "data-yws-accent-scope"] });
+  win.addEventListener("storage", sync);
+  details.addEventListener("toggle", sync);
+  return () => {
+    observer.disconnect();
+    win.removeEventListener("storage", sync);
+    details.removeEventListener("toggle", sync);
+  };
+}
 function bindShellMenu(details, options = {}) {
   const trigger = details.querySelector(":scope > summary");
   const panel = trigger?.nextElementSibling;
   if (!trigger || !panel) return () => {
   };
-  return bind(trigger, panel, details, options);
+  const disposeAccents = bindProductAccents(details, options.accentSharing);
+  const dispose = bind(trigger, panel, details, options);
+  return () => {
+    dispose();
+    disposeAccents();
+  };
 }
 function bindPopupMenu(trigger, panel, options = {}) {
   return bind(trigger, panel, void 0, options);

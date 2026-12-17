@@ -60,10 +60,16 @@ export interface ProfileMenuOptions {
     /** Trusted application-owned controls only. */ extraHtml?: string;
 }
 export declare function renderProfileMenu(options: ProfileMenuOptions): string;
+export interface ProductAccentSharing {
+    /** Explicit installation-owned parent domain; never inferred from the current host. */
+    domain: string;
+    origins: Partial<Record<'yourspace' | 'yourwiki' | 'yourtask' | 'yourdash', string>>;
+}
 interface MenuOptions {
     hover?: boolean;
     itemSelector?: string;
     onOpen?: () => void;
+    accentSharing?: ProductAccentSharing | false;
 }
 export declare function bindShellMenu(details: HTMLDetailsElement, options?: MenuOptions): () => void;
 export declare function bindPopupMenu(trigger: HTMLElement, panel: HTMLElement, options?: MenuOptions): () => void;
