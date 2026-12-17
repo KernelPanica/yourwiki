@@ -1,3 +1,4 @@
+import {derivedViewer} from './derived-viewer.ts';
 import type {DocumentOperationTimeline} from './providers/provider-operation-routes.ts';
 import {registerDocumentDownload} from './http/document-download.ts';
 import {documentBreadcrumbs} from './resource-breadcrumbs.ts';
@@ -138,7 +139,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
       sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id)};
     const receipt = await manifest(request, reply, document.id, document.manifestDigest);
     if (!receipt) return;
-    const value=receipt.value;
+    const value=derivedViewer(receipt.value,receipt.source.digest,access.allowsSourceDelivery(actor.userId,document.id));
     let presentation = null;
     if (value.kind === 'presentation') {
       const primary = value.artifacts.find(item => item.name === value.primary);

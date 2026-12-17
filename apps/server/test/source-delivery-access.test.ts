@@ -118,3 +118,13 @@ test('current source-equivalent previews recheck policy after asynchronous stora
  const read=f.store.read.bind(f.store);f.store.read=async(...args:Parameters<typeof read>)=>{const stream=await read(...args);if(args[0]===pdf.blob.digest)f.db.prepare('UPDATE resources SET export_disabled=1 WHERE id=?').run(pdf.documentId);return stream;};
  const response=await f.app.inject({url:`/api/documents/${pdf.documentId}/previews/${manifest.digest}/assets/content`,headers:f.headers});assert.equal(response.statusCode,403,response.body);assert.equal(response.body.includes('%PDF-original'),false);
 });
+
+test('view selects prepared derived HTML for denied PDF and explains missing result',async t=>{
+ const f=await fixture(t),pdf=await f.create('pdf','%PDF-original'),html=await f.store.put(bytes('<p>rendered pages</p>'),{maxBytes:100});
+ await f.preview(pdf,'pdf',[{...pdf.blob,name:'content',mimeType:'application/pdf'},{...html,name:'rendered',mimeType:'text/html'}]);
+ f.db.prepare('UPDATE resources SET export_disabled=1 WHERE id=?').run(pdf.documentId);
+ const view=await f.app.inject({url:`/api/documents/${pdf.documentId}/view`,headers:f.headers});assert.equal(view.statusCode,200);assert.equal(view.json().manifest.kind,'document');assert.equal(view.json().manifest.primary,'rendered');assert.equal(view.json().manifest.artifacts.some((x:any)=>x.digest===pdf.blob.digest),false);
+ const other=await f.create('pdf','%PDF-no-render');await f.preview(other,'pdf',[{...other.blob,name:'content',mimeType:'application/pdf'}]);f.db.prepare('UPDATE resources SET export_disabled=1 WHERE id=?').run(other.documentId);
+ const restricted=await f.app.inject({url:`/api/documents/${other.documentId}/view`,headers:f.headers});assert.equal(restricted.json().manifest.kind,'restricted');assert.deepEqual(restricted.json().manifest.artifacts,[]);
+ f.db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run(JSON.stringify({reader:{visible:false}}),pdf.documentId);assert.equal((await f.app.inject({url:`/api/documents/${pdf.documentId}/view`,headers:f.headers})).statusCode,404);
+});
