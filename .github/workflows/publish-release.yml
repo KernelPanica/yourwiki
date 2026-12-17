@@ -44,6 +44,20 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # Retry the same local layers if GHCR has not indexed a blob yet.
+          push_image() {
+            local delay
+            for delay in 0 10 30 60; do
+              sleep "$delay"
+              if docker push --platform linux/amd64 "$1" > "$2" 2>&1; then
+                cat "$2"
+                return 0
+              fi
+              tail -n 8 "$2" >&2
+              grep -Eqi 'unknown blob|blob unknown|temporarily unavailable|timeout|unexpected EOF|502|503|504' "$2" || return 1
+            done
+            return 1
+          }
           mkdir -p release-assets
           echo '[]' > release-assets/images.json
           for variant in standalone space-dependant full-workspace; do
@@ -62,7 +76,7 @@ jobs:
               test "$(jq -r '.[0].Config.Labels["net.yws.storage-providers"]' "$RUNNER_TEMP/image.json")" = local,google
               test "$(jq -r '.[0].Config.Labels["net.yws.drive-transport"]' "$RUNNER_TEMP/image.json")" = rclone
             fi
-            docker push "$image" | tee "$RUNNER_TEMP/push-$variant.log"
+            push_image "$image" "$RUNNER_TEMP/push-$variant.log"
             digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push-$variant.log" | tail -1)
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             jq --arg variant "$variant" --arg image "$IMAGE@$digest" --arg tag "$image" --arg commit "$SHA" '. + [{variant:$variant,image:$image,tag:$tag,commit:$commit}]' release-assets/images.json > release-assets/images.new.json
@@ -72,7 +86,7 @@ jobs:
           done
           for variant in standalone space-dependant full-workspace; do
             docker tag "$IMAGE:$RELEASE_TAG-$variant" "$IMAGE:$variant"
-            docker push "$IMAGE:$variant"
+            push_image "$IMAGE:$variant" "$RUNNER_TEMP/alias-$variant.log"
           done
       - name: Fetch the shared installation kit
         uses: actions/checkout@v4
@@ -95,6 +109,29 @@ jobs:
           sed -i "s|ghcr.io/kernelpanica/yourwiki:full-workspace|$ref|g" full-workspace.compose.yaml full-workspace.env.example
           grep -Fq "$ref" full-workspace.compose.yaml
           docker compose -f full-workspace.compose.yaml config --no-interpolate --quiet
+      - name: Export and reload all three Docker images
+        run: |
+          set -euo pipefail
+          cd release-assets
+          echo 'Docker images for Linux x86-64. Verify the selected archive with SHA256SUMS before loading.' > DOCKER.md
+          for variant in standalone space-dependant full-workspace; do
+            tag=$(jq -er --arg v "$variant" '.[] | select(.variant == $v) | .tag' images.json)
+            archive="yourwiki-$variant.tar.gz"
+            expected=$(docker image inspect -f '{{.Id}}' "$tag")
+            docker image save "$tag" | gzip -1n > "$archive"
+            test "$(stat -c %s "$archive")" -lt 2147483648
+            # The moving variant tag keeps the layers available on the runner.
+            docker image rm "$tag"
+            docker image load -i "$archive"
+            test "$(docker image inspect -f '{{.Id}}' "$tag")" = "$expected"
+            test "$(docker run --pull=never --rm --entrypoint node "$tag" -p 'require("/opt/yourworkspace/release-variant.json").variant')" = "$variant"
+            key=YWS_IMAGE_REF
+            if [ "$variant" = full-workspace ]; then key=YWS_YOURWIKI_IMAGE; fi
+            printf '\n## %s\n\n    docker load -i %s\n    export %s=%s\n' "$variant" "$archive" "$key" "$tag" >> DOCKER.md
+          done
+          echo 'Use the exported value with Compose. See VARIANTS.md for the base file or INSTALL.md for the full stack. Each archive contains one application only. Use --pull never --no-build when all required images are local.' >> DOCKER.md
+          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
