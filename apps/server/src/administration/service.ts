@@ -75,6 +75,7 @@ const hidden=this.db.prepare('SELECT m.user_id FROM memberships m JOIN users u O
  readDashboard(actor:string){return readTransaction(this.db,()=>{
   const row=this.db.prepare('SELECT revision,blocks FROM dashboard WHERE id=1').get() as Row;
   const blocks=JSON.parse(row.blocks) as Row[],ids=[...new Set(blocks.filter(block=>block.type==='reference').map(block=>String(block.resourceId)))];
+  if(!ids.length)return {revision:row.revision,blocks};
   const acl=this.access.forReadSnapshot(actor,ids),allowed=ids.filter(id=>acl.allows(id,'read'));
   const targets=allowed.length?this.db.prepare(`SELECT r.id,r.kind,COALESCE(d.title,f.name,g.title,'Folder') AS title FROM resources r LEFT JOIN documents d ON d.id=r.id LEFT JOIN folder_names f ON f.resource_id=r.id LEFT JOIN provider_google_folders g ON g.resource_id=r.id WHERE r.id IN (${allowed.map(()=>'?').join(',')})`).all(...allowed) as Row[]:[];
   const metadata=new Map(targets.map(target=>[target.id,target]));
