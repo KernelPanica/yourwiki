@@ -89,7 +89,7 @@ case "$pages" in ''|*[!0-9]*) exit 30;; esac
 i=1
 while [ "$i" -le "$pages" ]; do
 /usr/bin/pdftoppm -f "$i" -l "$i" -singlefile -png -scale-to 1600 /out/input.pdf "/out/slide-$i"
-/usr/bin/pdftoppm -f "$i" -l "$i" -singlefile -png -scale-to 240 /out/input.pdf "/out/thumb-$i"
+${pdf ? '' : '/usr/bin/pdftoppm -f "$i" -l "$i" -singlefile -png -scale-to 240 /out/input.pdf "/out/thumb-$i"'}
 i=$((i+1))
 done
 rm /out/input.pdf
@@ -126,8 +126,8 @@ rm /out/input.pdf
       async function* bytes(value: string) { yield Buffer.from(value); }
       if (presentation) {
         const slides = artifacts.filter(item => /^slide-\d+\.png$/.test(item.name)).sort((a,b) => Number(a.name.match(/\d+/)![0])-Number(b.name.match(/\d+/)![0]));
-        if (!slides.length || slides.length > slidesLimit || slides.some((item,index) => item.name !== `slide-${index+1}.png` || !artifacts.some(thumb => thumb.name === `thumb-${index+1}.png`))) throw new ConversionError('INVALID_CONVERTER_OUTPUT');
-        if(pdf){const html='<!doctype html><meta charset="utf-8"><title>PDF preview</title>'+slides.map((slide,i)=>`<p>Page ${i+1}</p><img style="max-width:100%" alt="Page ${i+1}" src="${slide.name}">`).join('');const ref=await target.put(bytes(html),{maxBytes:limit,signal});return {kind:'document',primary:'rendered',artifacts:[{...ref,name:'rendered',mimeType:'text/html'},...artifacts]};}
+        if (!slides.length || slides.length > slidesLimit || slides.some((item,index) => item.name !== `slide-${index+1}.png` || !pdf && !artifacts.some(thumb => thumb.name === `thumb-${index+1}.png`))) throw new ConversionError('INVALID_CONVERTER_OUTPUT');
+        if(pdf){const html='<!doctype html><meta charset="utf-8"><title>PDF preview</title>'+slides.map((slide,i)=>`<p>Page ${i+1}</p><img style="max-width:100%" alt="Page ${i+1}" src="${slide.name}">`).join('');const ref=await target.put(bytes(html),{maxBytes:limit,signal});return {kind:'document',primary:'rendered',artifacts:[{...ref,name:'rendered',mimeType:'text/html'},...slides]};}
         const index = { schemaVersion: 1, slides: slides.map((item,i) => ({ index: i+1, image: item.name, thumbnail: `thumb-${i+1}.png` })) };
         const ref = await target.put(bytes(JSON.stringify(index)), { maxBytes: limit, signal });
         return { kind: 'presentation', primary: 'content', artifacts: [{ ...ref, name: 'content', mimeType: 'application/json' }, ...artifacts] };
