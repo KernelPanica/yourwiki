@@ -169,9 +169,10 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     reply.type(asset.mimeType).header('content-length', range ? range.end - range.start + 1 : asset.size);
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${asset.size}`);
     const source=await store.read(asset.digest,range);
-    const allowed=()=>{const current=authenticateSession(db,sessionCookie(request));return current?.userId===receipt.actor.userId&&!!service.getPublished(current.userId,request.params.id)&&(asset.digest!==receipt.source.digest||access.allowsSourceDelivery(current.userId,request.params.id));};
-    if(!allowed()){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
-    return reply.send(Readable.from((async function*(){try{for await(const chunk of source){if(!allowed())throw new DocumentError('ACCESS_DENIED');yield chunk;}}finally{source.destroy();}})()));
+    let nextCheck=0;
+    const allowed=(force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=authenticateSession(db,sessionCookie(request));const ok=current?.userId===receipt.actor.userId&&!!service.getPublished(current.userId,request.params.id)&&(asset.digest!==receipt.source.digest||access.allowsSourceDelivery(current.userId,request.params.id));if(ok)nextCheck=now+1000;return ok;};
+    if(!allowed(true)){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((async function*(){try{let first=true;for await(const chunk of source){if(!allowed(first))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})()));
   });
   registerDocumentDownload(app,store,request=>authenticateSession(db,sessionCookie(request)),(userId,id)=>{
     const published=service.getPublished(userId,id);
@@ -204,9 +205,10 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if (recovery) reply.header('content-disposition', 'attachment; filename="recovered.pdf"');
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${blob.size}`);
     const source=await store.read(blob.digest,range);
-    const allowed=()=>{const current=authenticateSession(db,sessionCookie(request));return current?.userId===actor.userId&&access.allowsSourceDelivery(current.userId,params.id);};
-    if(!allowed()){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
-    return reply.send(Readable.from((async function*(){try{for await(const chunk of source){if(!allowed())throw new DocumentError('ACCESS_DENIED');yield chunk;}}finally{source.destroy();}})()));
+    let nextCheck=0;
+    const allowed=(force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=authenticateSession(db,sessionCookie(request));const ok=current?.userId===actor.userId&&access.allowsSourceDelivery(current.userId,params.id);if(ok)nextCheck=now+1000;return ok;};
+    if(!allowed(true)){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((async function*(){try{let first=true;for await(const chunk of source){if(!allowed(first))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})()));
   }
   app.get('/api/documents/:id/pdf/layers/:revision', { schema: { params: {
     type: 'object', required: ['id','revision'], properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, revision: { type: 'integer', minimum: 1 } },
