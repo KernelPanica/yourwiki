@@ -95,6 +95,11 @@ export class AccessService {
     return allowed;
   }
 
+  /** Shared authorization boundary for original or source-equivalent byte delivery. */
+  allowsSourceDelivery(userId: string, resourceId: string): boolean {
+    return this.allows(userId, resourceId, 'export');
+  }
+
   /** Metadata only: retained ACLs may reveal trash/deletion state, never file bytes.
    * Evaluate afresh because callers may be inside a consistent read transaction. */
   allowsMetadata(userId: string, resourceId: string): boolean {

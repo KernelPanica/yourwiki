@@ -25,7 +25,7 @@ export class HistoryRead{
  private db:Database;private store:BlobStore;private docs:DocumentService;private access:AccessService;private integrity:HistoryIntegrity;private catalogue:HistoryCatalogue;private lifetime=new AbortController();
  constructor(db:Database,store:BlobStore){this.db=db;this.store=store;this.docs=new DocumentService(db,store);this.access=new AccessService(db);this.integrity=new HistoryIntegrity(db);this.catalogue=new HistoryCatalogue(db);}
  private context(userId:string,documentId:string){
-  this.lifetime.signal.throwIfAborted();const doc=this.docs.getPublished(userId,documentId);if(!doc)throw new DocumentError('NOT_FOUND');const policy=historyPolicy(this.db);return {schemaVersion:2 as const,enabled:policy.enabled===1,settingsRevision:policy.revision,document:{id:doc.id,localRevision:doc.localRevision,publishedRevision:doc.revision,write:this.access.allows(userId,documentId,'write'),export:this.access.allows(userId,documentId,'export')}};
+  this.lifetime.signal.throwIfAborted();const doc=this.docs.getPublished(userId,documentId);if(!doc)throw new DocumentError('NOT_FOUND');const policy=historyPolicy(this.db);return {schemaVersion:2 as const,enabled:policy.enabled===1,settingsRevision:policy.revision,document:{id:doc.id,localRevision:doc.localRevision,publishedRevision:doc.revision,write:this.access.allows(userId,documentId,'write'),export:this.access.allowsSourceDelivery(userId,documentId)}};
  }
  private record(documentId:string,id:number){entryId(id);const row=this.catalogue.lookup(documentId,id);if(!row)throw new DocumentError('NOT_FOUND');return row;}
  private row(documentId:string,id:number){return metadata(this.record(documentId,id));}

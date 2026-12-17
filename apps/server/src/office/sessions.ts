@@ -28,6 +28,7 @@ export class OfficeSessions {
    if(!actor)throw new OfficeError('SESSION_REQUIRED');
    const original=this.original(documentId);
    if(!original||!this.access.allows(actor.userId,documentId,'read')||!documentSourceVisible(this.db,actor.userId,documentId,original.published_revision))throw new OfficeError('NOT_FOUND');
+   if(!this.access.allowsSourceDelivery(actor.userId,documentId))throw new OfficeError('ACCESS_DENIED');
    if(!officeFormats.has(original.format))throw new OfficeError('UNSUPPORTED_OFFICE_FORMAT');
    if(googleLifecyclePending(this.db,documentId)||hasIncomingSourceConflict(this.db,documentId))throw new OfficeError('CONFLICT');
    let row=this.db.prepare('SELECT * FROM office_sessions WHERE document_id=? AND superseded=0').get(documentId) as OfficeSession|undefined;
@@ -62,9 +63,9 @@ export class OfficeSessions {
    if(!capability)throw new OfficeError('INVALID_OFFICE_TOKEN');
    let row=this.row(sessionId);if(!row)throw new OfficeError('INVALID_OFFICE_TOKEN');
    if(row.expires_at<=now)throw new OfficeError('OFFICE_EXPIRED');
-   if(!this.access.allows(capability.user_id,row.document_id,'read'))throw new OfficeError('ACCESS_DENIED');
+   if(!this.access.allows(capability.user_id,row.document_id,'read')||!this.access.allowsSourceDelivery(capability.user_id,row.document_id))throw new OfficeError('ACCESS_DENIED');
    row=this.refresh(row);this.db.prepare('UPDATE office_sessions SET expires_at=? WHERE id=?').run(now+lease,row.id);row.expires_at=now+lease;
-   return {session:row,userId:capability.user_id,write:capability.writable===1&&this.access.allows(capability.user_id,row.document_id,'write'),export:this.access.allows(capability.user_id,row.document_id,'export')};
+   return {session:row,userId:capability.user_id,write:capability.writable===1&&this.access.allows(capability.user_id,row.document_id,'write'),export:true};
   });
  }
  status(browserToken:string,sessionId:string,token?:string){
@@ -74,10 +75,10 @@ export class OfficeSessions {
    if(token!==undefined&&(typeof token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(token)))throw new OfficeError('INVALID_OFFICE_TOKEN');
    const scoped=token===undefined?undefined:this.capability(sessionId,token,now,actor.tokenHash),ownExpired=token!==undefined&&!scoped;row=this.refresh(row);const expired=row.expires_at<=now||ownExpired;
    if(!expired)this.db.prepare('UPDATE office_sessions SET expires_at=? WHERE id=?').run(now+lease,row.id);
-   const canExport=this.access.allows(actor.userId,row.document_id,'export');
+   const canExport=this.access.allowsSourceDelivery(actor.userId,row.document_id);
    const pending=row.pending_operation_id?this.db.prepare('SELECT author_id FROM save_operations WHERE id=? AND document_id=? AND office_session_id=?').get(row.pending_operation_id,row.document_id,row.id) as {author_id:string}|undefined:undefined;
    return {sessionId:row.id,documentId:row.document_id,expired,changed:row.superseded===1,errorCode:row.error_code??(ownExpired?'OFFICE_EXPIRED':null),
-    write:!expired&&!row.superseded&&(token===undefined||scoped?.writable===1)&&this.access.allows(actor.userId,row.document_id,'write'),export:canExport,
+    write:canExport&&!expired&&!row.superseded&&(token===undefined||scoped?.writable===1)&&this.access.allows(actor.userId,row.document_id,'write'),export:canExport,
     recovery:canExport&&!!pending&&(pending.author_id===actor.userId||actor.adminRole==='giga')};
   });
  }

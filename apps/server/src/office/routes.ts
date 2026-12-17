@@ -81,7 +81,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
    // Native view_mode opens an editable capability in viewing mode. The legacy
    // startreadonly flag crashes CODE's format conversion prompt for DOCX/XLSX/PPTX.
    url.searchParams.set('permission',writable?'edit':'readonly');url.searchParams.set('WOPISrc',`${wopiBase}/wopi/files/${opened.sessionId}`);url.searchParams.set('lang',request.body.language??'en');
-   return {engine:options.engine??'collabora',sessionId:opened.sessionId,accessToken:opened.token,expiresAt:opened.expiresAt,baseRevision:authorized.session.base_revision,write:authorized.write,export:access.allows(actor.userId,document.id,'export'),actionUrl:url.href,...(handoffExpiresAt!==null?{handoffExpiresAt}:{})};
+   return {engine:options.engine??'collabora',sessionId:opened.sessionId,accessToken:opened.token,expiresAt:opened.expiresAt,baseRevision:authorized.session.base_revision,write:authorized.write,export:access.allowsSourceDelivery(actor.userId,document.id),actionUrl:url.href,...(handoffExpiresAt!==null?{handoffExpiresAt}:{})};
   }catch(error){cancel();throw error;}finally{watch?.stop();}
  }));
  app.post<{Body:{openId:string;csrfToken:string}}>('/api/auth/office-opening-cancel',{bodyLimit:1024,schema:{body:{type:'object',additionalProperties:false,required:['openId','csrfToken'],properties:{openId:{type:'string',pattern:'^[A-Za-z0-9_-]{16,128}$'},csrfToken:{type:'string',pattern:'^[A-Za-z0-9_-]{43}$'}}}}},(request,reply)=>handle(request,reply,()=>{
@@ -159,7 +159,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
  });
  function recoveryMetadata(userId:string,item:ReturnType<OfficeIngress['status']>){
   return {createdAt:item.createdAt,id:item.id,sessionId:item.sessionId,documentId:item.documentId,authorId:item.userId,state:item.state,baseRevision:item.baseRevision,size:item.blob?.size??null,errorCode:item.errorCode,
-   download:!!item.blob&&['prepared','failed'].includes(item.state)&&access.allows(userId,item.documentId,'export'),discard:!['committed','discarded'].includes(item.state)};
+   download:!!item.blob&&['prepared','failed'].includes(item.state)&&access.allowsSourceDelivery(userId,item.documentId),discard:!['committed','discarded'].includes(item.state)};
  }
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:number}}>('/api/documents/:id/office-recovery',{schema:{params,querystring:{type:'object',additionalProperties:false,properties:{cursor:{type:'string',maxLength:128},limit:{type:'integer',minimum:1,maximum:50,default:50}}}}},(request,reply)=>handle(request,reply,()=>{
   const actor=browser(request),page=ingress.recoveries(actor.userId,request.params.id,request.query.cursor,request.query.limit);
@@ -169,10 +169,10 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
  app.get<{Params:{id:string}}>('/api/office-recovery/:id/contents',{schema:{params}},(request,reply)=>handle(request,reply,async()=>{
   const actor=browser(request),item=ingress.status(actor.userId,request.params.id);
   if(!item.blob||!['prepared','failed'].includes(item.state))throw new OfficeError('NOT_FOUND');
-  if(!access.allows(actor.userId,item.documentId,'export'))throw new OfficeError('ACCESS_DENIED');
+  if(!access.allowsSourceDelivery(actor.userId,item.documentId))throw new OfficeError('ACCESS_DENIED');
   const source=await ingress.payloadStore(actor.userId,item.id);
   const format=(db.prepare('SELECT format FROM documents WHERE id=?').get(item.documentId) as {format:string}).format;
-  const check=()=>{const current=browser(request);if(current.userId!==actor.userId)throw new OfficeError('ACCESS_DENIED');const latest=ingress.status(current.userId,item.id);if(!['prepared','failed'].includes(latest.state)||latest.blob?.digest!==item.blob!.digest||latest.blob.size!==item.blob!.size)throw new OfficeError('NOT_FOUND');if(!access.allows(current.userId,item.documentId,'export'))throw new OfficeError('ACCESS_DENIED');};
+  const check=()=>{const current=browser(request);if(current.userId!==actor.userId)throw new OfficeError('ACCESS_DENIED');const latest=ingress.status(current.userId,item.id);if(!['prepared','failed'].includes(latest.state)||latest.blob?.digest!==item.blob!.digest||latest.blob.size!==item.blob!.size)throw new OfficeError('NOT_FOUND');if(!access.allowsSourceDelivery(current.userId,item.documentId))throw new OfficeError('ACCESS_DENIED');};
   reply.header('content-disposition',`attachment; filename="office-recovery.${/^[a-z0-9]{1,8}$/.test(format)?format:'bin'}"`);
   return sendBytes(request,reply,item.blob,check,source);
  }));
@@ -183,7 +183,7 @@ export function registerOffice(app:FastifyInstance,db:Database,store:BlobStore,p
    const blob=db.prepare('SELECT p.digest,p.size,p.author_id,s.document_id,d.format FROM office_sessions s JOIN documents d ON d.id=s.document_id JOIN save_operations p ON p.id=s.pending_operation_id AND p.office_session_id=s.id AND p.document_id=s.document_id WHERE s.id=?').get(request.params.id) as (BlobRef&{author_id:string;document_id:string;format:string})|undefined;
    if(!blob)throw new OfficeError('NOT_FOUND');return {blob,userId:actor.userId};
   });
-  const blob=initial.blob,check=()=>{const actor=browser(request);if(actor.userId!==initial.userId||(!access.allows(actor.userId,blob.document_id,'read'))||!access.allows(actor.userId,blob.document_id,'export')||(blob.author_id!==actor.userId&&actor.adminRole!=='giga'))throw new OfficeError('ACCESS_DENIED');};
+  const blob=initial.blob,check=()=>{const actor=browser(request);if(actor.userId!==initial.userId||(!access.allows(actor.userId,blob.document_id,'read'))||!access.allowsSourceDelivery(actor.userId,blob.document_id)||(blob.author_id!==actor.userId&&actor.adminRole!=='giga'))throw new OfficeError('ACCESS_DENIED');};
   reply.header('content-disposition',`attachment; filename="office-recovery.${/^[a-z0-9]{1,8}$/.test(blob.format)?blob.format:'bin'}"`);return sendBytes(request,reply,blob,check);
  }));
 }
