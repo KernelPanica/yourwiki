@@ -12,16 +12,18 @@ export type UploadMetadata = { size: number } & (
 export type UploadResult = { documentId: string; revision: number; jobId: string };
 type Row = { id: string; owner_id: string; metadata: string; size: number; chunk_bytes: number; offset: number; state: string; expires_at: number; result: string | null };
 export class UploadError extends Error { code: string; constructor(code: string) { super(code); this.code = code; } }
-interface Options { maxFileBytes?: number; maxPendingBytes?: number; chunkBytes?: number; ttlMs?: number; clock?: () => number }
+interface Options { maxFileBytes?: number; maxPendingBytes?: number; maxOwnerPendingBytes?: number; chunkBytes?: number; ttlMs?: number; clock?: () => number }
 
 export class ResumableUploads {
   private db: Database; private store: BlobStore; private documents: DocumentService;
-  private maxFile: number; private maxPending: number; private chunkBytes: number; private ttl: number; private clock: () => number;
+  private maxFile: number; private maxPending: number; private maxOwnerPending: number; private chunkBytes: number; private ttl: number; private clock: () => number;
   constructor(db: Database, store: BlobStore, options: Options = {}) {
     this.db = db; this.store = store; this.maxFile = options.maxFileBytes ?? 4 * 1024 ** 3;
     this.maxPending = options.maxPendingBytes ?? 8 * 1024 ** 3; this.chunkBytes = options.chunkBytes ?? 8 * 1024 ** 2;
+    this.maxOwnerPending = options.maxOwnerPendingBytes ?? Math.min(this.maxFile, this.maxPending);
     this.ttl = options.ttlMs ?? 24 * 3600_000; this.clock = options.clock ?? Date.now;
-    for (const value of [this.maxFile, this.maxPending, this.chunkBytes, this.ttl]) if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid upload limit');
+    for (const value of [this.maxFile, this.maxPending, this.maxOwnerPending, this.chunkBytes, this.ttl]) if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid upload limit');
+    if (this.maxOwnerPending > this.maxPending) throw new Error('Invalid upload limit');
     this.documents = new DocumentService(db, store, { maxBytes: this.maxFile, clock: this.clock });
   }
   private actor(userId: string): void {
@@ -48,6 +50,11 @@ export class ResumableUploads {
     return { id: row.id, size: row.size, offset: row.offset, state: row.state, expiresAt: row.expires_at, chunkBytes: row.chunk_bytes,
       result: row.result ? JSON.parse(row.result) as UploadResult : null };
   }
+  private assertPendingCapacity(userId: string, additionalBytes: number): void {
+    const pending = this.db.prepare("SELECT COALESCE(SUM(offset),0) AS bytes,COALESCE(SUM(CASE WHEN owner_id=? THEN offset ELSE 0 END),0) AS owner_bytes FROM uploads WHERE cleanup_at IS NULL")
+      .get(userId) as { bytes: number; owner_bytes: number };
+    if (additionalBytes > this.maxPending - pending.bytes || additionalBytes > this.maxOwnerPending - pending.owner_bytes) throw new UploadError('UPLOAD_QUOTA_EXCEEDED');
+  }
   create(userId: string, value: UploadMetadata) {
     // Snapshot caller data before any transaction can retain mutable references.
     const copied = JSON.parse(JSON.stringify(value)) as UploadMetadata;
@@ -55,12 +62,13 @@ export class ResumableUploads {
     if (!Number.isSafeInteger(metadata.size) || metadata.size < 0) throw new UploadError('INVALID_REQUEST');
     if (metadata.size > Math.min(this.maxFile,(this.db.prepare('SELECT document_limit_bytes FROM administration_state WHERE id=1').get() as {document_limit_bytes:number}).document_limit_bytes)) throw new BlobTooLargeError();
     if (Math.ceil(metadata.size / this.chunkBytes) > 4096) throw new UploadError('TOO_MANY_CHUNKS');
+    if (metadata.size > this.maxOwnerPending) throw new UploadError('UPLOAD_QUOTA_EXCEEDED');
     return transaction(this.db, () => {
       this.check(userId, metadata);
       const now = this.clock();
-      const reserved = this.db.prepare("SELECT COALESCE(SUM(size),0) AS bytes,COUNT(*) AS n FROM uploads WHERE cleanup_at IS NULL").get() as { bytes: number; n: number };
-      const own = this.db.prepare("SELECT COUNT(*) AS n FROM uploads WHERE owner_id=? AND state='active' AND expires_at>?").get(userId, now) as { n: number };
-      if (metadata.size > this.maxPending - reserved.bytes || own.n >= 3 || reserved.n >= 45) throw new UploadError('UPLOAD_QUOTA_EXCEEDED');
+      const active = this.db.prepare("SELECT COUNT(*) AS n,COALESCE(SUM(CASE WHEN owner_id=? THEN 1 ELSE 0 END),0) AS own FROM uploads WHERE state='active' AND expires_at>?")
+        .get(userId, now) as { n: number; own: number };
+      if (active.own >= 3 || active.n >= 45) throw new UploadError('UPLOAD_QUOTA_EXCEEDED');
       const id = randomUUID();
       this.db.prepare('INSERT INTO uploads(id,owner_id,metadata,size,chunk_bytes,expires_at,created_at) VALUES(?,?,?,?,?,?,?)')
         .run(id, userId, JSON.stringify(metadata), metadata.size, this.chunkBytes, now + this.ttl, now);
@@ -109,8 +117,10 @@ export class ResumableUploads {
           return this.view(current);
         }
         if (current.offset !== offset) throw new UploadError('OFFSET_MISMATCH');
+        const now = this.clock();
+        this.assertPendingCapacity(userId, blob.size);
         this.db.prepare('INSERT INTO upload_chunks(upload_id,offset,digest,size,storage_id) VALUES(?,?,?,?,?)').run(id, offset, blob.digest, blob.size, token);
-        this.db.prepare('UPDATE uploads SET offset=offset+? WHERE id=?').run(blob.size, id);
+        this.db.prepare('UPDATE uploads SET offset=offset+?,expires_at=? WHERE id=?').run(blob.size, now + this.ttl, id);
         retained = true;
         return this.status(userId, id);
       });
@@ -176,6 +186,7 @@ export class ResumableUploads {
         if (fresh.state === 'completed') return JSON.parse(fresh.result!) as UploadResult;
         this.row(userId, id, true); combined.throwIfAborted();
         if (!this.db.prepare('SELECT 1 FROM uploads WHERE id=? AND lease_token=? AND lease_until>?').get(id, token, this.clock())) throw new UploadError('UPLOAD_BUSY');
+        this.assertPendingCapacity(userId, 0);
         const metadata = JSON.parse(fresh.metadata) as UploadMetadata;
         const committed = metadata.mode === 'create'
           ? this.documents.commitPreparedCreate({ ...metadata, userId, signal: combined }, blob)
