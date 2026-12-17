@@ -129,6 +129,7 @@ COPY --from=server-build /app/apps/shared ./apps/shared
 COPY --from=server-build /app/apps/server/vendor ./apps/server/vendor
 COPY --from=web-build /app/installation-appearance.json ./installation-appearance.json
 COPY docker/install_document_fonts.mjs ./docker/install_document_fonts.mjs
+COPY tools/maintenance ./tools/maintenance
 COPY package.json ./
 COPY --from=web-build /app/apps/web/dist ./apps/web/dist
 COPY --from=diagrams /build/wiki/static/drawio ./drawio
