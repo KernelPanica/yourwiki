@@ -1,4 +1,4 @@
-import {bindShellMenu} from './sdk/shell-ui.js';
+import {bindProductFavicon,bindShellMenu} from './sdk/shell-ui.js';
 import {motionEnabled} from './motion.ts';
 
 /** Animate only the trusted inline Wiki book; external product images stay untouched. */
@@ -49,7 +49,7 @@ export function installLogoMotion(switcher:HTMLElement){
 /** Keyboard behavior shared with YourSpace/public/appbar.js; native details works without JS. */
 export function installSiteSwitcher(){
  const switcher=document.querySelector<HTMLDetailsElement>('.appswitch');
- const trigger=switcher?.querySelector<HTMLElement>('summary');if(!switcher||!trigger)return;
+ const trigger=switcher?.querySelector<HTMLElement>('summary');if(!switcher||!trigger){bindProductFavicon(document,'yourwiki');return;}
  for(const image of switcher.querySelectorAll<HTMLImageElement>('img[data-fallback]')){
   const fallback=()=>{if(image.dataset.fallback){const path=image.dataset.fallback;delete image.dataset.fallback;image.src=path;}};
   image.addEventListener('error',fallback);if(image.complete&&image.naturalWidth===0)fallback();

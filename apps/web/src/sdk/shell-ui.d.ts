@@ -71,6 +71,8 @@ interface MenuOptions {
     onOpen?: () => void;
     accentSharing?: ProductAccentSharing | false;
 }
+/** Use on pages without a service menu. No cookie access is needed. */
+export declare function bindProductFavicon(doc: Document, id: string): () => void;
 export declare function bindShellMenu(details: HTMLDetailsElement, options?: MenuOptions): () => void;
 export declare function bindPopupMenu(trigger: HTMLElement, panel: HTMLElement, options?: MenuOptions): () => void;
 export {};

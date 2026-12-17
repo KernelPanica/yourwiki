@@ -16,11 +16,11 @@ test('YourSpace first, connected sites alphabetical, disconnected and unsafe add
 });
 test('current Wiki has its home link, left-rule hook, check and translated accessible text; one trigger arrow',async()=>{
  const cache=new SiteProducts(space,wiki,{fetch:async()=>Response.json(data)}),products=await cache.get(),html=siteSwitcher(products,space,'ru');
- assert.match(html,/<a class="appswitch-item" href="\/" aria-current="true">/);assert.equal((html.match(/aria-current=/g)??[]).length,1);assert.match(html,/appswitch-check/);assert.match(html,/открыт сейчас/);
+ assert.match(html,/<a class="appswitch-item" data-shell-product-id="yourwiki" data-shell-current="true" href="\/" aria-current="true">/);assert.equal((html.match(/aria-current=/g)??[]).length,1);assert.match(html,/appswitch-check/);assert.match(html,/открыт сейчас/);
  const trigger=html.split('<summary')[1]!.split('</summary>')[0]!;assert.equal((trigger.match(/class="i appswitch-chevron"/g)??[]).length,1);assert.match(trigger,/data-wiki-book/);assert.match(trigger,/m6 9 6 6 6-6/);
  const css=await readFile(new URL('../../web/src/site-switcher.css',import.meta.url),'utf8');assert.match(css,/::-webkit-details-marker\{display:none\}/);assert.match(css,/::marker\{content:""\}/);assert.match(css,/appswitch-trigger::before\{content:none\}/);assert.match(css,/box-shadow:inset 3px 0 0/);
  assert.match(siteSwitcher(products,space,'en'),/>open now</);assert.match(html,/— открыть список сайтов/);
- const fallback=siteSwitcher([product('yourspace','YourSpace')],space,'ru');assert.match(fallback,/<span class="appswitch-current">YourWiki<\/span>/);assert.match(fallback,/<a class="appswitch-item" href="\/" aria-current="true">/);await cache.close();
+ const fallback=siteSwitcher([product('yourspace','YourSpace')],space,'ru');assert.match(fallback,/<span class="appswitch-current">YourWiki<\/span>/);assert.match(fallback,/<a class="appswitch-item" data-shell-product-id="yourwiki" data-shell-current="true" href="\/" aria-current="true">/);await cache.close();
 });
 test('outage uses last successful list, refreshes once, and uses fallback before first success',async()=>{
  let now=0,calls=0,fail=false;const cache=new SiteProducts(space,wiki,{clock:()=>now,ttlMs:100,fetch:async()=>{calls++;if(fail)throw Error('offline');return Response.json(data);}});

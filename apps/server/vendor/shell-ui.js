@@ -205,6 +205,43 @@ function sharingFor(win, configured) {
   if (![...origins.values()].includes(win.location.origin)) return;
   return { domain: config.domain, origins };
 }
+function syncFavicon(doc, id, color) {
+  const mark = productMark(id, 32);
+  if (!mark) return;
+  const svg = mark.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll("var(--yws-brand-tile,#565449)", color).replaceAll("var(--yws-brand-foreground,#FFFBF4)", "#FFFBF4");
+  const href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const icon = doc.head.querySelector('link[data-yws-favicon],link[rel="icon"][type="image/svg+xml"]') ?? doc.createElement("link");
+  if (icon.getAttribute("href") === href) return;
+  icon.rel = "icon";
+  icon.type = "image/svg+xml";
+  icon.setAttribute("sizes", "any");
+  icon.dataset.ywsFavicon = id;
+  icon.href = href;
+  if (!icon.isConnected) doc.head.append(icon);
+}
+function decodeChoices(raw) {
+  const choices = /* @__PURE__ */ new Map();
+  for (const field of raw.split("|")) {
+    const [id, value, ...rest] = field.split(":");
+    if (!id || !value || rest.length || !Object.hasOwn(productArtwork, id)) continue;
+    if (Object.hasOwn(accentTiles, value.replace(/^default\./, ""))) choices.set(id, value);
+  }
+  return choices;
+}
+function bindProductFavicon(doc, id) {
+  const win = doc.defaultView;
+  if (!win || !Object.hasOwn(productArtwork, id)) return () => {
+  };
+  const update = () => {
+    const { ywsAccent, ywsPalette } = doc.documentElement.dataset;
+    const palette = [ywsAccent, ywsPalette].find((value) => value && Object.hasOwn(accentTiles, value)) ?? "olive";
+    syncFavicon(doc, id, accentTiles[palette]);
+  };
+  update();
+  const observer = new win.MutationObserver(update);
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-yws-accent", "data-yws-palette"] });
+  return () => observer.disconnect();
+}
 function bindProductAccents(details, configured) {
   const doc = details.ownerDocument;
   const win = doc.defaultView;
@@ -212,38 +249,72 @@ function bindProductAccents(details, configured) {
   };
   const sharing = sharingFor(win, configured);
   const currentId = details.querySelector("[data-shell-current]")?.dataset.shellProductId;
+  if (!currentId || !Object.hasOwn(productArtwork, currentId)) return () => {
+  };
   const validAccent = (value) => value && Object.hasOwn(accentTiles, value) ? value : void 0;
-  const scope = () => doc.documentElement.dataset.ywsAccentScope ?? "";
+  const root = doc.documentElement;
+  const scope = () => root.dataset.ywsAccentScope ?? "";
   const scoped = () => /^[a-f0-9]{32}$/.test(scope());
-  const cookieName = (id) => "yws.brand." + id + "." + scope();
-  const publish = () => {
-    if (!scoped() || !currentId) return;
-    const accent = validAccent(doc.documentElement.getAttribute("data-yws-accent"));
-    const palette = validAccent(doc.documentElement.dataset.ywsPalette ?? null) ?? "olive";
+  const localKey = (id) => "yws.brand." + id + "." + scope();
+  const cookieName = () => "yws.accents." + scope();
+  const read = () => {
+    if (!scoped() || !sharing || sharing.origins.get(currentId) !== win.location.origin) return;
     try {
-      win.localStorage.setItem(cookieName(currentId), accent ?? palette);
+      const cookies = new Map(doc.cookie.split(";").map((pair) => {
+        const i = pair.indexOf("=");
+        return [pair.slice(0, i).trim(), pair.slice(i + 1)];
+      }));
+      const value = cookies.get(cookieName());
+      if (value !== void 0) return decodeChoices(value);
+      return decodeChoices([...sharing.origins.keys()].map((id) => id + ":" + (cookies.get(localKey(id)) ?? "")).join("|"));
     } catch {
-    }
-    if (!sharing || sharing.origins.get(currentId) !== win.location.origin) return;
-    const value = accent ?? "default." + palette;
-    try {
-      doc.cookie = `${cookieName(currentId)}=${value}; Domain=${sharing.domain}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
-    } catch {
+      return;
     }
   };
-  const sharedAccent = (id, href) => {
-    if (!scoped() || !sharing || sharing.origins.get(id) !== new URL(href).origin) return;
-    const value = doc.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(cookieName(id) + "="))?.split("=")[1];
-    return validAccent(value?.startsWith("default.") ? value.slice(8) : value ?? null);
+  const disposeIcon = bindProductFavicon(doc, currentId);
+  let loadedScope = "";
+  const publish = () => {
+    const choices = read();
+    if (loadedScope !== scope()) {
+      loadedScope = scope();
+      const saved = validAccent(choices?.get(currentId));
+      if (saved && !root.dataset.ywsAccent) {
+        root.dataset.ywsAccent = saved;
+        win.dispatchEvent(new win.Event("yws-accent-account"));
+      }
+    }
+    const accent = validAccent(root.dataset.ywsAccent);
+    const palette = validAccent(root.dataset.ywsPalette) ?? "olive";
+    if (!scoped()) return;
+    try {
+      win.localStorage.setItem(localKey(currentId), accent ?? palette);
+    } catch {
+    }
+    if (!choices || !sharing) return;
+    const value = accent ?? "default." + palette;
+    choices.set(currentId, value);
+    const encoded = Array.from(choices, ([id, choice]) => id + ":" + choice).join("|");
+    const attrs = "; Domain=" + sharing.domain + "; Path=/; Secure; SameSite=Lax";
+    try {
+      doc.cookie = cookieName() + "=" + encoded + "; Max-Age=31536000" + attrs;
+      if (doc.cookie.split(";").some((c) => c.trim() === cookieName() + "=" + encoded)) {
+        for (const id of sharing.origins.keys()) {
+          if (doc.cookie.includes(localKey(id) + "=")) doc.cookie = localKey(id) + "=; Max-Age=0" + attrs;
+        }
+      }
+    } catch {
+    }
   };
   const sync = () => {
+    const choices = read();
     for (const row of details.querySelectorAll("[data-shell-product-id]:not([data-shell-current])")) {
       let accent;
       const id = row.dataset.shellProductId ?? "";
       try {
         if (row.hasAttribute("href")) {
-          accent = sharedAccent(id, row.href);
-          if (!accent && scoped() && new URL(row.href).origin === win.location.origin) accent = validAccent(win.localStorage.getItem(cookieName(id)));
+          const origin = new URL(row.href).origin;
+          if (sharing?.origins.get(id) === origin) accent = validAccent(choices?.get(id)?.replace(/^default\./, ""));
+          if (!accent && scoped() && origin === win.location.origin) accent = validAccent(win.localStorage.getItem(localKey(id)) ?? void 0);
         }
       } catch {
       }
@@ -257,13 +328,17 @@ function bindProductAccents(details, configured) {
     publish();
     sync();
   });
-  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-yws-accent", "data-yws-palette", "data-yws-accent-scope"] });
-  win.addEventListener("storage", sync);
-  details.addEventListener("toggle", sync);
+  observer.observe(root, { attributes: true, attributeFilter: ["data-yws-accent", "data-yws-palette", "data-yws-accent-scope"] });
+  const controller = new win.AbortController();
+  const events = { signal: controller.signal };
+  win.addEventListener("storage", sync, events);
+  win.addEventListener("focus", sync, events);
+  details.addEventListener("toggle", sync, events);
+  if ("cookieStore" in win) win.cookieStore?.addEventListener("change", sync, events);
   return () => {
+    disposeIcon();
     observer.disconnect();
-    win.removeEventListener("storage", sync);
-    details.removeEventListener("toggle", sync);
+    controller.abort();
   };
 }
 function bindShellMenu(details, options = {}) {
@@ -283,6 +358,7 @@ function bindPopupMenu(trigger, panel, options = {}) {
 }
 export {
   bindPopupMenu,
+  bindProductFavicon,
   bindShellMenu,
   renderAvatar,
   renderLogout,
