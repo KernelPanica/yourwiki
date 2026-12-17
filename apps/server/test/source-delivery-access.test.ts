@@ -21,7 +21,7 @@ async function fixture(t:any){
  const session=createSession(db,'reader'),headers={cookie:'yourwiki_v2_session='+session.token},app=buildApp({database:db,storage:store,publicUrl:'https://wiki.example.test'});
  t.after(async()=>{await app.close();db.close();await rm(root,{recursive:true,force:true});});
  async function create(format:string,source:string){const result=await documents.create({userId:'owner',parentId:'folder',title:'Document.'+format,format,localOnly:true},bytes(source));db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(result.documentId);return result;}
- async function preview(result:Awaited<ReturnType<typeof create>>,kind:'pdf'|'document',artifacts:{digest:string;size:number;name:string;mimeType:string}[]){
+ async function preview(result:Awaited<ReturnType<typeof create>>,kind:'pdf'|'document'|'canvas',artifacts:{digest:string;size:number;name:string;mimeType:string}[]){
   const manifest={schemaVersion:1,documentId:result.documentId,revision:1,sourceDigest:result.blob.digest,converterVersion:'preview-v2',kind,primary:artifacts[0]!.name,artifacts};
   const stored=await store.put(bytes(JSON.stringify(manifest)),{maxBytes:1024**2});
   db.prepare('INSERT INTO previews(document_id,revision,manifest_digest,converter_version,created_at) VALUES(?,?,?,?,?)').run(result.documentId,1,stored.digest,'preview-v2',Date.now());
@@ -127,4 +127,14 @@ test('view selects prepared derived HTML for denied PDF and explains missing res
  const other=await f.create('pdf','%PDF-no-render');await f.preview(other,'pdf',[{...other.blob,name:'content',mimeType:'application/pdf'}]);f.db.prepare('UPDATE resources SET export_disabled=1 WHERE id=?').run(other.documentId);
  const restricted=await f.app.inject({url:`/api/documents/${other.documentId}/view`,headers:f.headers});assert.equal(restricted.json().manifest.kind,'restricted');assert.deepEqual(restricted.json().manifest.artifacts,[]);
  f.db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run(JSON.stringify({reader:{visible:false}}),pdf.documentId);assert.equal((await f.app.inject({url:`/api/documents/${pdf.documentId}/view`,headers:f.headers})).statusCode,404);
+});
+
+
+test('generated canvas rendition is readable without export while original JSON stays denied',async t=>{
+ const {convert}=await import('../src/worker/conversion.ts');const f=await fixture(t),graph=await f.create('canvas',JSON.stringify({nodes:[{type:'text',text:'Visible',secret:'HIDDEN-METADATA'}],edges:[],secret:'HIDDEN-ROOT'}));
+ const result=await convert(f.store,graph.blob,'canvas',new AbortController().signal),receipt=await f.preview(graph,'canvas',result.artifacts);
+ f.db.prepare('UPDATE resources SET export_disabled=1 WHERE id=?').run(graph.documentId);
+ const view=await f.app.inject({url:`/api/documents/${graph.documentId}/view`,headers:f.headers});assert.equal(view.json().manifest.kind,'document');assert.equal(view.json().manifest.primary,'rendered');
+ const base=`/api/documents/${graph.documentId}/previews/${receipt.digest}/assets/`;assert.equal((await f.app.inject({url:base+'content',headers:f.headers})).statusCode,403);
+ const html=await f.app.inject({url:base+'rendered',headers:f.headers});assert.equal(html.statusCode,200);assert.match(html.body,/Visible/);assert.doesNotMatch(html.body,/HIDDEN/);
 });

@@ -66,7 +66,7 @@ export async function readOfficeArchive(store: BlobStore, source: Readable, sign
 const profile = '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item></oor:items>';
 
 export async function convertOffice(store: BlobStore, source: BlobRef, format: string, signal: AbortSignal, options: OfficeOptions = {}, target: BlobStore = store): Promise<ConversionResult> {
-  if (process.platform !== 'linux' || !officeFormats.has(format)) throw new ConversionError('PREVIEW_UNSUPPORTED');
+  if (process.platform !== 'linux' || (!officeFormats.has(format)&&format!=='pdf')) throw new ConversionError('PREVIEW_UNSUPPORTED');
   signal.throwIfAborted();
   const root = options.officeRoot ?? '/usr/lib/libreoffice', bwrap = options.bwrap ?? '/usr/bin/bwrap', prlimit = options.prlimit ?? '/usr/bin/prlimit';
   if (![root,bwrap,prlimit].every(isAbsolute)) throw new ConversionError('CONVERTER_UNAVAILABLE');
@@ -74,14 +74,14 @@ export async function convertOffice(store: BlobStore, source: BlobRef, format: s
   catch { throw new ConversionError('CONVERTER_UNAVAILABLE', false); }
   const limit = options.outputLimit ?? 64 * 1024 ** 2, slidesLimit = options.maxSlides ?? 200;
   for (const value of [limit, slidesLimit, options.timeoutMs ?? 120_000]) if (!Number.isSafeInteger(value) || value < 1) throw new ConversionError('INVALID_CONVERTER_REQUEST');
-  const presentation = decks.has(format), table = sheets.has(format);
+  const pdf=format==='pdf',presentation = decks.has(format)||pdf, table = sheets.has(format);
   const work = await mkdtemp(join(tmpdir(), 'yourwiki-office-'));
   try {
     const runner = join(work,'runner.sh'), registry = join(work,'registry.xcu');
     const filter = presentation ? 'pdf:impress_pdf_Export' : table ? 'html:HTML (StarCalc)' : 'html:HTML (StarWriter)';
     const script = `#!/bin/sh
 set -eu
-/opt/office/program/soffice -env:UserInstallation=file:///profile --headless --nologo --nodefault --norestore --convert-to '${filter}' --outdir /out /input.${format} >&2
+${pdf?'cp /input.pdf /out/input.pdf':`/opt/office/program/soffice -env:UserInstallation=file:///profile --headless --nologo --nodefault --norestore --convert-to '${filter}' --outdir /out /input.${format} >&2`}
 ` + (presentation ? `test -s /out/input.pdf
 pages=$(/usr/bin/pdfinfo /out/input.pdf | while read -r key value rest; do if [ "$key" = "Pages:" ]; then printf '%s\\n' "$value"; fi; done)
 case "$pages" in ''|*[!0-9]*) exit 30;; esac
@@ -127,6 +127,7 @@ rm /out/input.pdf
       if (presentation) {
         const slides = artifacts.filter(item => /^slide-\d+\.png$/.test(item.name)).sort((a,b) => Number(a.name.match(/\d+/)![0])-Number(b.name.match(/\d+/)![0]));
         if (!slides.length || slides.length > slidesLimit || slides.some((item,index) => item.name !== `slide-${index+1}.png` || !artifacts.some(thumb => thumb.name === `thumb-${index+1}.png`))) throw new ConversionError('INVALID_CONVERTER_OUTPUT');
+        if(pdf){const html='<!doctype html><meta charset="utf-8"><title>PDF preview</title>'+slides.map((slide,i)=>`<p>Page ${i+1}</p><img style="max-width:100%" alt="Page ${i+1}" src="${slide.name}">`).join('');const ref=await target.put(bytes(html),{maxBytes:limit,signal});return {kind:'document',primary:'rendered',artifacts:[{...ref,name:'rendered',mimeType:'text/html'},...artifacts]};}
         const index = { schemaVersion: 1, slides: slides.map((item,i) => ({ index: i+1, image: item.name, thumbnail: `thumb-${i+1}.png` })) };
         const ref = await target.put(bytes(JSON.stringify(index)), { maxBytes: limit, signal });
         return { kind: 'presentation', primary: 'content', artifacts: [{ ...ref, name: 'content', mimeType: 'application/json' }, ...artifacts] };

@@ -1,3 +1,4 @@
+import {canvasPreviewHtml} from './graph-preview.ts';
 import {validateGraph,graphBytes,decode} from '../content-parity/validation.ts';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,13 +24,17 @@ export async function convert(store: BlobStore, source: BlobRef, format: string,
     try{for await(const chunk of stream){signal.throwIfAborted();size+=chunk.length;if(size>graphBytes)throw new ConversionError('PREVIEW_TOO_COMPLEX');chunks.push(Buffer.from(chunk));}}finally{stream.destroy();}
     try{validateGraph(decode(Buffer.concat(chunks)),format);}catch{throw new ConversionError('INVALID_GRAPH');}
     const artifact=target===store?source:await target.put((async function*(){yield Buffer.concat(chunks);})(),{maxBytes:graphBytes,signal});
-    return {kind:format,primary:'content',artifacts:[{...artifact,name:'content',mimeType:format==='canvas'?'application/json':'text/plain'}]};
+    const artifacts:PreviewArtifact[]=[{...artifact,name:'content',mimeType:format==='canvas'?'application/json':'text/plain'}];
+    if(format==='canvas'){const html=canvasPreviewHtml(decode(Buffer.concat(chunks))),ref=await target.put((async function*(){yield Buffer.from(html);})(),{maxBytes:options.outputLimit??16*1024**2,signal});artifacts.push({...ref,name:'rendered',mimeType:'text/html'});}
+    return {kind:format,primary:'content',artifacts};
   }
   if (officeFormats.has(format)) return convertOffice(store, source, format, signal, options.office, target);
   if (format === 'pdf') {
     const prefix = source.size ? (await buffer(await store.read(source.digest, { start: 0, end: Math.min(1023, source.size - 1) }))).toString('latin1') : '';
     if (!prefix.includes('%PDF-')) throw new ConversionError('INVALID_PDF');
-    return { kind: 'pdf', primary: 'content', artifacts: [{ ...source, name: 'content', mimeType: 'application/pdf' }] };
+    const artifacts:PreviewArtifact[]=[{...source,name:'content',mimeType:'application/pdf'}];
+    try{const derived=await convertOffice(store,source,'pdf',signal,{...options.office,maxSlides:Math.min(options.office?.maxSlides??200,200),outputLimit:Math.min(options.outputLimit??64*1024**2,options.office?.outputLimit??64*1024**2)},target);artifacts.push(...derived.artifacts);}catch(error){signal.throwIfAborted();if(!(error instanceof ConversionError))throw error;/* Original PDF viewing survives unavailable or bounded-out rasterization. */}
+    return {kind:'pdf',primary:'content',artifacts};
   }
   if (!['md', 'markdown', 'txt', 'text'].includes(format)) throw new ConversionError('PREVIEW_UNSUPPORTED');
   const textLimit = options.textLimit ?? 16 * 1024 ** 2;

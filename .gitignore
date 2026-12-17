@@ -117,6 +117,7 @@ tempCodeRunnerFile.py
 !/apps/server/test/source-delivery-access.test.ts
 !/apps/server/test/dashboard-batch.test.ts
 !/apps/server/test/derived-viewer.test.ts
+!/apps/server/test/derived-conversion.test.ts
 /apps/web/test/*
 !/apps/web/test/office-source-notification.test.ts
 /apps/server/README.md
