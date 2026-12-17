@@ -10,7 +10,7 @@ import {officeFormats} from './office/formats.ts';
 import {RecentDocuments} from './recent.ts';
 import {byteRange} from './http/byte-range.ts';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import type { Database } from './database.ts';
 import { PdfLayerService } from './pdf-layers.ts';
@@ -168,7 +168,10 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if (range === null) return reply.code(416).header('content-range', `bytes */${asset.size}`).send(errorEnvelope('INVALID_RANGE', request.id));
     reply.type(asset.mimeType).header('content-length', range ? range.end - range.start + 1 : asset.size);
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${asset.size}`);
-    return reply.send(await store.read(asset.digest, range));
+    const source=await store.read(asset.digest,range);
+    const allowed=()=>{const current=authenticateSession(db,sessionCookie(request));return current?.userId===receipt.actor.userId&&!!service.getPublished(current.userId,request.params.id)&&(asset.digest!==receipt.source.digest||access.allowsSourceDelivery(current.userId,request.params.id));};
+    if(!allowed()){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((async function*(){try{for await(const chunk of source){if(!allowed())throw new DocumentError('ACCESS_DENIED');yield chunk;}}finally{source.destroy();}})()));
   });
   registerDocumentDownload(app,store,request=>authenticateSession(db,sessionCookie(request)),(userId,id)=>{
     const published=service.getPublished(userId,id);
@@ -200,7 +203,10 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     reply.type('application/pdf').header('content-length', range ? range.end - range.start + 1 : blob.size);
     if (recovery) reply.header('content-disposition', 'attachment; filename="recovered.pdf"');
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${blob.size}`);
-    return reply.send(await store.read(blob.digest, range));
+    const source=await store.read(blob.digest,range);
+    const allowed=()=>{const current=authenticateSession(db,sessionCookie(request));return current?.userId===actor.userId&&access.allowsSourceDelivery(current.userId,params.id);};
+    if(!allowed()){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((async function*(){try{for await(const chunk of source){if(!allowed())throw new DocumentError('ACCESS_DENIED');yield chunk;}}finally{source.destroy();}})()));
   }
   app.get('/api/documents/:id/pdf/layers/:revision', { schema: { params: {
     type: 'object', required: ['id','revision'], properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, revision: { type: 'integer', minimum: 1 } },
