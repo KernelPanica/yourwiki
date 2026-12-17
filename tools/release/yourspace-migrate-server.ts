@@ -26,7 +26,7 @@ try{
  if(JSON.stringify(space.prepare('SELECT * FROM second_factor ORDER BY user_id').all())!==JSON.stringify(factors))throw Error('EXISTING_MFA_CHANGED');
  const oidc=new Oidc(space,new Accounts(space,{origin:issuer}),{issuer,fallbackEmailDomain:'ageofsilence.net'});
  if(oidc.client('yourwiki'))throw Error('CLIENT_ALREADY_EXISTS');
- const client=oidc.addClient({id:'yourwiki',name:'YourWiki',redirectUris:[wikiOrigin+'/api/auth/yourspace/callback'],postLogoutRedirectUris:[wikiOrigin+'/']});
+ const client=oidc.addClient({id:'yourwiki',name:'YourWiki',allowedScopes:['openid','profile','email','groups','google_identity'],redirectUris:[wikiOrigin+'/api/auth/yourspace/callback'],postLogoutRedirectUris:[wikiOrigin+'/']});
  await writeFile(join(root,'client.secret'),client.secret,{mode:0o400,flag:'wx'});
  for(const db of [wiki,space]){if(db.pragma('integrity_check',{simple:true})!=='ok'||db.pragma('foreign_key_check').length)throw Error('INVALID_STAGED_DATABASE');db.pragma('wal_checkpoint(TRUNCATE)');}
  await writeFile(join(root,'report.json'),JSON.stringify({...report,preservedTables:Object.keys(before),wikiUsers:wiki.prepare('SELECT count(*) n FROM users').get().n,spaceUsers:space.prepare('SELECT count(*) n FROM users').get().n}),{mode:0o600});
