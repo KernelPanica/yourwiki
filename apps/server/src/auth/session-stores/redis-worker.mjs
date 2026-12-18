@@ -1,6 +1,6 @@
 import {parentPort, workerData} from 'node:worker_threads';
 import {createClient} from '@redis/client';
-const client = createClient({url: workerData.url, socket: {connectTimeout: 2000, reconnectStrategy: false}, disableOfflineQueue: true});
+const client = createClient({url: workerData.url, socket: {connectTimeout: 5000, reconnectStrategy: false}, disableOfflineQueue: true});
 client.on('error', () => {});
 let pending;
 async function connected() {

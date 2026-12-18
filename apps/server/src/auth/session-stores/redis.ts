@@ -5,7 +5,8 @@ export const sessionType = 'redis' as const;
 let worker: Worker | undefined;
 let namespace: string;
 const timeout = 5000;
-const startupTimeout = 30_000;
+// Cold worker startup also loads the Redis client. Session reads still fail closed after 5 s.
+const startupTimeout = 60_000;
 function connection() {
   const direct = process.env.YOURWIKI_SESSION_URL, file = process.env.YOURWIKI_SESSION_URL_FILE;
   if (direct && file) throw new Error('Configure one session URL source');

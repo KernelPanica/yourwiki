@@ -8,11 +8,11 @@ let client, connection;
 const moduleReady=import(workerData.module).then(({default:pg})=>{for(const oid of workerData.numericOids)pg.types.setTypeParser(oid,Number);return pg;});
 moduleReady.catch(()=>{});
 async function discard(db) {if(client===db){client=undefined;connection=undefined;}try{await db.end();}catch{}}
-async function connected(pin) {
+async function connected(pin,timeoutMs) {
  if(pin && (!client || connection!==pin)) throw Object.assign(Error('PostgreSQL transaction connection was lost'),{code:'08007'});
  if(client) return client;
  const pg=await moduleReady;
- const candidate=new pg.Client({connectionString:workerData.url,connectionTimeoutMillis:2000,statement_timeout:120000,options:workerData.connectionOptions});
+ const candidate=new pg.Client({connectionString:workerData.url,connectionTimeoutMillis:timeoutMs,statement_timeout:120000,options:workerData.connectionOptions});
  candidate.on('error',()=>{if(client===candidate){client=undefined;connection=undefined;}});
  try{await candidate.connect();}catch(error){void discard(candidate);throw error;}
  client=candidate;connection=randomUUID();return client;
@@ -20,7 +20,7 @@ async function connected(pin) {
 async function handle({text,values,shared,pin,timeoutMs}) {
  const state=new Int32Array(shared,0,2);let response,db;
  try {
-  db=await connected(pin);
+  db=await connected(pin,timeoutMs);
   const result=await db.query({text,values,rowMode:'array',query_timeout:timeoutMs});
   const last=Array.isArray(result)?result[result.length-1]:result;
   response={rows:last?.rows??[],fields:last?.fields?.map(f=>f.name)??[],changes:last?.rowCount??0,connection};
