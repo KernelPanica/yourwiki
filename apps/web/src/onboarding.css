@@ -4,23 +4,12 @@
 }
 
 :root:not([data-theme=terminal]) .notice.onboarding-hint {
-  color: #592900;
-  background: #ffdfb8;
-  border-color: #d58339;
-}
-
-:root[data-theme=dark] .notice.onboarding-hint {
-  color: #ffe4c7;
-  background: #4a2b15;
-  border-color: #a96532;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-theme=auto] .notice.onboarding-hint {
-    color: #ffe4c7;
-    background: #4a2b15;
-    border-color: #a96532;
-  }
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 :root:not([data-theme=terminal]) .onboarding-hint a {

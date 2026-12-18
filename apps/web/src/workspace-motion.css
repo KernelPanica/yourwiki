@@ -9,11 +9,11 @@
 .file-tree-row .ui-icon{stroke-width:1.75}
 .resource-settings>header button{display:grid;place-items:center}
 @keyframes workspace-fullscreen-enter{
- from{opacity:.7;transform:translateY(8px) scale(.985)}
+ from{opacity:.7;transform:translateY(4px)}
  to{opacity:1;transform:none}
 }
 @keyframes workspace-panel-enter{
- from{opacity:0;transform:translateX(20px)}
+ from{opacity:0;transform:translateX(8px)}
  to{opacity:1;transform:none}
 }
 @keyframes workspace-settings-enter{
@@ -26,10 +26,7 @@
 }
 @keyframes workspace-backdrop-enter{from{background-color:#0000}to{background-color:#0008}}
 @media(prefers-reduced-motion:no-preference){
- :root[data-animations=on] .file-tree-disclosure{transition:grid-template-rows 200ms var(--ease-standard)}
- :root[data-animations=on] .file-tree-children>li{animation:workspace-settings-enter 160ms var(--ease-enter)}
  :root[data-animations=on] .file-tree-chevron{transition:transform 160ms var(--ease-standard)}
- @starting-style{:root[data-animations=on] .file-tree-disclosure[data-open=true]{grid-template-rows:0fr}}
  :root[data-animations=on] :is(.office-fullscreen,.editor-fullscreen,.graph-fullscreen){animation:workspace-fullscreen-enter 200ms var(--ease-enter)}
  :root[data-animations=on] .document-sidebar:not([hidden]){animation:workspace-panel-enter 200ms var(--ease-enter)}
  /* Animate the selected section, preserving mounted forms and unsaved input. */

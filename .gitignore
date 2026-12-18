@@ -119,6 +119,8 @@ tempCodeRunnerFile.py
 !/apps/server/test/derived-viewer.test.ts
 !/apps/server/test/derived-conversion.test.ts
 /apps/web/test/*
+!/apps/web/test/canvas-links.test.ts
+!/apps/web/test/canvas-arrows.test.ts
 !/apps/web/test/office-source-notification.test.ts
 /apps/server/README.md
 /apps/web/README.md
@@ -190,3 +192,4 @@ yarn-error.log*
 !/tests/
 /tests/*
 !/tests/acceptance/
+!/apps/server/test/product-tour.test.ts

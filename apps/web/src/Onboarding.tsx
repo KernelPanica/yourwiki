@@ -1,3 +1,4 @@
+import {replayProductTour} from './ProductTour.tsx';
 import {createContext,useContext,useEffect,useId,useState,type ReactNode} from 'react';
 import {api,ApiError} from './api.ts';
 import './onboarding.css';
@@ -5,9 +6,9 @@ import './onboarding.css';
 const tips={
  welcome:['Заполните профиль, чтобы коллеги могли узнать вас и связаться с вами.','Complete your profile so teammates can recognize and contact you.'],
  profile:['В профиле YourSpace заполните доступные для редактирования поля. Лиды и ПМы по умолчанию видят рабочие контакты, роль и статус. Телефон, дополнительная почта и дата рождения видны вам и суперадмину. Другим участникам эти поля доступны только по отдельно выданным правам.','Complete the editable fields in YourSpace. Leads and project managers can see work contact details, role, and status by default. You and the superadmin can see your phone, secondary email, and birth date. Others need permission to see those fields.'],
- document:['Название и формат файла указаны вверху. Ниже находится рабочая область документа. По ссылке со стрелкой слева можно вернуться к списку файлов.','The file name and format appear at the top. The document workspace is below. Use the arrow link on the left to return to the file list.'],
+ document:['Название файла и действия — вверху. Чтобы вернуться к списку документов, выберите «Файлы».','The file name and actions are above. Choose Files to return to the document list.'],
  denied:['Если вам нужен доступ к документу, скопируйте ссылку ниже и отправьте её администратору или тому, кто поделился документом.','If you need access to this document, copy the link below and send it to an administrator or the person who shared the document.'],
- permissions:['При включённом наследовании действуют права родительской папки. Отключение наследования позволяет задать права для этого объекта отдельно.','When inheritance is on, permissions come from the parent folder. Turn inheritance off to manage permissions for this item separately.'],
+ permissions:['Наследование применяет права родительской папки. Отключите его, чтобы настроить доступ отдельно.','Inheritance applies the parent folder’s permissions. Turn it off to manage access separately.'],
  trash:['Перемещение в корзину скрывает документ из рабочего списка. Суперадмин может восстановить документ из корзины в настройках.','Moving a document to trash removes it from the working list. A superadmin can restore it from Trash in settings.'],
 } as const;
 
@@ -70,13 +71,14 @@ export function GuidePreferences({variant}:{variant?:'profile'}={}){
   <h3>{ru?'Подсказки по инструменту':'Tool tips'}</h3>
   <label className="check"><input type="checkbox" checked={!progress.disabled} onChange={event=>save({...progress,disabled:!event.target.checked})}/>{ru?'Показывать подсказки при знакомстве с функциями':'Show tips when discovering features'}</label>
   <p className="muted account-profile-hint">{ru?'Настройка для вашего аккаунта в этом браузере. Esc закрывает текущую подсказку.':'Saved for your account in this browser. Esc dismisses the current tip.'}</p>
+  <button type="button" onClick={()=>replayProductTour()}>{ru?'Пройти обзор YourWiki':'Explore YourWiki'}</button>
   <button type="button" onClick={()=>save(initial)}>{ru?'Показать подсказки заново':'Show tips again'}</button>
  </section>;
  return <section aria-label={ru?'Подсказки':'Tips'} className="onboarding-actions">
   <button type="button" onClick={()=>save({...progress,disabled:!progress.disabled})}>
    {progress.disabled?(ru?'Включить подсказки':'Turn on tips'):(ru?'Выключить подсказки':'Turn off tips')}
   </button>
-  <button type="button" onClick={()=>save(initial)}>{ru?'Пройти обучение заново':'Restart onboarding'}</button>
+  <button type="button" onClick={()=>replayProductTour()}>{ru?'Пройти обзор YourWiki':'Explore YourWiki'}</button>
  </section>;
 }
 

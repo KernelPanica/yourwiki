@@ -1,0 +1,455 @@
+:root .canvas-workspace.graph-workspace {
+  padding: 0;
+  gap: 0;
+}
+:root .canvas-workspace.graph-workspace > .graph-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  min-height: 52px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+:root .canvas-workspace .graph-actions > * {
+  flex: 0 0 auto;
+}
+:root .canvas-workspace .graph-actions .file-view-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 0;
+}
+:root .canvas-workspace .graph-actions button,
+:root .canvas-workspace .canvas-editor button:not(.canvas-port, .canvas-resize, .canvas-swatch) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  margin: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  font-size: 14px;
+  line-height: 1.35;
+}
+:root .canvas-workspace .graph-actions button[hidden] {
+  display: none;
+}
+:root .canvas-workspace button svg {
+  flex-shrink: 0;
+}
+:root .canvas-workspace .graph-actions button:not(:disabled):hover,
+:root
+  .canvas-workspace
+  .canvas-editor
+  button:not(.canvas-port, .canvas-resize, .canvas-swatch):is(:hover, [aria-pressed='true']) {
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+:root .canvas-workspace .graph-actions button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+}
+:root
+  .canvas-workspace
+  .canvas-editor
+  :is(.canvas-toolbar button[aria-pressed='true'], button.canvas-primary):not(
+    .canvas-port,
+    .canvas-resize,
+    .canvas-swatch
+  ) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root .canvas-workspace > .canvas-editor {
+  display: flex;
+  flex-direction: row;
+  height: 68dvh;
+  min-height: 400px;
+  border: 0;
+  border-radius: 0;
+  container: editor / inline-size;
+}
+:root .canvas-workspace.graph-fullscreen > .canvas-editor {
+  height: auto;
+  min-height: min(350px, 60dvh);
+  flex: 1;
+}
+.canvas-desk {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  container: desk / inline-size;
+  isolation: isolate;
+  overflow: clip;
+}
+:root .canvas-workspace .canvas-stage {
+  height: 100%;
+  min-height: 0;
+  background-color: var(--canvas);
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 28%, transparent) 1px, transparent 1.2px);
+}
+:root .canvas-workspace .canvas-desk > :is(.canvas-toolbar, .canvas-zoom, .canvas-objects, .canvas-selection) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  z-index: 3;
+  bottom: 20px;
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.canvas-toolbar,
+.canvas-desk > .canvas-selection {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.canvas-zoom {
+  right: 20px;
+}
+.canvas-zoom output {
+  min-width: 44px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-objects {
+  left: 20px;
+}
+:root .canvas-workspace .canvas-desk > .canvas-selection {
+  top: 12px;
+  bottom: auto;
+  flex-wrap: wrap;
+  width: max-content;
+  justify-content: center;
+  max-height: 45%;
+  overflow: auto;
+}
+.canvas-connect {
+  position: absolute;
+  inset: 72px auto auto 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  z-index: 4;
+  border-radius: 8px;
+  pointer-events: none;
+}
+:root .canvas-workspace .canvas-editor .canvas-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--card-color, var(--line));
+  box-shadow: var(--shadow-sm);
+  border-radius: 12px;
+  padding: 16px;
+}
+:root .canvas-workspace .canvas-editor .canvas-group {
+  background: color-mix(in srgb, var(--card-color, var(--muted)) 9%, transparent);
+  border: 2px dashed var(--card-color, var(--control-line));
+  box-shadow: none;
+}
+:root .canvas-workspace .canvas-editor .canvas-card.selected {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 0;
+  background: color-mix(in srgb, var(--surface) 30%, var(--accent-wash));
+}
+.canvas-workspace .canvas-card-kind {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
+  opacity: 1;
+  margin: 0;
+}
+.canvas-workspace .selected .canvas-card-kind {
+  color: var(--accent-ink);
+}
+.canvas-workspace .canvas-card-content {
+  min-height: 0;
+  line-height: 1.45;
+  max-height: none;
+  white-space: pre-wrap;
+}
+.canvas-workspace .canvas-card .graph-node-link {
+  display: inline-flex;
+  position: static;
+  align-self: start;
+  gap: 6px;
+  background: none;
+  padding: 0;
+  min-height: 24px;
+  flex-shrink: 0;
+}
+.canvas-workspace .canvas-card:has(.graph-node-link) .canvas-card-content {
+  max-height: none;
+}
+.canvas-workspace .canvas-card .graph-node-link:hover {
+  text-decoration: underline;
+}
+.canvas-workspace .canvas-pane {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 260px;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.canvas-workspace .canvas-pane > * {
+  flex-shrink: 0;
+}
+.canvas-workspace .canvas-inspector {
+  flex-basis: 316px;
+  border-right: none;
+  border-left: 1px solid var(--line);
+  gap: 16px;
+}
+.canvas-workspace .canvas-pane label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.canvas-workspace .canvas-pane :is(input, textarea) {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface-inset);
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.canvas-workspace .canvas-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.canvas-workspace .canvas-line strong {
+  font-size: 18px;
+}
+.canvas-workspace .canvas-related {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+:root .canvas-workspace .canvas-editor .canvas-pane button.canvas-row {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+}
+.canvas-row span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.canvas-workspace .canvas-colors {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+:root .canvas-workspace .canvas-colors .canvas-swatch {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  padding: 0;
+}
+
+.canvas-workspace .canvas-inspector a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:root .canvas-workspace :focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+@container desk (max-width:1060px) {
+  .canvas-toolbar span,
+  .canvas-objects span {
+    display: none;
+  }
+}
+@container editor (min-width:720px) {
+  :root .canvas-workspace .canvas-nav + .canvas-desk > .canvas-toolbar {
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    flex-direction: column;
+    bottom: auto;
+  }
+  :root .canvas-workspace .canvas-nav + .canvas-desk > .canvas-objects,
+  .canvas-nav + .canvas-desk .canvas-toolbar span {
+    display: none;
+  }
+}
+@container desk (max-width:800px) {
+  :root .canvas-workspace .canvas-desk > :is(.canvas-zoom, .canvas-objects) {
+    bottom: auto;
+    top: 8px;
+  }
+  .canvas-zoom {
+    right: 8px;
+  }
+  .canvas-objects {
+    left: 8px;
+  }
+  :root .canvas-workspace .canvas-desk > .canvas-selection {
+    bottom: 76px;
+    top: auto;
+  }
+}
+@container editor (max-width:719px) {
+  :root .canvas-workspace .canvas-pane {
+    position: absolute;
+    inset: auto 0 0;
+    border-radius: 16px 16px 0 0;
+    max-height: 50%;
+    border: 1px solid var(--line);
+    padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-float);
+    gap: 8px;
+  }
+  :root .canvas-workspace .canvas-inspector:has(textarea:focus, input:focus) {
+    max-height: 70%;
+  }
+  :root .canvas-workspace .canvas-pane textarea {
+    height: 96px;
+  }
+  :root .canvas-workspace .canvas-desk > .canvas-toolbar {
+    gap: 0;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  :root .canvas-workspace .canvas-desk > .canvas-selection {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    gap: 0;
+  }
+  :root .canvas-workspace .canvas-editor button:not(.canvas-port, .canvas-resize, .canvas-swatch) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .canvas-desk > .canvas-selection button span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  :root .canvas-workspace.graph-workspace > .graph-actions {
+    gap: 0;
+    padding: 4px;
+    justify-content: space-between;
+  }
+  :root .canvas-workspace.graph-workspace > .graph-actions button {
+    min-width: 36px;
+    padding: 6px;
+    min-height: 44px;
+  }
+  :root .canvas-workspace .graph-actions .file-view-controls {
+    gap: 0;
+  }
+  :root .canvas-workspace.graph-workspace > .graph-actions .graph-status {
+    flex: 1 0 100%;
+    text-align: right;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
+:root .canvas-workspace .graph-actions .canvas-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  margin-right: 8px;
+  font-size: 16px;
+}
+.canvas-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .canvas-workspace .canvas-desk .canvas-edge {
+  color: var(--muted);
+}
+:root .canvas-workspace .canvas-desk .canvas-edge.selected {
+  color: var(--accent-ink);
+}
+.canvas-workspace .canvas-card:is([data-type='file'], [data-type='link']) .canvas-card-content,
+.canvas-workspace .canvas-card-content > div:first-child:has(+ div:empty),
+.canvas-workspace .canvas-card-content > div:first-child:not(.canvas-md-list):not(.canvas-md-heading) {
+  font-size: 1.13em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.canvas-workspace .canvas-card-content > div:has(+ div) {
+  overflow-wrap: anywhere;
+}
+.canvas-workspace .canvas-desk .canvas-card-content > div:empty {
+  height: 8px;
+}
+@media (max-width: 720px) {
+  :root .canvas-workspace .graph-actions .canvas-name {
+    flex: 1 1 54%;
+    font-size: 14px;
+    min-height: 28px;
+    order: -2;
+    padding-left: 8px;
+  }
+  :root .canvas-workspace.graph-workspace > .graph-actions .graph-status {
+    flex: 0 1 auto;
+    order: -1;
+  }
+}
+.canvas-workspace .canvas-help {
+  margin-top: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.canvas-help summary {
+  cursor: pointer;
+}
+:root .canvas-workspace.graph-workspace > .graph-actions .graph-status {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  align-self: center;
+}

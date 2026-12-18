@@ -31,3 +31,11 @@
   border: 0;
 }
 .file-information-actions .source-delivery-options { padding-inline: 0; }
+/* The dialog owns scrolling; external-version actions stay with their status. */
+:root .file-information .provider-sync {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border-bottom: 0;
+}

@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import Fastify from 'fastify';
+import {openDatabase} from '../src/database.ts';
+import {registerAuth} from '../src/auth/routes.ts';
+import {createSession,csrfForToken} from '../src/auth/sessions.ts';
+
+test('tour claims application visit once per account across sessions; requires auth, origin and CSRF',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'wiki-tour-')),db=openDatabase(join(dir,'wiki.sqlite')),app=Fastify();
+ t.after(async()=>{await app.close();db.close();await rm(dir,{recursive:true,force:true});});
+ registerAuth(app,db,'https://wiki.test');
+ for(const id of ['one','two'])db.prepare("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES(?,?,?,'!','member')").run(id,id,id);
+ const a=createSession(db,'one'),b=createSession(db,'one'),c=createSession(db,'two');
+ const headers=(session:typeof a)=>({cookie:'yourwiki_v2_session='+session.token,origin:'https://wiki.test','x-csrf-token':csrfForToken(session.token)});
+ const visit=(session:typeof a)=>app.inject({method:'POST',url:'/api/account/onboarding/visit',headers:{...headers(session),'content-type':'application/json'},payload:{}});
+ assert.equal((db.prepare('SELECT count(*) AS n FROM user_product_tours').get() as {n:number}).n,0,'login does not claim onboarding');
+ assert.equal((await app.inject({url:'/api/account',headers:headers(a)})).statusCode,200);
+ assert.equal((db.prepare('SELECT count(*) AS n FROM user_product_tours').get() as {n:number}).n,0,'reading account does not claim onboarding');
+ assert.equal((await app.inject({method:'POST',url:'/api/account/onboarding/visit'})).statusCode,401);
+ for(const override of [{origin:'https://evil.test'},{'x-csrf-token':'wrong'}])assert.equal((await app.inject({method:'POST',url:'/api/account/onboarding/visit',headers:{...headers(a),...override}})).statusCode,403);
+ const claims=await Promise.all([visit(a),visit(b)]);
+ assert.deepEqual(claims.map(r=>r.json().showTour).sort(),[false,true]);
+ assert.equal((await visit(c)).json().showTour,true);
+ assert.equal((await visit(a)).json().showTour,false);
+ const outcome=await app.inject({method:'POST',url:'/api/account/onboarding/outcome',headers:headers(a),payload:{outcome:'completed',userId:'two'}});
+ assert.equal(outcome.statusCode,200);
+ assert.equal((db.prepare('SELECT outcome FROM user_product_tours WHERE user_id=?').get('one') as {outcome:string|null}).outcome,'completed');
+ assert.equal((db.prepare('SELECT outcome FROM user_product_tours WHERE user_id=?').get('two') as {outcome:string|null}).outcome,null);
+ assert.equal((await app.inject({method:'POST',url:'/api/account/onboarding/outcome',headers:headers(a),payload:{outcome:'bad'}})).statusCode,400);
+});

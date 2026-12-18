@@ -16,6 +16,21 @@ export function registerAuth(app: FastifyInstance, db: Database, publicUrl: stri
 
   if(!features.yourspace)app.get('/api/auth/options',async()=>({mode:'yourspace',available:false}));
 
+  for(const operation of ['visit','outcome'] as const)app.post('/api/account/onboarding/'+operation,{bodyLimit:1024},(request,reply)=>{
+    reply.header('cache-control','no-store');
+    const actor=authenticateSession(db,sessionCookie(request)),csrf=request.headers['x-csrf-token'];
+    if(!actor)return reply.code(401).send(errorEnvelope('SESSION_REQUIRED',request.id));
+    if(!sameOrigin(request)||typeof csrf!=='string'||!validCsrf(actor,csrf))return reply.code(403).send(errorEnvelope('CSRF_REJECTED',request.id));
+    if(operation==='visit'){
+      const claimed=db.prepare('INSERT INTO user_product_tours(user_id,first_visited_at) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING RETURNING user_id').get(actor.userId,Date.now());
+      return {showTour:!!claimed};
+    }
+    const outcome=(request.body as {outcome?:unknown}|null)?.outcome;
+    if(outcome!=='skipped'&&outcome!=='completed')return reply.code(400).send(errorEnvelope('INVALID_REQUEST',request.id));
+    db.prepare('UPDATE user_product_tours SET outcome=?,finished_at=? WHERE user_id=?').run(outcome,Date.now(),actor.userId);
+    return {ok:true};
+  });
+
   const processNotes = () => db.prepare('SELECT topic,ru,en,link FROM onboarding_process ORDER BY topic').all();
   app.put<{Body:{topic:string;ru:string;en:string;link:string}}>('/api/admin/onboarding/process',{
     bodyLimit:8192,

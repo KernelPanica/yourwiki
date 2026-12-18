@@ -356,14 +356,214 @@ function bindShellMenu(details, options = {}) {
 function bindPopupMenu(trigger, panel, options = {}) {
   return bind(trigger, panel, void 0, options);
 }
+var tourKey = (key) => "yws.tour." + key;
+function pendingTour(key) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(tourKey(key)) || "null");
+    if (value && value.path === location.pathname + location.search && Number.isSafeInteger(value.index) && value.until > Date.now()) return value;
+  } catch {
+  }
+}
+function hasPendingTour(key) {
+  return !!pendingTour(key);
+}
+var closeActiveTour;
+function showProductTour({ language, steps, resumeKey, onFinish }) {
+  closeActiveTour?.();
+  const ru = language === "ru";
+  const dialog = document.createElement("dialog");
+  dialog.className = "yws-tour first-visit-tour";
+  dialog.lang = language;
+  dialog.setAttribute("aria-labelledby", "yws-tour-title");
+  dialog.setAttribute("aria-describedby", "yws-tour-copy");
+  function make(tag, parent, cls) {
+    const node = document.createElement(tag);
+    node.className = "yws-tour-" + cls;
+    parent.append(node);
+    return node;
+  }
+  const ring = make("div", dialog, "ring");
+  ring.setAttribute("aria-hidden", "true");
+  const panel = make("div", dialog, "panel");
+  const header = make("div", panel, "header");
+  const count = make("span", header, "count");
+  const progress = make("progress", header, "progress");
+  progress.max = steps.length || 1;
+  progress.setAttribute("aria-hidden", "true");
+  const content = make("div", panel, "content");
+  content.setAttribute("aria-live", "polite");
+  content.setAttribute("aria-atomic", "true");
+  const title = make("h2", content, "title");
+  title.id = "yws-tour-title";
+  const copy = make("p", content, "copy");
+  copy.id = "yws-tour-copy";
+  const action = make("button", panel, "action");
+  const footer = make("div", panel, "footer");
+  const skip = make("button", footer, "skip"), back = make("button", footer, "back"), next = make("button", footer, "next");
+  for (const button of [skip, back, next, action]) button.type = "button";
+  skip.textContent = ru ? "\u041F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0442\u0443\u0440" : "Skip tour";
+  back.textContent = ru ? "\u041D\u0430\u0437\u0430\u0434" : "Back";
+  const resume = resumeKey ? pendingTour(resumeKey) : void 0;
+  let index = resume?.index ?? 0, disposed = false, cleanup, waiting = false;
+  let frame = 0, timer = 0, target = null;
+  function reset() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    target = null;
+    const fn = cleanup;
+    cleanup = void 0;
+    fn?.();
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    reset();
+    window.removeEventListener("resize", schedule);
+    window.removeEventListener("scroll", schedule, true);
+    if (dialog.open) dialog.close?.();
+    dialog.remove();
+    if (closeActiveTour === dispose) closeActiveTour = void 0;
+  }
+  function finish(outcome) {
+    if (disposed) return;
+    dispose();
+    onFinish?.(outcome);
+  }
+  function schedule() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(position);
+  }
+  function position() {
+    if (!target || disposed) return;
+    const r = target.getBoundingClientRect(), w = innerWidth, h = innerHeight;
+    const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+    const x = clamp(r.left - 5, 6, w - 12), y = clamp(r.top - 5, 6, h - 12);
+    const right = clamp(r.right + 5, x + 6, w - 6), bottom = clamp(r.bottom + 5, y + 6, h - 6);
+    Object.assign(ring.style, { left: x + "px", top: y + "px", width: right - x + "px", height: bottom - y + "px" });
+    const pw = panel.offsetWidth, ph = panel.offsetHeight;
+    let left = (x + right - pw) / 2, top = bottom + 16;
+    if (top + ph > h - 12) {
+      if (y >= ph + 28) top = y - ph - 16;
+      else if (w - right > pw + 28 || x > pw + 28) {
+        left = w - right > pw + 28 ? right + 16 : x - pw - 16;
+        top = (y + bottom - ph) / 2;
+      } else if (y > h - bottom) top = 12;
+    }
+    panel.style.left = clamp(left, 12, w - pw - 12) + "px";
+    panel.style.top = clamp(top, 12, h - ph - 12) + "px";
+  }
+  function advance(direction) {
+    if (waiting || disposed) return;
+    if (index + direction >= steps.length) return finish("completed");
+    if (index + direction < 0) return;
+    index += direction;
+    void show(direction);
+  }
+  async function show(direction) {
+    reset();
+    waiting = true;
+    const step = steps[index];
+    if (!step || disposed) return finish("skipped");
+    const missing = () => {
+      if (disposed) return;
+      index += direction;
+      if (index < 0 || index >= steps.length) finish("skipped");
+      else void show(direction);
+    };
+    if (step.path && step.path !== location.pathname + location.search) {
+      if (!resumeKey || !step.path.startsWith("/") || new URL(step.path, location.href).origin !== location.origin) return missing();
+      try {
+        sessionStorage.setItem(tourKey(resumeKey), JSON.stringify({ index, direction, path: step.path, until: Date.now() + 6e4 }));
+      } catch {
+        return missing();
+      }
+      dispose();
+      location.assign(step.path);
+      return;
+    }
+    cleanup = step.cleanup;
+    try {
+      if (step.prepare) await step.prepare();
+    } catch {
+      return missing();
+    }
+    const until = Date.now() + 2e3;
+    function find() {
+      if (disposed) return;
+      const el = typeof step.target === "string" ? Array.from(document.querySelectorAll(step.target)).find(visible) : step.target();
+      if (!el || !visible(el)) {
+        if (Date.now() >= until) return missing();
+        timer = window.setTimeout(find, 60);
+        return;
+      }
+      target = el;
+      el.scrollIntoView?.({ block: "center", inline: "nearest", behavior: "instant" });
+      count.textContent = ru ? "\u0428\u0430\u0433 " + (index + 1) + " \u0438\u0437 " + steps.length : "Step " + (index + 1) + " of " + steps.length;
+      progress.value = index + 1;
+      title.textContent = step.title;
+      copy.textContent = step.text;
+      action.hidden = !(step.action && step.onAction);
+      action.textContent = step.action ?? "";
+      back.disabled = index === 0;
+      next.textContent = index === steps.length - 1 ? ru ? "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C" : "Finish" : ru ? "\u0414\u0430\u043B\u0435\u0435" : "Next";
+      if (!dialog.isConnected) {
+        document.body.append(dialog);
+        if (dialog.showModal) dialog.showModal();
+        else dialog.open = true;
+      }
+      panel.scrollTop = 0;
+      waiting = false;
+      position();
+      schedule();
+      timer = window.setTimeout(position, 320);
+      (direction === -1 && index > 0 ? back : next).focus({ preventScroll: true });
+    }
+    find();
+  }
+  function visible(el) {
+    return el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  }
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    finish("skipped");
+  };
+  skip.onclick = () => finish("skipped");
+  back.onclick = () => advance(-1);
+  next.onclick = () => advance(1);
+  action.onclick = () => {
+    if (!waiting) {
+      const fn = steps[index].onAction;
+      finish("skipped");
+      fn?.();
+    }
+  };
+  dialog.onkeydown = (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      advance(e.key === "ArrowRight" ? 1 : -1);
+    }
+    e.stopPropagation();
+  };
+  window.addEventListener("resize", schedule);
+  window.addEventListener("scroll", schedule, true);
+  closeActiveTour = dispose;
+  if (resumeKey) try {
+    sessionStorage.removeItem(tourKey(resumeKey));
+  } catch {
+  }
+  void show(resume?.direction === -1 ? -1 : 1);
+  return dispose;
+}
 export {
   bindPopupMenu,
   bindProductFavicon,
   bindShellMenu,
+  hasPendingTour,
   renderAvatar,
   renderLogout,
   renderProductSwitcher,
   renderProfileMenu,
   renderShellIcon,
-  renderTopBar
+  renderTopBar,
+  showProductTour
 };

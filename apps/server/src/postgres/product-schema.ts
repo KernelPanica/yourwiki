@@ -1,3 +1,4 @@
+import {productTourMigration} from '../auth/product-tour-schema.ts';
 import {sessionDeviceMigration} from '../auth/session-device-schema.ts';
 import {apiKeySchema} from '../auth/api-key-schema.ts';
 import {appliedPrefix,historyError} from './sdk-postgres-migration-ledger.ts';
@@ -18,10 +19,10 @@ const applicationId=0x5957494b;
 /** Append native PostgreSQL migrations here; never change an installed entry. */
 const operationTimelineSql=providerOperationTimelineSchema(true);
 const scopedOperationTimelineSql=providerOperationTimelineScopedSchema();
-export const productSchemaMigrations=[{version:1,checksum:productSchemaChecksum,sql:readFileSync(new URL('./product-schema.sql',import.meta.url),'utf8')},{version:2,checksum:createHash('sha256').update(operationTimelineSql).digest('hex'),sql:operationTimelineSql},{version:3,checksum:createHash('sha256').update(apiKeySchema(true)).digest('hex'),sql:apiKeySchema(true)},{version:4,checksum:createHash('sha256').update(scopedOperationTimelineSql).digest('hex'),sql:scopedOperationTimelineSql},{version:5,checksum:createHash('sha256').update(sessionDeviceMigration).digest('hex'),sql:sessionDeviceMigration}] as const;
+export const productSchemaMigrations=[{version:1,checksum:productSchemaChecksum,sql:readFileSync(new URL('./product-schema.sql',import.meta.url),'utf8')},{version:2,checksum:createHash('sha256').update(operationTimelineSql).digest('hex'),sql:operationTimelineSql},{version:3,checksum:createHash('sha256').update(apiKeySchema(true)).digest('hex'),sql:apiKeySchema(true)},{version:4,checksum:createHash('sha256').update(scopedOperationTimelineSql).digest('hex'),sql:scopedOperationTimelineSql},{version:5,checksum:createHash('sha256').update(sessionDeviceMigration).digest('hex'),sql:sessionDeviceMigration},{version:6,checksum:createHash('sha256').update(productTourMigration).digest('hex'),sql:productTourMigration}] as const;
 // Source snapshot 83 was first shipped with native steps 1..3. Native-only
 // append migrations may be pending without changing that source snapshot.
-const sourceSnapshotNativeSteps=5;
+const sourceSnapshotNativeSteps=6;
 
 function installed(db:ProductSchemaDatabase):boolean {
  return Boolean(db.prepare("SELECT to_regclass('public.yourwiki_product_state') IS NOT NULL AS installed").get()?.installed);

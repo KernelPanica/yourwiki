@@ -30,7 +30,6 @@
 :root .admin-list li>div:has(>button+button){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 :root .settings-panels .notice,:root .preferences .notice{margin:16px 0}
 :root .file-command-bar{padding:16px;gap:12px;margin-bottom:24px}
-:root .file-create form fieldset{margin:16px 0 0;padding:16px;gap:16px}
 :root .file-tree{margin-top:0}
 :root .file-panel-heading{margin-bottom:8px}
 :root .document-sidebar>details{padding:8px 0}
@@ -274,7 +273,7 @@
 :root .page-heading .eyebrow{margin-bottom:4px}
 :root .library .file-command-bar{padding:8px 0;margin:0 0 8px;gap:8px;border:0;border-radius:0;background:transparent;box-shadow:none}
 :root .library .file-command-bar .file-actions{margin:0;gap:8px}
-:root .library .file-command-bar :is(.file-upload,.file-create){margin:0}
+:root .library .file-command-bar :is(.file-upload,.file-create-trigger){margin:0}
 :root .file-tree-location{margin:0;min-height:44px}
 :root .file-tree-location .file-tree-root-drop{min-height:44px;padding:8px 12px}
 :root .file-tree{border-radius:8px}
@@ -335,7 +334,6 @@
 :root .resource-settings .loading-skeleton{padding:0;min-height:144px}
 :root .resource-settings .loading-caption{margin-bottom:16px}
 /* Shared creation forms own their title/selectors/actions grouping. */
-:root .file-create .yws-create-record-fields{grid-template-columns:minmax(0,1fr)}
 :root .folder-create-form.yws-create-record-form{display:grid;grid-template-columns:minmax(0,1fr)}
 :root .folder-create-form .yws-create-record-fields{min-width:0;margin:0;padding:0;border:0}
 :root .folder-create-form .yws-field{max-width:480px;min-width:0}
@@ -361,4 +359,55 @@
 @media (max-width: 760px) {
   :root .library .page-heading { gap: 12px; }
   :root .library .file-list a { padding-inline: 12px; gap: 10px; }
+}
+
+/* Keep labels and form groups quiet beside document content. */
+:root .eyebrow{letter-spacing:0;text-transform:none;font-weight:500}
+:root .settings-categories{background:var(--surface)}
+:root .settings-categories>button{min-height:36px;padding:8px 12px}
+:root .settings-panels fieldset{background:transparent;margin-block:16px;padding:16px}
+:root .member-editor>fieldset{margin-bottom:0}
+@media(max-width:850px){:root .settings-categories>button{min-height:44px}}
+
+/* Keep the library commands independent of the expanded file form. */
+:root .file-command-bar .file-create-trigger {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:44px; padding:10px 16px; border-radius:8px;
+  background:var(--accent); color:var(--on-accent); border:1px solid var(--accent);
+}
+:root .file-command-bar .file-create-trigger[aria-expanded=true] {
+  background:var(--accent-wash); border-color:var(--accent-ink); color:var(--accent-ink);
+}
+:root .file-create:not([hidden]) {
+  box-sizing:border-box; width:min(100%, 720px); margin:0 0 20px; padding:16px;
+  background:var(--surface); border:1px solid var(--line); border-radius:12px;
+}
+:root .file-create .yws-create-record-fields {
+  display:grid; align-items:start; grid-template-columns:minmax(0, 1fr) minmax(200px, 35%); gap:16px;
+  padding:0; border:none; margin:0; min-width:0;
+}
+:root .file-create .yws-create-record-selectors {grid-template-columns:minmax(0,1fr); min-width:0}
+:root .file-create .yws-field {min-width:0; gap:6px; margin:0}
+:root .file-create label {font-size:14px; margin:0}
+:root .file-create input,:root .file-create button[role=combobox] {width:100%; min-height:44px; margin:0}
+:root .file-create .yws-create-record-actions {display:flex;justify-content:flex-end;gap:8px;margin:0}
+:root .file-create .yws-create-record-actions button {min-height:44px}
+@media(max-width:640px) {
+  :root .file-create .yws-create-record-fields {grid-template-columns:minmax(0,1fr);gap:12px}
+  :root .file-create:not([hidden]) {padding:12px}
+  :root .file-command-bar :is(.file-upload,.file-create-trigger,.file-actions>button) {padding-inline:10px}
+}
+.file-command-bar .command-short {display:none}
+@media(max-width:540px) {
+  :root .file-command-bar .command-full {display:none}
+  :root .file-command-bar .command-short {display:inline}
+  :root .library .file-command-bar .file-actions, :root .folder-page .file-command-bar .file-actions {display:contents}
+  :root .file-command-bar .file-actions>label {flex:1 0 100%;min-width:0}
+  :root .file-command-bar .file-actions>label select {width:100%}
+  :root .file-command-bar :is(.file-upload,.file-create-trigger,.file-actions>button) {
+    justify-content:center;flex:1 0 auto;gap:6px;padding-inline:6px;
+  }
+}
+@media(max-width:370px) {
+  :root .file-command-bar :is(.file-upload,.file-create-trigger,.file-actions>button) svg {display:none}
 }

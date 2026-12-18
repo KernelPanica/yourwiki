@@ -18,3 +18,338 @@
 :where(.appbar){display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 :where(.appbar-end){display:flex;align-items:center;gap:.5rem}
 .shell-profile-panel[hidden]{display:none}
+
+/* Shared geometry for product bars, including the native details fallback. */
+:root {
+  --yws-menu-edge: color-mix(in srgb, var(--yws-color-text) 16%, transparent);
+  --yws-menu-focus: var(--yws-color-focus);
+  --yws-menu-active: color-mix(in srgb, var(--yws-color-primary) 10%, var(--yws-color-surface-raised));
+  --yws-menu-depth: 0 8px 24px color-mix(in srgb, var(--yws-color-text) 8%, transparent);
+}
+:root .appswitch > .appswitch-trigger {
+  box-sizing: border-box;
+  min-height: 44px;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+:root .appswitch[open] > .appswitch-trigger {
+  border-color: var(--yws-menu-edge);
+  background: var(--yws-color-surface-hover);
+}
+:root .appswitch > .appswitch-menu,
+:root .shell-profile > .shell-profile-panel {
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--yws-menu-edge);
+  box-shadow: var(--yws-menu-depth);
+  max-block-size: min(72dvh, 32rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:root[data-theme=dark] :is(.appswitch-menu,.shell-profile-panel) { box-shadow: none }
+:root .appswitch > .appswitch-menu {
+  inline-size: min(320px, calc(100dvi - 32px));
+  inset-block-start: calc(100% + 4px);
+}
+:root .appswitch .appswitch-title {
+  margin: 0;
+  padding: 4px 8px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--yws-color-text-secondary);
+}
+:root .appswitch .appswitch-menu ul { margin: 0; padding: 0; display: grid; gap: 4px }
+:root .appswitch .appswitch-menu li { padding: 0; margin: 0 }
+:root .appswitch .appswitch-menu .appswitch-item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 32px minmax(0,1fr) 20px;
+  box-sizing: border-box;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+:root .appswitch .appswitch-item[aria-current] {
+  background: var(--yws-menu-active);
+  box-shadow: none;
+}
+:root .appswitch .appswitch-item:hover { background: var(--yws-color-surface-hover) }
+:root .appswitch .appswitch-text { display: grid; gap: 0; min-width: 0 }
+:root .appswitch .appswitch-name { font-size: 15px; font-weight: 600; line-height: 20px }
+:root .appswitch .appswitch-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--yws-color-text-secondary);
+}
+:root .appswitch .appswitch-check {
+  justify-self: center;
+  color: color-mix(in srgb, var(--yws-color-text) 60%, var(--yws-color-primary));
+}
+:root .shell-profile > .shell-profile-panel {
+  min-inline-size: min(232px, calc(100dvi - 32px));
+  max-inline-size: min(320px, calc(100dvi - 32px));
+  background: var(--yws-color-surface-raised);
+  color: var(--yws-color-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+:root .shell-profile .shell-profile-name { padding: 8px 8px 0; font-size: 15px; font-weight: 600 }
+:root .shell-profile .shell-profile-subtitle { padding: 0 8px; color: var(--yws-color-text-secondary); font-size: 13px }
+:root .shell-profile :is(.shell-profile-name,.shell-profile-subtitle) + :is(.shell-profile-item,form) {
+  margin-block-start: 8px;
+}
+:root .shell-profile .shell-profile-panel .shell-profile-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 36px;
+  padding: 8px;
+  border-radius: 6px;
+  text-decoration: none;
+  font: inherit;
+  color: inherit;
+}
+:root .shell-profile .shell-profile-item svg { flex: none; width: 18px; height: 18px }
+:root .shell-profile .shell-profile-panel .shell-profile-item:hover { background: var(--yws-color-surface-hover) }
+:root .shell-profile .shell-profile-panel > form:last-child {
+  padding-block-start: 4px;
+  margin-block-start: 4px;
+  border-block-start: 1px solid var(--yws-menu-edge);
+}
+:root .shell-profile .shell-avatar { background: var(--yws-menu-active); color: var(--yws-color-text) }
+:root :is(.appswitch,.shell-profile) :is(summary,a,button):focus-visible {
+  outline: 2px solid var(--yws-menu-focus);
+  outline-offset: 2px;
+}
+@media (max-width:640px), (pointer:coarse) {
+  :root .shell-profile .shell-profile-panel .shell-profile-item { min-block-size: 44px }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root .appswitch .appswitch-chevron { transition: none }
+}
+
+/* Product tour. The transparent modal leaves the live target visible and inert. */
+:root dialog.yws-tour[open] {
+  position:fixed;inset:0;display:block;margin:0;padding:0;border:0;border-radius:0;
+  width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;
+  background:transparent;box-shadow:none;color:var(--yws-color-text,CanvasText);font:inherit;
+}
+:root dialog.yws-tour::backdrop {background:transparent;backdrop-filter:none}
+:root .yws-tour-ring {
+  position:absolute;box-sizing:border-box;border-radius:10px;pointer-events:none;
+  box-shadow:0 0 0 3px var(--yws-color-primary,Highlight),0 0 0 200vmax rgb(8 10 14 / 62%);
+}
+:root .yws-tour-panel {
+  box-sizing:border-box;position:absolute;width:min(380px,100vw - 24px);max-height:calc(100dvh - 24px);
+  overflow:auto;overscroll-behavior:contain;border-radius:14px;padding:20px;
+  background:var(--yws-color-surface-raised,Canvas);border:1px solid var(--yws-color-border);
+  box-shadow:0 10px 38px #0003;text-align:start;overflow-wrap:anywhere;line-height:1.5;
+}
+:root .yws-tour-header,:root .yws-tour-footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+:root .yws-tour-header {gap:14px;font-size:13px;font-weight:600;color:var(--yws-color-text-secondary)}
+:root .yws-tour-progress {width:0;flex:1;height:4px;border:0;appearance:none;background:var(--yws-color-border);border-radius:8px;overflow:hidden;accent-color:var(--yws-color-primary)}
+.yws-tour-progress::-webkit-progress-bar {background:var(--yws-color-border)}
+.yws-tour-progress::-webkit-progress-value {background:var(--yws-color-primary)}
+.yws-tour-progress::-moz-progress-bar {background:var(--yws-color-primary)}
+:root .yws-tour-content h2 {margin:14px 0 6px;font:inherit;font-weight:700;font-size:19px;line-height:1.25;color:inherit}
+:root .yws-tour-content p {margin:0;font:inherit;font-size:15px;line-height:1.5;color:inherit}
+:root .yws-tour-footer {margin-top:20px}
+:root dialog.yws-tour button {
+  display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:0;width:auto;
+  padding:6px 12px;border:1px solid var(--yws-color-border);border-radius:8px;
+  background:transparent;color:inherit;box-shadow:none;font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+}
+:root dialog.yws-tour button[hidden] {display:none}
+:root dialog.yws-tour button:disabled {opacity:.5;cursor:default}
+:root dialog.yws-tour button.yws-tour-skip {padding-inline:0;margin-right:auto;border-color:transparent;font-weight:500}
+:root dialog.yws-tour button.yws-tour-action {margin-top:12px}
+:root dialog.yws-tour button.yws-tour-next {background:var(--yws-color-primary,Highlight);color:var(--yws-color-on-primary,HighlightText);border-color:transparent}
+:root dialog.yws-tour button:enabled:hover {text-decoration:underline;text-underline-offset:3px}
+:root dialog.yws-tour button:focus-visible {outline:2px solid var(--yws-color-focus,Highlight);outline-offset:2px}
+@media(max-width:480px),(pointer:coarse){
+  :root .yws-tour-panel {padding:16px}
+  :root dialog.yws-tour button {min-height:44px;padding-inline:9px}
+}
+
+/* Hallmark | YourWorkspace | component | existing product tokens | utilitarian */
+/* Critique: the text field exceeded its grid, and switches looked like checkboxes. */
+/* waive 24b: 3px plus the 1px track border centers the 16px thumb in its 24px switch. */
+:root {
+  --yws-control-height: 40px;
+  --yws-control-radius: 8px;
+  --yws-control-stroke: color-mix(in srgb, var(--yws-color-text) 38%, var(--yws-color-surface-raised));
+  --yws-control-hover: color-mix(in srgb, var(--yws-color-text) 65%, var(--yws-color-surface-raised));
+  --yws-control-focus: var(--yws-color-focus);
+}
+@media (max-width: 640px), (pointer: coarse) {
+  :root { --yws-control-height: 44px }
+}
+:root .yws-field { gap: 8px }
+.yws-field > label { font-weight: 500; line-height: 20px }
+:root .yws-button,
+:root .yws-field > :is(input, select),
+:root .account-sections :is(select, input[type=email]),
+:root .sdk-profile-settings :is(select, input[type=text], input[type=email]),
+:root .account-profile-settings select {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: var(--yws-control-height);
+  border-radius: var(--yws-control-radius);
+}
+:root .yws-button {
+  padding: 8px 16px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root .yws-button--sm { min-block-size: 32px; padding: 4px 12px }
+:root .yws-field > :is(input,select) {
+  padding: 8px 12px;
+  line-height: 20px;
+}
+:root .yws-field > :is(input,select):not([aria-invalid=true]) {
+  border-color: var(--yws-control-stroke);
+}
+:root .yws-field > :is(input,select):not(:disabled,[aria-invalid=true]):hover {
+  border-color: var(--yws-control-hover);
+}
+:root .yws-checkbox {
+  gap: 12px;
+  min-block-size: 24px;
+  align-items: flex-start;
+  line-height: 24px;
+}
+:root .yws-checkbox > input[type=checkbox],
+:root .account-sections label.check > input[type=checkbox],
+:root .sdk-profile-settings input[type=checkbox] {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 20px;
+  block-size: 20px;
+  min-block-size: 20px;
+  margin: 2px 0;
+  accent-color: var(--yws-color-primary);
+  cursor: pointer;
+}
+:root .yws-checkbox:has(> input:disabled) {
+  color: var(--yws-color-text-muted);
+  cursor: not-allowed;
+}
+:root .yws-checkbox > input[type=checkbox]:disabled {
+  accent-color: var(--yws-color-border-strong);
+  cursor: not-allowed;
+}
+:root .yws-button:enabled:active { filter: brightness(.92) }
+:root :is(.yws-button,.yws-checkbox input,.yws-field input,.yws-field select):focus-visible {
+  outline: 2px solid var(--yws-control-focus);
+  outline-offset: 2px;
+}
+@media (max-width:640px), (pointer:coarse) {
+  :root .yws-checkbox { min-block-size: 44px; align-items: center }
+  :root .yws-field > :is(input,select) { font-size: 16px }
+}
+@media (forced-colors:none) {
+  @supports selector(:has(select)) {
+    .yws-field > select:not([multiple],[size]) {
+      appearance: none;
+      grid-area: 2 / 1;
+      padding-inline-end: 36px;
+    }
+    .yws-field:has(> select:not([multiple],[size]))::after {
+      content: "";
+      grid-area: 2 / 1;
+      place-self: center end;
+      margin-inline-end: 16px;
+      width: 7px;
+      height: 7px;
+      border: solid var(--yws-color-text-secondary);
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-2px) rotate(45deg);
+      pointer-events: none;
+    }
+  }
+  :root body .yws-checkbox > input[type=checkbox][role=switch],
+  :root body .account-sections label.check > input[type=checkbox][role=switch],
+  :root body .account-profile-settings input.account-profile-switch[role=switch] {
+    appearance: none;
+    display: grid;
+    align-items: center;
+    box-sizing: border-box;
+    inline-size: 40px;
+    block-size: 24px;
+    min-block-size: 24px;
+    margin: 0;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--yws-control-stroke);
+    background: var(--yws-color-surface-hover);
+    color: var(--yws-color-text-secondary);
+  }
+  :root body :is(.yws-checkbox,.account-sections label.check,.account-profile-settings) input[type=checkbox][role=switch]::before {
+    content: "";
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  :root body :is(.yws-checkbox,.account-sections label.check,.account-profile-settings) input[type=checkbox][role=switch]:checked {
+    background: var(--yws-color-primary);
+    border-color: var(--yws-color-primary);
+    color: var(--yws-color-on-primary);
+  }
+  :root body :is(.yws-checkbox,.account-sections label.check,.account-profile-settings) input[type=checkbox][role=switch]:checked::before {
+    transform: translateX(16px);
+  }
+  :root body .yws-checkbox > input[type=checkbox][role=switch]:disabled {
+    background: var(--yws-color-surface-subtle);
+    border-color: var(--yws-color-border);
+    color: var(--yws-color-text-muted);
+  }
+  :root .account-profile-motion + .account-profile-hint,
+  :root .account-motion #motion-status { padding: 0; margin-inline-start: 52px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .yws-checkbox > input[role=switch]::before { transition: transform 120ms ease-out }
+}
+
+/* Keep the caption beside the swatches when the whole group fits. */
+:root fieldset.yws-accent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+:root .yws-accent-picker > legend { margin-block-end: 4px; font-weight: 500 }
+:root .yws-accent-picker > div { gap: 0; min-inline-size: 0 }
+:root .yws-accent-picker > div > label { width: 40px; height: 40px }
+:root .yws-accent-picker [data-swatch] { width: 24px; height: 24px }
+:root .yws-accent-picker input:checked + span {
+  outline: 2px solid var(--yws-color-text);
+  outline-offset: 3px;
+}
+:root .yws-accent-picker input:checked + span::before { content: none }
+:root .yws-accent-picker input:focus-visible + span {
+  outline: 2px dashed var(--yws-color-focus);
+  outline-offset: 5px;
+}
+:root .yws-accent-picker label:hover input:not(:checked,:focus-visible) + span {
+  outline: 1px solid var(--yws-color-text-secondary);
+  outline-offset: 3px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  :root .yws-accent-picker > div { flex: 1 1 100%; max-inline-size: 264px }
+  :root .yws-accent-picker > div > label { flex: 1 1 36px; max-inline-size: 44px; height: 44px }
+}

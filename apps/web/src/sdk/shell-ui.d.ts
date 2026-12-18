@@ -75,4 +75,23 @@ interface MenuOptions {
 export declare function bindProductFavicon(doc: Document, id: string): () => void;
 export declare function bindShellMenu(details: HTMLDetailsElement, options?: MenuOptions): () => void;
 export declare function bindPopupMenu(trigger: HTMLElement, panel: HTMLElement, options?: MenuOptions): () => void;
+export interface ProductTourStep {
+    title: string;
+    text: string;
+    target: string | (() => Element | null | undefined);
+    path?: string;
+    prepare?: () => void | Promise<void>;
+    cleanup?: () => void;
+    action?: string;
+    onAction?: () => void;
+}
+export interface ProductTourOptions {
+    language: 'ru' | 'en';
+    steps: ProductTourStep[];
+    resumeKey?: string;
+    onFinish?: (outcome: 'completed' | 'skipped') => void;
+}
+export declare function hasPendingTour(key: string): boolean;
+/** The product owns account state and routing. A dialog keeps highlighted controls read-only. */
+export declare function showProductTour({ language, steps, resumeKey, onFinish }: ProductTourOptions): () => void;
 export {};
