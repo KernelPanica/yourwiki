@@ -1,7 +1,8 @@
 import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {hashApiKey} from '../../apps/server/node_modules/@yourworkspace/api-keys/dist/index.js';
 import {openDatabase} from '../../apps/server/src/database.ts';
 import {buildApp} from '../../apps/server/src/app.ts';
 import {FernetCodec} from '../../apps/server/src/providers/fernet.ts';
@@ -75,7 +76,7 @@ async function fixture(t:TestContext, enabled=true) {
     url:prefix+suffix,headers:{...(token?{authorization:'Bearer '+token}:{}),...(cookie?{cookie}:{})},
   }));
   return {app,db,space,spaceDb,central,taskSession,otherSession,other,exchange,accessToken,read,calls,
-    setOverride:(claims?:Record<string,unknown>)=>{override=claims;}, advance:(ms:number)=>{now+=ms;}};
+    now:()=>now, setOverride:(claims?:Record<string,unknown>)=>{override=claims;}, advance:(ms:number)=>{now+=ms;}};
 }
 
 test('disabled integration denies both token classes without calling the issuer',async t=>{
@@ -120,15 +121,14 @@ test('external metadata requires a real Space superadmin token for that operatio
   const boss=new Browser(f.space);
   await boss.login('boss');
   assert.ok((await boss.secondFactor()).codes.length);
-  const path='/admin/external-tokens',tab='/admin?tab=external-tokens';
-  const create=(browser:typeof boss)=>browser.csrf(tab).then((csrf:string)=>browser.post(path,{csrf,
-    audience:'yourwiki',hours:'1',operation_metadata:'1'}));
-  const nonadmin=await f.central.post(path,{csrf:await f.central.csrf('/account'),audience:'yourwiki',hours:'1',operation_metadata:'1'});
-  assert.equal(nonadmin.statusCode,403);
-  const issued=await create(boss);
-  assert.equal(issued.statusCode,200);
-  const token=/yse_[A-Za-z0-9_-]{43}/.exec(issued.body)?.[0];
-  assert.ok(token);
+  // Historical credentials are seeded directly: Wiki must keep verifying these
+  // after Space stops issuing cross-product keys.
+  const historical=async()=>{
+    const token='yse_'+randomBytes(32).toString('base64url'),now=Math.floor(f.now()/1000)*1000;
+    await f.spaceDb.prepare('INSERT INTO external_api_tokens(id,token_hash,audience,operations,owner_id,created_at,expires_at) VALUES(?,?,?,?,?,?,?)').run(randomUUID(),hashApiKey(token),'yourwiki',JSON.stringify([metadata]),'boss',now,now+3_600_000);
+    return token;
+  };
+  const token=await historical();
   const allowed=await f.read(external,token);
   assert.equal(allowed.statusCode,200);
   assert.equal(allowed.json().id,'linked');
@@ -145,10 +145,10 @@ test('external metadata requires a real Space superadmin token for that operatio
   const id=(await f.space.ctx.externalTokens.list())[0].id;
   await f.space.ctx.externalTokens.revoke('boss',id);
   assert.equal((await f.read(external,token)).statusCode,401);
-  const expiring=(await f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1})).token;
+  const expiring=await historical();
   f.advance(3_600_001);
   assert.equal((await f.read(external,expiring)).statusCode,401);
-  const active=(await f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1})).token;
+  const active=await historical();
   await f.spaceDb.exec("UPDATE users SET role='superadmin' WHERE id='kim'; UPDATE users SET role='member' WHERE id='boss'");
   assert.equal((await f.read(external,active)).statusCode,401);
 });

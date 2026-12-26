@@ -608,7 +608,7 @@ YourWiki открывает офисные файлы в OnlyOffice и синх�
 
 Сервер YourTask читает метаданные через `GET /api/internal/integrations/documents/:id` и `GET /api/internal/integrations/documents/resolve`. Wiki проверяет у YourSpace каждый делегированный токен. Проверяются точный issuer, аудитория `yourwiki`, клиент `yourtask`, scope `wiki:documents`, срок действия и действующие права коллеги в Wiki. Настройка `YOURWIKI_YOURSPACE_INTEGRATION_BEARER=1` включает эти маршруты.
 
-Два внешних маршрута HTTPS под `/api/integrations/documents` принимают только внешние токены суперадмина Space, выданные для конкретной операции. Для включения используйте `YOURWIKI_YOURSPACE_EXTERNAL_BEARER=1`. Куки браузера используются на обычных маршрутах Wiki. Оба канала проверки требуют `YOURWIKI_YOURSPACE_INTERNAL_URL`, а канонический HTTPS issuer по-прежнему задаётся отдельно. Шаблоны подключения сети и настройки прокси описаны в [инструкции для внутренних и внешних API](deploy/wiki-api-channels/README.md).
+Внешние маршруты `/api/integrations/documents` принимают локальные ключи Wiki с соответствующей операцией. Для старых токенов Space сохраняется проверка при `YOURWIKI_YOURSPACE_EXTERNAL_BEARER=1` и настроенном `YOURWIKI_YOURSPACE_INTERNAL_URL`. [Схема подключения и настройки прокси](deploy/wiki-api-channels/README.md).
 
 ## Standalone image installation
 
@@ -620,4 +620,47 @@ See [deploy/standalone](deploy/standalone/README.md) for a source-free Docker Co
 
 ## Локальные ключи API
 
-У каждой установки YourWiki есть собственная страница `/API`: супер-администратор выпускает ключ с выбранным сроком, видит список и отзывает его. Поддерживаются существующие сессии YourSpace и внешнего OIDC. Ключ разрешает только `GET /api/external/v1/documents/{id}` для чтения метаданных доступного документа; секрет показывается при выпуске, в выбранной базе Wiki сохраняется хеш. Инструкция и границы операции: [docs/api-keys.md](docs/api-keys.md).
+В `/API` суперадминистратор выбирает чтение метаданных или поиск документа по ссылке. Можно разрешить обе операции. Пустая дата означает бессрочный ключ. Список, изменение прав, отзыв и примеры запросов описаны в [инструкции](docs/api-keys.md).
+
+## Страница временной недоступности
+
+Когда прокси не может связаться с YourWiki, он может показать автономную страницу из [deploy/unavailable](deploy/unavailable/). Браузер получает HTML при переходе на страницу, а запросы к API и отправка форм получают JSON. Код ошибки сохраняется. Ответы приложения, включая режим обслуживания, проходят без подмены. Если выключен сам прокси или сервер недоступен по сети, эта страница не загрузится.
+
+### Nginx
+
+Из корня репозитория установите файлы на хост с Nginx.
+
+```sh
+sudo install -d -m 755 /var/www/yourworkspace/YourWiki /etc/nginx/snippets
+sudo install -m 644 deploy/unavailable/index.html deploy/unavailable/error.json /var/www/yourworkspace/YourWiki/
+sudo install -m 644 deploy/unavailable/http.conf /etc/nginx/conf.d/yourwiki-unavailable-map.conf
+sudo install -m 644 deploy/unavailable/server.conf /etc/nginx/snippets/yourwiki-unavailable.conf
+```
+
+Подключите `include /etc/nginx/snippets/yourwiki-unavailable.conf;` внутри HTTPS-блока `server`. Проверьте, что `conf.d/*.conf` загружается один раз в блоке `http` перед сайтами. Если в `location` уже есть свои правила `error_page` или заголовки HSTS, проверьте наследование. Затем выполните `sudo nginx -t && sudo systemctl reload nginx`.
+
+Если уже есть обработчик загрузок `error_page 504 =504 /__yourwiki_proxy_timeout;`, сохраните сам location, а прежнюю директиву 504 замените на `error_page 504 $yourwiki_timeout_uri;`. В подключённом `server.conf` тогда оставьте для `$yourwiki_unavailable_uri` только 502 и 503. Правила 413 и 408 сохраняются. Новым установкам достаточно обычной конфигурации выше.
+
+### Caddy
+
+Установите два статических файла по тому же пути. В блок сайта рядом с `reverse_proxy` добавьте обработчик и проверьте конфигурацию командой `caddy validate --config /etc/caddy/Caddyfile`.
+
+```caddy
+handle_errors 502 503 504 {
+    root * /var/www/yourworkspace/YourWiki
+    header Cache-Control no-store
+    @html {
+        method GET HEAD
+        header Accept *text/html*
+        not path /api/* /oauth/* /auth/* /health /healthz /metrics /socket.io/*
+    }
+    handle @html {
+        rewrite * /index.html
+        file_server
+    }
+    handle {
+        rewrite * /error.json
+        file_server
+    }
+}
+```

@@ -26,7 +26,7 @@ async function fixture(t:TestContext,postgres=false,external=false,providerFetch
  t.after(async()=>{await app.close();(await db.close());codec.close();if(pgAdmin){(await pgAdmin.exec(`DROP DATABASE ${name}`));(await pgAdmin.close());}await rm(root,{recursive:true,force:true});});
  const headers={origin,cookie:'yourwiki_v2_session='+admin.token,'content-type':'application/x-www-form-urlencoded'},api='/api/external/v1/documents/doc';
  const post=async (body:Record<string,string>,custom={})=>(await app.inject({method:'POST',url:'/API',headers:{...headers,...custom},payload:new URLSearchParams({csrfToken:admin.csrf,...body}).toString()}));
- const issue=async(label='Integration')=>{const response=await post({action:'issue',label,expiresAt:new Date(Date.now()+3600_000).toISOString()});assert.equal(response.statusCode,200,response.body);const token=/value="(ywiki_[A-Za-z0-9_-]{43})"/.exec(response.body)?.[1];assert(token,response.body);return token;};
+ const issue=async(label='Integration')=>{const response=await post({action:'issue',label,'grant.wiki:documents:metadata':'1',expiresAt:new Date(Date.now()+3600_000).toISOString()});assert.equal(response.statusCode,200,response.body);const token=/value="(ywiki_[A-Za-z0-9_-]{43})"/.exec(response.body)?.[1];assert(token,response.body);return token;};
  return {db,app,post,issue,headers,admin,other,simple,member,api,path,url};
 }
 for(const postgres of [false,true]){
@@ -50,19 +50,47 @@ for(const postgres of [false,true]){
   assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);
   const reopened=postgres?new PostgresDatabase(f.url!):(await openDatabase(f.path));try{const keys=new WikiApiKeys(reopened as unknown as Database);assert.equal((await keys.list())[0]?.revoked,true);assert.equal((await keys.verify(token)).active,false);}finally{(await reopened.close());}
  });
+ test(`${label}: selectable scopes, owned edits and unbounded expiry apply to the existing token`,options,async t=>{
+  const f=await fixture(t,postgres),metadata='wiki:documents:metadata',resolve='wiki:documents:resolve';
+  assert.equal((await f.post({action:'issue',label:'No scopes',expiresAt:''})).statusCode,400);
+  assert.equal((await f.post({action:'issue',label:'Unknown',expiresAt:'','grant.wiki:write':'1'})).statusCode,400);
+  const issued=await f.post({action:'issue',label:'Resolver',expiresAt:'',['grant.'+resolve]:'1'});
+  assert.equal(issued.statusCode,200,issued.body);
+  const token=/value="(ywiki_[A-Za-z0-9_-]{43})"/.exec(issued.body)![1],headers={authorization:'Bearer '+token};
+  const row=await f.db.prepare('SELECT * FROM product_api_keys').get() as any;
+  assert.equal(row.expires_at,8640000000000000);
+  const own=await f.app.inject({url:'/API',headers:f.headers});assert.match(own.body,/name="action" value="update"/);
+  assert.equal((await f.post({action:'update',id:row.id,label:'Bad CSRF',expiresAt:'',['grant.'+metadata]:'1',csrfToken:'bad'})).statusCode,403);
+  assert.equal((await f.app.inject({url:f.api,headers})).statusCode,401);
+  assert.equal((await f.app.inject({url:'/api/integrations/documents/doc',headers})).statusCode,401);
+  const resolved=await f.app.inject({url:'/api/integrations/documents/resolve?url='+encodeURIComponent(origin+'/documents/doc'),headers});
+  assert.equal(resolved.statusCode,200,resolved.body);assert.equal(resolved.json().id,'doc');
+  assert.equal((await f.app.inject({url:'/api/internal/integrations/documents/doc',headers})).statusCode,401);
+  const otherEdit=await f.app.inject({method:'POST',url:'/API',headers:{...f.headers,cookie:'yourwiki_v2_session='+f.other.token},payload:new URLSearchParams({action:'update',csrfToken:f.other.csrf,id:row.id,label:'Stolen',expiresAt:'',['grant.'+metadata]:'1'}).toString()});
+  assert.equal(otherEdit.statusCode,404);
+  assert.equal((await f.post({action:'update',id:row.id,label:'No permissions',expiresAt:''})).statusCode,400);
+  const edit=await f.post({action:'update',id:row.id,label:'Metadata only',expiresAt:'2099-01-01T00:00',['grant.'+metadata]:'1'});assert.equal(edit.statusCode,303,edit.body);
+  assert.equal((await f.app.inject({url:f.api,headers})).statusCode,200);
+  assert.equal((await f.app.inject({url:'/api/integrations/documents/doc',headers})).statusCode,200);
+  assert.equal((await f.app.inject({url:'/api/integrations/documents/resolve?url='+encodeURIComponent(origin+'/documents/doc'),headers})).statusCode,401);
+  const changed=await f.db.prepare('SELECT * FROM product_api_keys').get() as any;assert.equal(changed.token_hash,row.token_hash);assert.equal(changed.label,'Metadata only');assert(changed.expires_at<row.expires_at);
+  await f.post({action:'revoke',id:row.id});
+  assert.equal((await f.post({action:'update',id:row.id,label:'Revived',expiresAt:'',['grant.'+metadata]:'1'})).statusCode,404);
+  assert.equal((await f.app.inject({url:'/api/integrations/documents/doc',headers})).statusCode,401);
+ });
  test(`${label}: session roles, CSRF, explicit expiry, scope and owner lifecycle fail closed`,options,async t=>{
   const f=await fixture(t,postgres);
   assert.equal((await f.app.inject({url:'/API'})).statusCode,401);
   for(const actor of [f.simple,f.member]){const headers={...f.headers,cookie:'yourwiki_v2_session='+actor.token};assert.equal((await f.app.inject({url:'/API',headers})).statusCode,403);assert.equal((await f.post({action:'issue',label:'x',expiresAt:'2099-01-01T00:00'},headers)).statusCode,403);}
   assert.equal((await f.post({action:'issue',label:'x',expiresAt:'2099-01-01T00:00'},{origin:'https://evil.test'})).statusCode,403);
   assert.equal((await f.post({action:'issue',label:'x',expiresAt:'2099-01-01T00:00',csrfToken:'bad'})).statusCode,403);
-  for(const expiresAt of ['', '2024-02-31T12:00', '2020-01-01T00:00','garbage'])assert.equal((await f.post({action:'issue',label:'x',expiresAt})).statusCode,400);
+  for(const expiresAt of [ '2024-02-31T12:00', '2020-01-01T00:00','garbage'])assert.equal((await f.post({action:'issue',label:'x',expiresAt})).statusCode,400);
   assert.equal((await f.post({action:'issue',label:' '.repeat(2),expiresAt:'2099-01-01T00:00'})).statusCode,400);
   const token=await f.issue(),header={authorization:'Bearer '+token},row=(await f.db.prepare('SELECT id,created_at,expires_at FROM product_api_keys').get()) as any;
   (await f.db.prepare('UPDATE product_api_keys SET operations=? WHERE id=?').run('[\"wiki:write\"]',row.id));assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);(await f.db.prepare('UPDATE product_api_keys SET operations=? WHERE id=?').run('[\"wiki:documents:metadata\"]',row.id));
   (await f.db.prepare('UPDATE product_api_keys SET created_at=?,expires_at=? WHERE id=?').run(Date.now()-3600000,Date.now()-1000,row.id));assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);(await f.db.prepare('UPDATE product_api_keys SET created_at=?,expires_at=? WHERE id=?').run(row.created_at,row.expires_at,row.id));
   (await f.db.prepare('UPDATE users SET active=0 WHERE id=?').run('admin'));assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);(await f.db.prepare('UPDATE users SET active=1 WHERE id=?').run('admin'));
-  f.db.prepare("UPDATE users SET admin_role='member' WHERE id='admin'");assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);f.db.prepare("UPDATE users SET admin_role='giga' WHERE id='admin'");
+  (await f.db.prepare("UPDATE users SET admin_role='member' WHERE id='admin'").run());assert.equal((await f.app.inject({url:f.api,headers:header})).statusCode,401);(await f.db.prepare("UPDATE users SET admin_role='giga' WHERE id='admin'").run());
   (await Object.assign(f.admin,(await createSession(f.db,'admin'))));f.headers.cookie='yourwiki_v2_session='+f.admin.token;
   const second=await f.issue();(await f.db.prepare('UPDATE users SET auth_version=auth_version+1 WHERE id=?').run('admin'));assert.equal((await f.app.inject({url:f.api,headers:{authorization:'Bearer '+second}})).statusCode,401);
   assert.equal((await new WikiApiKeys(f.db,()=>row.expires_at+1).verify(token)).active,false);
@@ -90,10 +118,10 @@ test('external OIDC signed callback returns to API and can issue/read with a loc
  const redirect=new URL(start.headers.location!);nonce=redirect.searchParams.get('nonce')!;
  const complete=await f.app.inject({url:'/api/auth/yourspace/callback?'+new URLSearchParams({state:redirect.searchParams.get('state')!,code:'synthetic-one-time-code'}),headers:{cookie:String(start.headers['set-cookie']).split(';')[0]}});assert.equal(complete.statusCode,303,complete.body);assert.equal(complete.headers.location,'/API');
  const cookies=[complete.headers['set-cookie']].flat().filter((v):v is string=>typeof v==='string');const cookie=cookies.find(v=>v.startsWith('yourwiki_v2_session='))!.split(';')[0];const session=await f.app.inject({url:'/api/account',headers:{cookie}});assert.equal(session.statusCode,200,session.body);
- const page=await f.app.inject({url:'/API',headers:{cookie}});assert.equal(page.statusCode,200,page.body);const issued=await f.post({action:'issue',label:'Signed external login',expiresAt:'2099-01-01T00:00',csrfToken:session.json().csrf},{cookie});assert.equal(issued.statusCode,200,issued.body);const token=/value="(ywiki_[A-Za-z0-9_-]{43})"/.exec(issued.body)![1];const read=async ()=>(await f.app.inject({url:f.api,headers:{authorization:'Bearer '+token}}));
+ const page=await f.app.inject({url:'/API',headers:{cookie}});assert.equal(page.statusCode,200,page.body);const issued=await f.post({action:'issue',label:'Signed external login','grant.wiki:documents:metadata':'1',expiresAt:'2099-01-01T00:00',csrfToken:session.json().csrf},{cookie});assert.equal(issued.statusCode,200,issued.body);const token=/value="(ywiki_[A-Za-z0-9_-]{43})"/.exec(issued.body)![1];const read=async ()=>(await f.app.inject({url:f.api,headers:{authorization:'Bearer '+token}}));const integration=async ()=>(await f.app.inject({url:'/api/integrations/documents/doc',headers:{authorization:'Bearer '+token}}));
  const startTime=Date.now();const clock=t.mock.method(Date,'now',()=>startTime);
- assert.equal((await read()).statusCode,200);
- unavailable=true;clock.mock.mockImplementation(()=>startTime+29_999);assert.equal((await read()).statusCode,200);
- clock.mock.mockImplementation(()=>startTime+30_000);assert.equal((await read()).statusCode,503);
- unavailable=false;admin=false;assert.equal((await read()).statusCode,401);
+ assert.equal((await read()).statusCode,200);assert.equal((await integration()).statusCode,200);
+ unavailable=true;clock.mock.mockImplementation(()=>startTime+29_999);assert.equal((await read()).statusCode,200);assert.equal((await integration()).statusCode,200);
+ clock.mock.mockImplementation(()=>startTime+30_000);assert.equal((await read()).statusCode,503);assert.equal((await integration()).statusCode,503);
+ unavailable=false;admin=false;assert.equal((await read()).statusCode,401);assert.equal((await integration()).statusCode,401);
 });

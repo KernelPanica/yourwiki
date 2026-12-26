@@ -2,6 +2,7 @@ import type {FastifyInstance, FastifyRequest, FastifyReply} from 'fastify';
 import type {Database} from '../database.ts';
 import {YourspaceOidc, YourspaceError, type YourspaceLoginOptions} from '../auth/yourspace-oidc.ts';
 import {errorEnvelope} from '../errors.ts';
+import {WikiApiKeys} from '../auth/api-keys.ts';
 import {LinkedDocuments} from './documents.ts';
 
 const externalPrefix = '/api/integrations/documents';
@@ -21,7 +22,8 @@ function confirmed(issuer: string, value: Record<string, unknown>, operation?: E
 }
 
 /** Each route accepts its own YourSpace token class. Browser sessions stay on regular Wiki routes. */
-export function registerLinkedDocuments(app: FastifyInstance, db: Database, publicUrl: string, config?: YourspaceLoginOptions) {
+export function registerLinkedDocuments(app: FastifyInstance, db: Database, publicUrl: string, config?: YourspaceLoginOptions, ownerStatus?: (id:string)=>Promise<boolean>) {
+  const keys = new WikiApiKeys(db);
   const documents = new LinkedDocuments(db, publicUrl);
   const oidc = config && (config.integrationBearer || config.integrationExternalBearer)
     ? new YourspaceOidc(config, 1000)
@@ -34,6 +36,17 @@ export function registerLinkedDocuments(app: FastifyInstance, db: Database, publ
       return undefined;
     };
     const external = operation !== undefined;
+    const localToken = external ? /^Bearer (ywiki_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1] : undefined;
+    if(localToken){
+      const verified=await keys.verify(localToken,operation);
+      if(!verified.active)return reject();
+      if(ownerStatus){
+        try{if(!(await ownerStatus(verified.key.ownerId)))return reject();}
+        catch{reply.code(503).send(errorEnvelope('IDENTITY_UNAVAILABLE',request.id));return undefined;}
+      }
+      const current=await keys.verify(localToken,operation);
+      return current.active?{userId:current.key.ownerId}:reject();
+    }
     const enabled = external ? config?.integrationExternalBearer : config?.integrationBearer;
     const token = (external ? /^Bearer (yse_[A-Za-z0-9_-]{43})$/ : /^Bearer ([A-Za-z0-9_-]{43})$/).exec(request.headers.authorization ?? '')?.[1];
     if (!oidc || !enabled || !token) return reject();

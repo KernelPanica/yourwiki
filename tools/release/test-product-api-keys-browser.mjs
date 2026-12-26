@@ -17,11 +17,22 @@ try{
  const address=await app.listen({host:'127.0.0.1',port});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});const context=await browser.newContext({viewport:{width:1280,height:900}});await context.addCookies([{name:'yourwiki_v2_session',value:session.token,url:address}]);
  const page=await context.newPage();await page.goto(address+'/API');await page.getByRole('heading',{name:'Ключи API',exact:true}).waitFor();
- assert.equal(await page.locator('link[rel="stylesheet"]').count(),1);await page.locator('input[name="label"]').fill('Browser integration');await page.locator('input[name="expiresAt"]').fill('2099-01-01T00:00');
+ assert.equal(await page.locator('link[rel="stylesheet"]').count(),1);await page.locator('input[name="grant.wiki:documents:metadata"]').check();await page.locator('section').filter({has:page.getByRole('heading',{name:'Выдать ключ',exact:true})}).locator('input[name="label"]').fill('Browser integration');await page.locator('input[name="expiresAt"]').fill('2099-01-01T00:00');
  const [submitted]=await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Выдать ключ',exact:true}).click()]);assert.equal(submitted.status(),200,await page.locator('body').innerText());const token=await page.getByRole('textbox',{name:'Новый ключ',exact:true}).inputValue();assert.match(token,/^ywiki_[A-Za-z0-9_-]{43}$/);
  const accepted=await context.request.get(address+'/api/external/v1/documents/doc',{headers:{authorization:'Bearer '+token}});assert.equal(accepted.status(),200);assert.equal((await accepted.json()).title,'Browser document');
  await page.screenshot({path:join(evidence,'issued-desktop.png'),fullPage:true});await page.goto(address+'/API');await page.reload();assert.equal(await page.getByRole('textbox',{name:'Новый ключ',exact:true}).count(),0);
+ await page.locator('details.edit-key summary').click();
+ const editor=page.locator('details.edit-key form');
+ await editor.locator('input[name="label"]').fill('Updated browser resolver');
+ await editor.locator('input[name="expiresAt"]').fill('');
+ await editor.locator('input[name="grant.wiki:documents:metadata"]').uncheck();
+ await editor.locator('input[name="grant.wiki:documents:resolve"]').check();
+ await Promise.all([page.waitForNavigation(),editor.getByRole('button',{name:'Сохранить изменения',exact:true}).click()]);
+ assert.equal((await context.request.get(address+'/api/external/v1/documents/doc',{headers:{authorization:'Bearer '+token}})).status(),401);
+ const resolved=await context.request.get(address+'/api/integrations/documents/resolve?url='+encodeURIComponent(address+'/documents/doc'),{headers:{authorization:'Bearer '+token}});
+ assert.equal(resolved.status(),200);assert.equal((await resolved.json()).id,'doc');
+ assert.equal((await db.prepare('SELECT label,expires_at FROM product_api_keys').get()).expires_at,8640000000000000);
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:join(evidence,'list-mobile.png'),fullPage:true});
  await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Отозвать',exact:true}).click()]);await page.getByText('Отозван',{exact:false}).waitFor();const denied=await context.request.get(address+'/api/external/v1/documents/doc',{headers:{authorization:'Bearer '+token}});assert.equal(denied.status(),401);await page.screenshot({path:join(evidence,'revoked-mobile.png'),fullPage:true});
- console.log('PASS actual Wiki HTTP UI/CSS/form issue/one-time display/metadata read/reload/revoke, 1280px+390px; local session seeded, no live OIDC provider.');
+ console.log('PASS actual Wiki HTTP UI/CSS/form issue/one-time display/metadata read/reload/edit permissions+label+unbounded expiry/resolve/revoke, 1280px+390px; local session seeded, no live OIDC provider.');
 }finally{await browser?.close();await app.close();(await db.close());await rm(root,{recursive:true,force:true});}
