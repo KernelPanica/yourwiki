@@ -1,4 +1,4 @@
-import {renderProductSwitcher,renderTopBar} from '../vendor/shell-ui.js';
+import {renderProductSwitcher,renderTopBar} from '@yourworkspace/shell-ui';
 import {brandPalette} from '@yourworkspace/tokens/palettes';
 import type {SiteProduct} from './site-products.ts';
 const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));

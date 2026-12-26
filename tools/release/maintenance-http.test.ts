@@ -13,7 +13,8 @@ import {openDatabase} from '../../apps/server/src/database.ts';
 import {BlobStore} from '../../apps/server/src/storage/blobs.ts';
 import {createSession} from '../../apps/server/src/auth/sessions.ts';
 import {maintenanceState,setManualMaintenance,withBackupPause} from '../../apps/server/src/maintenance-state.ts';
-import {maintenanceHtml,maintenanceMessage} from '../../apps/server/src/sdk-maintenance.ts';
+import {createRequire} from 'node:module';
+const {maintenanceHtml,maintenanceMessage}=await import(createRequire(new URL('../../apps/server/package.json',import.meta.url)).resolve('@yourworkspace/client/maintenance'));
 import {enterBackgroundOperation} from '../../apps/server/src/maintenance-runtime.ts';
 
 async function fixture(t:any,backups=false){
@@ -21,14 +22,14 @@ async function fixture(t:any,backups=false){
  await mkdir(workspace);await mkdir(join(webRoot,'assets'),{recursive:true});
  const script='private asset contents';await writeFile(join(webRoot,'assets','test.js'),script);await writeFile(join(webRoot,'index.html'),'<html><head></head><body>Normal application</body></html>');
  await writeFile(join(webRoot,'manifest.json'),JSON.stringify({assets:{'test.js':{type:'text/javascript',size:script.length,gzipSize:0,brSize:0}}}));
- const db=openDatabase(join(workspace,'database.sqlite3')),storage=await BlobStore.open(join(workspace,'storage')),origin='https://wiki.example.test';
- db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('admin','admin','Admin','!','giga'),('member','member','Member','!','member'),('simple','simple','Simple','!','simple')");
+ const db=(await openDatabase(join(workspace,'database.sqlite3'))),storage=await BlobStore.open(join(workspace,'storage')),origin='https://wiki.example.test';
+ (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('admin','admin','Admin','!','giga'),('member','member','Member','!','member'),('simple','simple','Simple','!','simple')"));
  const key=randomBytes(32).toString('base64url'),codec=new FernetCodec(key),configs=new SecretConfigs(codec);
  await writeFile(join(workspace,'encryption.key'),key,{mode:0o600});await writeFile(join(workspace,'installation.json'),JSON.stringify({version:1,publicUrl:origin,createdAt:Date.now()}));
  const connections=new ProviderConnections(db,configs);
- const session=createSession(db,'admin'),member=createSession(db,'member'),simple=createSession(db,'simple');
- const app=buildApp({database:db,storage,workspacePath:workspace,webRoot,publicUrl:origin,...(backups?{contentSecrets:configs,providerConnections:connections}:{}),siteProducts:{fetch:async()=>new Response('{}',{status:503})}});
- t.after(async()=>{await app.close();db.close();codec.close();await rm(root,{recursive:true,force:true});});
+ const session=(await createSession(db,'admin')),member=(await createSession(db,'member')),simple=(await createSession(db,'simple'));
+ const app=(await buildApp({database:db,storage,workspacePath:workspace,webRoot,publicUrl:origin,...(backups?{contentSecrets:configs,providerConnections:connections}:{}),siteProducts:{fetch:async()=>new Response('{}',{status:503})}}));
+ t.after(async()=>{await app.close();(await db.close());codec.close();await rm(root,{recursive:true,force:true});});
  const headers={origin,cookie:'yourwiki_v2_session='+session.token,'x-csrf-token':session.csrf};
  return {root,workspace,db,app,headers,session,member,simple,connections,configs};
 }
@@ -64,7 +65,7 @@ test('maintenance drains in-flight HTTP operations and denies new work until exp
  assert.equal(enterBackgroundOperation(db),null);
  assert.equal((await app.inject({url:'/assets/test.js',headers})).statusCode,503);
  finish();assert.equal((await request).statusCode,200);assert.equal((await enabling).statusCode,200);
- setManualMaintenance(workspace,false);const release=enterBackgroundOperation(db);assert.ok(release);release();
+ setManualMaintenance(workspace,false);const release=enterBackgroundOperation(db);assert.ok(release);(await release());
 });
 
 test('automatic backup hold blocks ordinary web access and retains independent manual state after success and failure',async t=>{
@@ -85,10 +86,10 @@ test('automatic backup hold blocks ordinary web access and retains independent m
 
 test('HTTP encrypted backup holds maintenance through completion, releases failure, and leaves manual mode unchanged',async t=>{
  const {root,workspace,db,app,headers,connections,configs}=await fixture(t,true),destination=join(root,'archives');await mkdir(destination);
- connections.create('admin',{id:'backups',provider:'local',label:'Backups',path:'/',folderId:null,config:{root:destination}});
- db.prepare('UPDATE provider_backup_settings SET connection_id=? WHERE id=1').run('backups');
+ (await connections.create('admin',{id:'backups',provider:'local',label:'Backups',path:'/',folderId:null,config:{root:destination}}));
+ (await db.prepare('UPDATE provider_backup_settings SET connection_id=? WHERE id=1').run('backups'));
  const wait=async(id:string)=>{
-  const until=Date.now()+10000;for(;;){const row=db.prepare('SELECT state,error_code FROM provider_backups WHERE id=?').get(id) as {state:string;error_code:string|null};if(row.state!=='running')return row;if(Date.now()>until)throw Error('Backup did not finish');await delay(20);}
+  const until=Date.now()+10000;for(;;){const row=(await db.prepare('SELECT state,error_code FROM provider_backups WHERE id=?').get(id)) as {state:string;error_code:string|null};if(row.state!=='running')return row;if(Date.now()>until)throw Error('Backup did not finish');await delay(20);}
  };
  for(const manual of [false,true]){
   setManualMaintenance(workspace,manual);
@@ -101,9 +102,9 @@ test('HTTP encrypted backup holds maintenance through completion, releases failu
   assert.deepEqual(maintenanceState(workspace),{manual,backup:false,active:manual});
  }
  setManualMaintenance(workspace,false);
- const id=(db.prepare("SELECT id FROM provider_backups WHERE state='confirmed' ORDER BY created_at DESC LIMIT 1").get() as {id:string}).id;
+ const id=((await db.prepare("SELECT id FROM provider_backups WHERE state='confirmed' ORDER BY created_at DESC LIMIT 1").get()) as {id:string}).id;
  const verified=await app.inject({method:'POST',url:'/api/admin/backups/'+id+'/verify',headers,payload:{passphrase:'synthetic test passphrase'}});assert.equal(verified.statusCode,200,verified.body);assert.equal(verified.json().restoredToIsolatedCopy,true);
- const unsafe=join(workspace,'unsafe');await mkdir(unsafe);db.prepare('UPDATE provider_connections SET encrypted_config=?,revision=revision+1 WHERE id=?').run(configs.encrypt({root:unsafe}),'backups');
+ const unsafe=join(workspace,'unsafe');await mkdir(unsafe);(await db.prepare('UPDATE provider_connections SET encrypted_config=?,revision=revision+1 WHERE id=?').run(configs.encrypt({root:unsafe}),'backups'));
  setManualMaintenance(workspace,true);const failed=await app.inject({method:'POST',url:'/api/admin/backups',headers,payload:{passphrase:'synthetic test passphrase'}});assert.equal(failed.statusCode,202,failed.body);assert.equal((await wait(failed.json().id)).error_code,'BACKUP_DESTINATION_UNSAFE');for(let i=0;i<100&&maintenanceState(workspace).backup;i++)await delay(10);assert.deepEqual(maintenanceState(workspace),{manual:true,backup:false,active:true});
 });
 
@@ -116,3 +117,12 @@ test('enabling maintenance closes a live event stream so draining does not stall
  try{await reader.cancel();}catch{/* The server intentionally closed the stream. */}
 });
 
+
+test('site settings keep maintenance available without installing or running service plugins',async t=>{
+ const {app,headers}=await fixture(t,true);
+ await app.ready();
+ for(const [method,url] of [['GET','/api/admin/plugins'],['POST','/api/admin/plugins'],['GET','/api/admin/plugins/:id/source'],['POST','/api/admin/plugins/:id/execute'],['PUT','/api/admin/plugins/:id'],['DELETE','/api/admin/plugins/:id']] as const){
+  assert.equal(app.hasRoute({method,url}),false,`${method} ${url}`);
+ }
+ assert.equal((await app.inject({url:'/api/admin/maintenance',headers})).statusCode,200);
+});

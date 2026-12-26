@@ -37,9 +37,9 @@ export function xmlStream(flat=false,suppliedParser?:SaxesParser){
   parser.write(decoder.decode(chunk,{stream:true}));parserBudget(parser);
  },end(){if(!decoder)select(true);parser.write(decoder!.decode()).close();}};
 }
-async function consume(stream:Readable,signal:AbortSignal,limit:number,consumer:(data:Buffer)=>void,expected?:Entry){
+async function consume(stream:Readable,signal:AbortSignal,limit:number,consumer:(data:Buffer)=>void|Promise<unknown>,expected?:Entry){
  const abort=()=>stream.destroy(new OfficeError('OFFICE_VALIDATION_TIMEOUT'));signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();let count=0,crc=0;
- try{for await(const data of stream){signal.throwIfAborted();const chunk=Buffer.from(data);count+=chunk.length;if(count>limit)throw new OfficeError('OFFICE_FILE_BUDGET');crc=crc32(chunk,crc);consumer(chunk);}if(expected&&(count!==expected.uncompressedSize||crc!==expected.crc32))invalid();}
+ try{for await(const data of stream){signal.throwIfAborted();const chunk=Buffer.from(data);count+=chunk.length;if(count>limit)throw new OfficeError('OFFICE_FILE_BUDGET');crc=crc32(chunk,crc);(await consumer(chunk));}if(expected&&(count!==expected.uncompressedSize||crc!==expected.crc32))invalid();}
  finally{signal.removeEventListener('abort',abort);stream.destroy();}
 }
 /** Stream local file and selected archive parts; never materialize an entire office file. */

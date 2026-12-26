@@ -1,6 +1,7 @@
+import {tryClaimLocalOperation} from '../maintenance-state.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, mkdir, open, realpath, stat, unlink, rm, opendir, readFile, lstat } from 'node:fs/promises';
+import { link, mkdir, open, realpath, stat, unlink, rm, opendir, readFile, lstat, rename } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { StorageError } from '@yourworkspace/storage-core';
@@ -23,13 +24,13 @@ async function* interruptible(source: AsyncIterable<Uint8Array>, signal?: AbortS
   try {
     while (true) {
       signal?.throwIfAborted();
-      let abort: (() => void) | undefined;
+      let abort: (() => void | Promise<unknown>) | undefined;
       try {
         const aborted = signal ? new Promise<never>((_, reject) => {
           abort = () => reject(signal.reason);
           signal.addEventListener('abort', abort, { once: true });
         }) : null;
-        const next = aborted ? await Promise.race([iterator.next(), aborted]) : await iterator.next();
+        const next = aborted ? await Promise.race([(iterator.next()), aborted]) : await iterator.next();
         if (next.done) return;
         yield next.value;
       } finally { if (abort) signal!.removeEventListener('abort', abort); }
@@ -65,6 +66,27 @@ export class BlobStore {
     return local;
   }
 
+  /** Durable metadata in an operation-owned namespace, persisted before receiving bytes. */
+  claimIntent(): (()=>void)|null { return tryClaimLocalOperation(this.root); }
+  async writeIntent(value: unknown): Promise<void> {
+    const temporary=join(this.root, 'direct-intent.json.part');
+    const file = await open(temporary, 'wx', 0o600);
+    try { await file.writeFile(JSON.stringify(value)); await file.sync(); }
+    finally { await file.close(); }
+    await rename(temporary,join(this.root, 'direct-intent.json'));
+    await syncDirectory(this.root);
+  }
+  async readIntent(): Promise<unknown | null> {
+    try { return JSON.parse(await readFile(join(this.root, 'direct-intent.json'), 'utf8')); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
+  }
+
+  /** Keep completed payloads for audit without attempting recovery on every boot. */
+  async resolveIntent(): Promise<void> {
+    await rename(join(this.root, 'direct-intent.json'), join(this.root, 'direct-resolved.json'));
+    await syncDirectory(this.root);
+  }
+
   private uploadPath(id: string): string {
     if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id)) throw new Error('Invalid temporary upload ID');
     return join(this.root, 'uploads', id);
@@ -75,7 +97,7 @@ export class BlobStore {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     // Persist the namespace entry before any chunk receipt can be committed.
     await syncDirectory(this.root);
-    return BlobStore.open(path);
+    return (await BlobStore.open(path));
   }
 
   async removeUpload(id: string): Promise<void> {
@@ -119,7 +141,7 @@ export class BlobStore {
     await mkdir(dirname(target),{recursive:true,mode:0o700});await syncDirectory(join(this.root,'blobs'));
     try{await link(source.path(ref.digest),target);}
     catch(error){
-      if((error as NodeJS.ErrnoException).code==='EXDEV')return this.put(await source.read(ref.digest),{maxBytes:ref.size,signal:options.signal});
+      if((error as NodeJS.ErrnoException).code==='EXDEV')return (await this.put(await source.read(ref.digest),{maxBytes:ref.size,signal:options.signal}));
       if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;
       if(!await this.verify(ref,options.signal))throw new Error('Existing immutable blob is corrupt');
     }
@@ -140,7 +162,7 @@ export class BlobStore {
     let size = 0;
     try {
       try {
-        for await (const chunk of interruptible(source, options.signal)) {
+        for await (const chunk of (await interruptible(source, options.signal))) {
           options.signal?.throwIfAborted();
           if (!(chunk instanceof Uint8Array)) throw new Error('Blob chunks must be bytes');
           if (chunk.byteLength > options.maxBytes - size) throw new BlobTooLargeError();
@@ -189,12 +211,12 @@ export class BlobStore {
   /** Full attachment exports only. The prefix bucket and opaque leaf are
    * derived from an existing, validated CAS digest. */
   async readForExport(ref: BlobRef): Promise<Readable> {
-    if (this.backend !== 'local' || process.platform !== 'linux') return this.read(ref.digest);
+    if (this.backend !== 'local' || process.platform !== 'linux') return (await this.read(ref.digest));
     const path = this.path(ref.digest);
     const info = await lstat(path).catch(() => { throw new StorageError('UNAVAILABLE'); });
     if (!info.isFile() || info.size !== ref.size) throw new StorageError('UNAVAILABLE');
     // Adoption can leave a trusted immutable blob linked to its staging namespace.
-    if (info.nlink !== 1) return this.read(ref.digest);
+    if (info.nlink !== 1) return (await this.read(ref.digest));
     const bucket = new LocalStorage({root:dirname(path), maxBytes:ref.size, timeoutMs:10_000});
     const stream = await bucket.get(basename(path));
     // The DOM and Node declarations differ on BYOB typing; this uses a default reader.

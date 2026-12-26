@@ -75,39 +75,39 @@ export class PostgresDocumentMetadata {
  }
 
  async create(input:CreateInput):Promise<DocumentMetadata>{
-  return this.transaction(db=>this.insertDocument(db,input));
+  return (await this.transaction(async db=>(await this.insertDocument(db,input))));
  }
 
  /** Commit a previously stored local blob together with its owner, revision and preview job. */
  async createWithSource(input:CreateInput,blob:BlobRef){
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    const document=await this.insertDocument(db,input);
    const version=await stagePreparedVersion(db,document.id,0,input.userId,blob,'preview-v2',Date.now());
    await db.query("INSERT INTO events(kind,document_id,payload,created_at) VALUES('document.accepted',$1,'{}',$2)",[document.id,Date.now()]);
    return {documentId:document.id,...version};
-  });
+  }));
  }
 
  /** For native local documents. Provider delivery and Office editing require separate coordination. */
  async saveLocalSource(user:string,id:string,baseRevision:number,blob:BlobRef){
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    const row=(await db.query(`SELECT r.owner_id,d.published_revision,d.provider_revision,u.admin_role
      FROM documents d JOIN resources r ON r.id=d.id JOIN users u ON u.id=$2 WHERE d.id=$1`,[id,user])).rows[0];
    if(!row || !await this.allows(db,user,id,'read') ||
        (row.published_revision===null && row.owner_id!==user && row.admin_role==='member'))throw new MetadataError('NOT_FOUND');
    if(!await this.allows(db,user,id,'write'))throw new MetadataError('ACCESS_DENIED');
    if(row.provider_revision!==null)throw new MetadataError('CONFLICT');
-   return stagePreparedVersion(db,id,baseRevision,user,blob,'preview-v2',Date.now());
-  });
+   return (await stagePreparedVersion(db,id,baseRevision,user,blob,'preview-v2',Date.now()));
+  }));
  }
  async get(user:string,id:string):Promise<DocumentMetadata|null>{
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    if(!await this.allows(db,user,id,'read'))return null;
    return (await db.query('SELECT id,title,format,local_revision,metadata_revision,created_at FROM documents WHERE id=$1',[id])).rows[0] as unknown as DocumentMetadata??null;
-  });
+  }));
  }
  async publishedSource(user:string,id:string,requireLatest=false){
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    if(!await this.allows(db,user,id,'read'))return null;
    const source=(await db.query(`SELECT d.format,v.digest,v.size FROM documents d
      JOIN previews p ON p.document_id=d.id AND p.revision=d.published_revision
@@ -124,25 +124,25 @@ export class PostgresDocumentMetadata {
     if(blocked.blocked)return 'denied' as const;
    }
    return {digest:String(source.digest),size:Number(source.size),format:String(source.format)};
-  });
+  }));
  }
  async rename(user:string,id:string,title:string,expectedRevision:string):Promise<DocumentMetadata>{
   const normalized=this.title(title);if(!/^[1-9][0-9]*$/.test(expectedRevision))throw new MetadataError('INVALID_REQUEST');
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    if(!await this.allows(db,user,id,'write'))throw new MetadataError('ACCESS_DENIED');
    const result=await db.query('UPDATE documents SET title=$1,metadata_revision=metadata_revision+1 WHERE id=$2 AND metadata_revision=$3 RETURNING id,title,format,local_revision,metadata_revision,created_at',[normalized,id,expectedRevision]);
    if(!result.rowCount)throw new MetadataError('CONFLICT');
    return result.rows[0] as unknown as DocumentMetadata;
-  });
+  }));
  }
  async setPersonalRule(actor:string,id:string,user:string,value:Rule,expectedRevision:string):Promise<string>{
   if(!/^[1-9][0-9]*$/.test(expectedRevision)||Object.keys(value).some(key=>!['read','write','visible'].includes(key))||Object.values(value).some(value=>typeof value!=='boolean'))throw new MetadataError('INVALID_REQUEST');
-  return this.transaction(async db=>{
+  return (await this.transaction(async db=>{
    const owner=(await db.query('SELECT owner_id FROM resources WHERE id=$1',[id])).rows[0];
    const account=await this.active(db,actor);
    if(account?.active!==1||owner?.owner_id!==actor&&!['giga','simple'].includes(String(account.admin_role)))throw new MetadataError('ACCESS_DENIED');
    const result=await db.query('UPDATE resources SET user_policies=jsonb_set(user_policies,ARRAY[$1::text],$2::jsonb) WHERE id=$3 AND acl_revision=$4 RETURNING acl_revision',[user,JSON.stringify(value),id,expectedRevision]);
    if(!result.rowCount)throw new MetadataError('CONFLICT');return String(result.rows[0].acl_revision);
-  });
+  }));
  }
 }

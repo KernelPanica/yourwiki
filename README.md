@@ -592,7 +592,7 @@ Collabora overlay и пересоздайте `web`. Не удаляйте то�
 
 ## YourSpace sign-in
 
-For OIDC-only sign-in and the paired server account migration, see [deployment and recovery](docs/yourspace-auth-migration.md). Keep identity-server source changes from `tools/release/yourspace-provider-refresh.patch` with the deployment; all Wiki runtime workers must use the matching append-only schema.
+Срок входа и тайм-аут бездействия задаются в YourSpace через `YOURSPACE_SESSION_HOURS` и `YOURSPACE_IDLE_MINUTES`. При входе YourWiki получает дату завершения сеанса Space. Переход в Wiki и обновление токена не продлевают сеанс. Лимиты попыток входа применяет Space. При обновлении установите сначала YourSpace, затем YourWiki. [Подробности и совместимость](docs/yourspace-auth-migration.md).
 
 При первом входе нового участника через настроенный YourSpace запись YourWiki создаётся автоматически с ролью участника. Членство в группах и права на документы администратор назначает в YourWiki. Google-привязка, если она есть, передаётся через отдельный OIDC scope `google_identity`; пароли и Google-токены не копируются. Для этой возможности обновляются обе стороны интеграции — см. `docs/yourspace-auth-migration.md`.
 

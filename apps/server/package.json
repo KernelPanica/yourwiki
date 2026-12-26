@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "node --test --test-concurrency=2 test/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tools.json",
     "start": "node src/main.ts",
     "worker": "node --max-old-space-size=384 src/worker/main.ts",
     "provider-worker": "node --max-old-space-size=128 src/providers/worker-main.ts"
@@ -28,9 +28,13 @@
     "tar-stream": "3.2.2",
     "yauzl": "3.4.0",
     "yazl": "3.3.1",
-    "@yourworkspace/tokens": "file:../../vendor/sdk/yourworkspace-tokens-1.6.0.tgz",
+    "@yourworkspace/tokens": "file:../../vendor/sdk/yourworkspace-tokens-1.6.1.tgz",
     "@yourworkspace/cache": "file:../../vendor/sdk/yourworkspace-cache-1.0.0.tgz",
-    "@yourworkspace/api-keys": "file:../../vendor/sdk/yourworkspace-api-keys-1.1.0.tgz"
+    "@yourworkspace/api-keys": "file:../../vendor/sdk/yourworkspace-api-keys-1.2.0.tgz",
+    "@yourworkspace/client": "file:../../vendor/sdk/yourworkspace-client-1.2.0.tgz",
+    "@yourworkspace/service": "file:../../vendor/sdk/yourworkspace-service-1.1.0.tgz",
+    "@yourworkspace/shell-ui": "file:../../vendor/sdk/yourworkspace-shell-ui-1.1.0.tgz",
+    "@yourworkspace/postgres": "file:../../vendor/sdk/yourworkspace-postgres-1.0.0.tgz"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",

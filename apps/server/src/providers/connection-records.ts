@@ -13,9 +13,9 @@ export function connectionIdentity(input:Record<string,unknown>,bindingRules=tru
  return {id:input.id as string,provider:input.provider as ConnectionIdentity['provider'],label:input.label as string,path:input.path as string,folderId:input.folderId as string|null};
 }
 /** Caller owns a short IMMEDIATE transaction; trusted importer never fabricates a user. */
-export function insertConnectionRecord(db:Database,value:ConnectionIdentity,cipher:string,now:number){
+export async function insertConnectionRecord(db:Database,value:ConnectionIdentity,cipher:string,now:number){
  if(!db.inTransaction)throw new Error('Connection insert requires a transaction');connectionIdentity(value);if(!Number.isSafeInteger(now)||now<0)connectionError();
- if(value.folderId!==null&&!db.prepare("SELECT 1 FROM resources WHERE id=? AND kind='folder' AND trashed=0").get(value.folderId))connectionError();
- if(db.prepare('SELECT 1 FROM provider_connections WHERE id=? UNION ALL SELECT 1 FROM provider_mounts WHERE path=? OR folder_id=? LIMIT 1').get(value.id,value.path,value.folderId))connectionError('CONNECTION_EXISTS');
- db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run(value.id,value.provider,value.label,cipher,now,now);db.prepare('INSERT INTO provider_mounts(connection_id,path,folder_id) VALUES(?,?,?)').run(value.id,value.path,value.folderId);db.prepare('INSERT INTO provider_connection_changes(connection_id,revision,created_at) VALUES(?,1,?)').run(value.id,now);
+ if(value.folderId!==null&&!(await db.prepare("SELECT 1 FROM resources WHERE id=? AND kind='folder' AND trashed=0").get(value.folderId)))connectionError();
+ if((await db.prepare('SELECT 1 FROM provider_connections WHERE id=? UNION ALL SELECT 1 FROM provider_mounts WHERE path=? OR folder_id=? LIMIT 1').get(value.id,value.path,value.folderId)))connectionError('CONNECTION_EXISTS');
+ (await db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run(value.id,value.provider,value.label,cipher,now,now));(await db.prepare('INSERT INTO provider_mounts(connection_id,path,folder_id) VALUES(?,?,?)').run(value.id,value.path,value.folderId));(await db.prepare('INSERT INTO provider_connection_changes(connection_id,revision,created_at) VALUES(?,1,?)').run(value.id,now));
 }

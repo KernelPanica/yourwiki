@@ -13,13 +13,13 @@ if(!existing){
  await writeFile(credentials,JSON.stringify({url:'http://127.0.0.1:3010',username:'localadmin',password})+'\n',{mode:0o600,flag:'wx'});
 }
 await stat(credentials); // Never reset an existing account or overwrite its credentials.
-const db=openDatabase(root+'/workspace/database.sqlite3');
+const db=(await openDatabase(root+'/workspace/database.sqlite3'));
 try{
- const user=db.prepare('SELECT u.id,m.group_id FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.username=?').get('localadmin'),store=await BlobStore.open(root+'/workspace/storage'),docs=new DocumentService(db,store);
+ const user=(await db.prepare('SELECT u.id,m.group_id FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.username=?').get('localadmin')),store=await BlobStore.open(root+'/workspace/storage'),docs=new DocumentService(db,store);
  for(const format of ['docx','xlsx','pptx']){
-  if(db.prepare('SELECT 1 FROM documents WHERE title=?').get(`OnlyOffice тест.${format}`))continue;
+  if((await db.prepare('SELECT 1 FROM documents WHERE title=?').get(`OnlyOffice тест.${format}`)))continue;
   const bytes=await readFile(new URL(`../../apps/server/src/office/templates/blank.${format}`,import.meta.url));
   await docs.create({localOnly:true,userId:user.id,groupId:user.group_id,parentId:null,title:`OnlyOffice тест.${format}`,format},(async function*(){yield bytes;})());
  }
  console.log('Local test workspace initialized (DOCX, XLSX, PPTX).');
-}finally{db.close();}
+}finally{(await db.close());}

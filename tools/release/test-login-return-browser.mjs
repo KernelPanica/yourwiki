@@ -68,15 +68,15 @@ try{
  await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));issuer='http://127.0.0.1:'+provider.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox']});
  for(const mode of ['yourspace','oidc']){
-  const directory=join(temporary,mode);await mkdir(directory);const db=openDatabase(join(directory,'database.sqlite3')),storage=await BlobStore.open(join(directory,'storage')),codec=new FernetCodec(randomBytes(32).toString('base64url'));
+  const directory=join(temporary,mode);await mkdir(directory);const db=(await openDatabase(join(directory,'database.sqlite3'))),storage=await BlobStore.open(join(directory,'storage')),codec=new FernetCodec(randomBytes(32).toString('base64url'));
   const portServer=createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));const origin='http://127.0.0.1:'+port;
-  db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('viewer','viewer','Browser Viewer','!','member'),('owner','owner','Owner','!','giga');INSERT INTO groups(id,name) VALUES('g','Readers');INSERT INTO memberships VALUES('viewer','g'),('owner','g');");
+  (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('viewer','viewer','Browser Viewer','!','member'),('owner','owner','Owner','!','giga');INSERT INTO groups(id,name) VALUES('g','Readers');INSERT INTO memberships VALUES('viewer','g'),('owner','g');"));
   const attach=db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)');
-  attach.run(issuer,'browser-viewer','viewer');
-  attach.run(issuer,'browser-owner','owner');
+  (await attach.run(issuer,'browser-viewer','viewer'));
+  (await attach.run(issuer,'browser-owner','owner'));
   const created=await new DocumentService(db,storage).create({localOnly:true,userId:'viewer',groupId:'g',parentId:null,title:'Browser return.md',format:'md'},(async function*(){yield Buffer.from('# Browser return target\n\nOriginal document opened after sign-in.');})());
   assert.equal(await new PreviewWorker(db,storage).runOnce(),'published');
-  const app=buildApp({database:db,storage,publicUrl:origin,webRoot:process.env.WIKI_WEB_ROOT||resolve('apps/web/dist'),contentSecrets:new SecretConfigs(codec),yourspaceLogin:{mode,issuer,clientId:mode==='oidc'?'Wiki.Client':'yourwiki-local',clientSecret:'synthetic-secret'},siteProducts:{fetch:async()=>new Response('{}',{status:503})}});
+  const app=(await buildApp({database:db,storage,publicUrl:origin,webRoot:process.env.WIKI_WEB_ROOT||resolve('apps/web/dist'),contentSecrets:new SecretConfigs(codec),yourspaceLogin:{mode,issuer,clientId:mode==='oidc'?'Wiki.Client':'yourwiki-local',clientSecret:'synthetic-secret'},siteProducts:{fetch:async()=>new Response('{}',{status:503})}}));
   const context=await browser.newContext({locale:'en-US',viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   try{
    await app.listen({host:'127.0.0.1',port});
@@ -117,7 +117,7 @@ try{
      console.log(mode+': guest /API → provider sign-in → /API, '+role+' HTTP '+status+' PASS');
     }finally{await guest.close();}
    }
-  }finally{await context.close();await app.close();db.close();codec.close();}
+  }finally{await context.close();await app.close();(await db.close());codec.close();}
  }
  assert.ok(hops.includes('/oauth/authorize')&&hops.includes('/oauth/token')&&hops.includes('/oauth/userinfo'));console.log('Screenshots: '+evidence);
 }finally{await browser?.close();await new Promise(resolve=>provider.close(resolve));await rm(temporary,{recursive:true,force:true});}

@@ -32,6 +32,36 @@ try {
     const {installedDrivers} = await import(pathToFileURL(join(dir,'installed-storage.ts')));
     assert.deepEqual(Object.keys(installedDrivers).sort(),names);
     await import(pathToFileURL(join(stage,'configured-app.ts')));
+    if (!names.includes('google')) {
+      const {GoogleOriginals,queueGoogleStorageExport}=await import(pathToFileURL(join(dir,'optional-provider-features.ts')));
+      // A Promise<boolean> must be resolved before the disabled hook authorizes a read.
+      const originals=new GoogleOriginals({});
+      originals.access={allows:async()=>false};
+      await assert.rejects(()=>originals.describe('user','document'),error=>error.code==='NOT_FOUND');
+      originals.access={allows:async()=>true};
+      assert.deepEqual(await originals.describe('user','document'),{available:false,reason:'provider_not_installed'});
+      const lookups=[];
+      const db={prepare(sql){return {async get(id){
+        lookups.push(id);
+        return sql.includes('SELECT parent_id')?{parent_id:'parent'}:{provider:'google'};
+      }}}};
+      await assert.rejects(()=>queueGoogleStorageExport(db,'document','user'),error=>error.code==='PROVIDER_CONFIG_CHANGED');
+      assert.deepEqual(lookups,['document','parent']);
+      const main=await readFile(join(dir,'worker-main.ts'),'utf8');
+      assert(main.includes('await openWorkspaceDatabase('));
+      assert(main.includes('await db.close()'));
+    }
+    if (names.includes('google') && transport === 'api') {
+      const main=await readFile(join(dir,'worker-main.ts'),'utf8');
+      assert(main.includes('const tasks=[loop];'));
+      assert(!main.includes('OriginalCacheWorker'));
+    }
+    if (!names.includes('local')) {
+      const {LocalAdapter,localReference}=await import(pathToFileURL(join(dir,'local-disabled.ts')));
+      await assert.rejects(()=>LocalAdapter.open('/synthetic'),/STORAGE_PROFILE_UNAVAILABLE/);
+      assert.throws(()=>localReference('synthetic'),/STORAGE_PROFILE_UNAVAILABLE/);
+    }
+
     if (providers === 'github' || providers === 'onedrive') {
       // The tests control every provider response and never contact an external account.
       const user = {login:'fixture',type:'User'};
@@ -63,11 +93,11 @@ try {
     }
     if (providers === 'google' && transport === 'api') {
       const {openDatabase}=await import(pathToFileURL(join(stage,'database.ts')));
-      const dbPath=join(temp,'drive.sqlite3'),db=openDatabase(dbPath);
-      db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run('drive','google','test','placeholder',1,1);
-      db.prepare('INSERT INTO rclone_drive_mounts(connection_id,binary_path,config_path,mount_path,staging_path) VALUES(?,?,?,?,?)').run('drive','a','b','c','d');
-      db.close();
-      assert.throws(()=>openDatabase(dbPath),/requires the Google Drive rclone transport/);
+      const dbPath=join(temp,'drive.sqlite3'),db=(await openDatabase(dbPath));
+      (await db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run('drive','google','test','placeholder',1,1));
+      (await db.prepare('INSERT INTO rclone_drive_mounts(connection_id,binary_path,config_path,mount_path,staging_path) VALUES(?,?,?,?,?)').run('drive','a','b','c','d'));
+      (await db.close());
+      await assert.rejects(async ()=>(await openDatabase(dbPath)),/requires the Google Drive rclone transport/);
     }
     if (providers === 'local') {
       const storage = join(temp,'files');
@@ -85,11 +115,11 @@ try {
       } finally {await driver.close();}
       const {openDatabase}=await import(pathToFileURL(join(stage,'database.ts')));
       const dbPath=join(temp,'workspace.sqlite3');
-      const db=openDatabase(dbPath);
-      db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run('remote','sftp','test','placeholder',1,1);
-      db.close();
+      const db=(await openDatabase(dbPath));
+      (await db.prepare('INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES(?,?,?,?,?,?)').run('remote','sftp','test','placeholder',1,1));
+      (await db.close());
       const before=await readFile(dbPath);
-      assert.throws(()=>openDatabase(dbPath),/drivers required.*sftp/);
+      await assert.rejects(async ()=>(await openDatabase(dbPath)),/drivers required.*sftp/);
       assert.deepEqual(await readFile(dbPath),before);
     }
     console.log(providers,transport,'OK');

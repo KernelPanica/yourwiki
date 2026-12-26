@@ -59,7 +59,7 @@ export async function transitOfficeFile(path:string,format:string,output:Writabl
     for(const entry of entries){
      const metadata={mtime:entry.getLastModDate(),mode:(entry.externalFileAttributes>>>16)||0o100644,fileComment:entry.fileCommentRaw as unknown as string};
      if(entry.fileName.endsWith('/')){if(entry.uncompressedSize)invalid();writer.addEmptyDirectory(entry.fileName,metadata);continue;}
-     writer.addReadStreamLazy(entry.fileName,{...metadata,...(entry.fileName===part?{}:{size:entry.uncompressedSize}),compress:entry.compressionMethod!==0,fileComment:entry.fileCommentRaw as unknown as string},callback=>{
+     writer.addReadStreamLazy(entry.fileName,{...metadata,...(entry.fileName===part?{}:{size:entry.uncompressedSize}),compress:entry.compressionMethod!==0,fileComment:entry.fileCommentRaw as unknown as string},async callback=>{
       archive.openReadStreamPromise(entry).then(source=>{
        if(signal.aborted){source.destroy();callback(signal.reason,null!);return;}let count=0,crc=0;
        const checked=entry.fileName===part?relationshipsStream(entry,xmlLimit,true).stream:new Transform({transform(chunk,_encoding,done){count+=chunk.length;crc=crc32(chunk,crc);done(null,chunk);},flush(done){done(count===entry.uncompressedSize&&crc===entry.crc32?undefined:new OfficeError('INVALID_OFFICE_FILE'));}});

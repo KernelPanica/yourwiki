@@ -17,18 +17,18 @@ import {GoogleImportRequests} from '../../apps/server/src/providers/google-impor
 const origin = 'https://wiki.test';
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), 'wiki-route-policy-'));
-  const db = openDatabase(':memory:');
+  const db = (await openDatabase(':memory:'));
   const store = await BlobStore.open(root);
-  db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','member'),('reader','reader','Reader','!','member'),('outsider','outsider','Outsider','!','member'),('simple','simple','Simple','!','simple'),('giga','giga','Giga','!','giga'),('other-giga','other-giga','Other Giga','!','giga'); INSERT INTO groups(id,name) VALUES('g','Group'); INSERT INTO memberships VALUES('owner','g'),('reader','g')");
+  (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','member'),('reader','reader','Reader','!','member'),('outsider','outsider','Outsider','!','member'),('simple','simple','Simple','!','simple'),('giga','giga','Giga','!','giga'),('other-giga','other-giga','Other Giga','!','giga'); INSERT INTO groups(id,name) VALUES('g','Group'); INSERT INTO memberships VALUES('owner','g'),('reader','g')"));
   const created = await new DocumentService(db, store).create({userId:'owner',groupId:'g',title:'Policy.txt',format:'txt',parentId:null,localOnly:true}, (async function* () { yield Buffer.from('local content'); })());
-  db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(created.documentId);
+  (await db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(created.documentId));
   const codec = new FernetCodec(randomBytes(32).toString('base64url'));
   const configs = new SecretConfigs(codec);
   const discovery = new GoogleDiscoveryRequests(db, configs);
   const imports = new GoogleImportRequests(db, configs);
-  const app = buildApp({database:db,storage:store,publicUrl:origin,googleDiscovery:discovery,googleImports:imports});
-  t.after(async () => {await app.close(); codec.close(); db.close(); await rm(root,{recursive:true,force:true});});
-  const sessions = Object.fromEntries(['owner','reader','outsider','simple','giga','other-giga'].map(id => [id, createSession(db,id)]));
+  const app = (await buildApp({database:db,storage:store,publicUrl:origin,googleDiscovery:discovery,googleImports:imports}));
+  t.after(async () => {await app.close(); codec.close(); (await db.close()); await rm(root,{recursive:true,force:true});});
+  const sessions = Object.fromEntries((await (async()=>{const out=[];for(const value of ['owner','reader','outsider','simple','giga','other-giga'])out.push(await (async id => [id, (await createSession(db,id))])(value));return out;})()));
   const headers = (id: string, csrf = true) => ({cookie:`yourwiki_v2_session=${sessions[id].token}`,origin,...(csrf ? {'x-csrf-token':sessions[id].csrf} : {})});
   return {app,db,id:created.documentId,headers};
 }
@@ -42,7 +42,7 @@ for (const family of ['delivery','sync','discovery','import'] as const) test(`${
   const url = family === 'delivery' ? `/api/documents/${f.id}/provider-delivery/retry` : family === 'sync' ? `/api/documents/${f.id}/provider-sync/check` : family === 'discovery' ? '/api/admin/google/discovery' : '/api/admin/google/imports';
   const permitted = family === 'delivery' || family === 'sync' ? 'owner' : 'giga';
   const forbidden = family === 'delivery' || family === 'sync' ? 'reader' : 'simple';
-  const before = f.db.prepare('SELECT count(*) AS n FROM jobs').get();
+  const before = (await f.db.prepare('SELECT count(*) AS n FROM jobs').get());
   for (const payload of ['{broken', '{}', 'x'.repeat(8192)]) {
     envelope(await f.app.inject({method:'POST',url:url+'?unexpected=1',headers:{origin:'https://evil.test','content-type':'application/json'},payload}),401,'SESSION_REQUIRED');
     envelope(await f.app.inject({method:'POST',url:url+'?unexpected=1',headers:{...f.headers(forbidden),'origin':'https://evil.test','content-type':'application/json'},payload}),403,'CSRF_REJECTED');
@@ -55,7 +55,7 @@ for (const family of ['delivery','sync','discovery','import'] as const) test(`${
   envelope(await f.app.inject({method:'POST',url,headers:{...f.headers(permitted),'content-type':'application/json'},payload:{}}),400,'INVALID_REQUEST');
   envelope(await f.app.inject({method:'POST',url,headers:{...f.headers(permitted),'content-type':'application/xml'},payload:'<invalid/>'}),415,'UNSUPPORTED_MEDIA_TYPE');
   envelope(await f.app.inject({method:'POST',url,headers:{...f.headers(permitted),'content-type':'application/json'},payload:'x'.repeat(8192)}),413,'PAYLOAD_TOO_LARGE');
-  assert.deepEqual(f.db.prepare('SELECT count(*) AS n FROM jobs').get(),before);
+  assert.deepEqual((await f.db.prepare('SELECT count(*) AS n FROM jobs').get()),before);
 });
 
 test('document reads retain visibility and writes require local write rights before input checks', async t => {
@@ -85,7 +85,7 @@ test('Google read routes remain CSRF-free and enforce giga before query inputs',
 
 test('job handles remain actor-scoped before inputs and only explicit valid cancellation changes the job', async t => {
   const f = await fixture(t);
-  f.db.exec("INSERT INTO provider_connections(id,provider,label,encrypted_config,enabled,created_at,updated_at) VALUES('drive','google','Drive','opaque',1,1,1)");
+  (await f.db.exec("INSERT INTO provider_connections(id,provider,label,encrypted_config,enabled,created_at,updated_at) VALUES('drive','google','Drive','opaque',1,1,1)"));
   const admitted = await f.app.inject({method:'POST',url:'/api/admin/google/discovery',headers:f.headers('giga'),payload:{requestId:randomUUID(),connectionId:'drive',baseRevision:1,folderId:null,previousOperationId:null}});
   assert.equal(admitted.statusCode,202,admitted.body);
   const id = admitted.json().operationId;
@@ -105,6 +105,6 @@ test('job handles remain actor-scoped before inputs and only explicit valid canc
 
 test('a session revoked while a valid body is parsed is rechecked before operation validation', async t => {
   const f = await fixture(t);
-  f.app.addHook('preParsing',async()=>{f.db.prepare("DELETE FROM sessions WHERE user_id='owner'").run();});
+  f.app.addHook('preParsing',async()=>{(await f.db.prepare("DELETE FROM sessions WHERE user_id='owner'").run());});
   envelope(await f.app.inject({method:'POST',url:`/api/documents/${f.id}/provider-delivery/retry`,headers:f.headers('owner'),payload:{}}),401,'SESSION_REQUIRED');
 });

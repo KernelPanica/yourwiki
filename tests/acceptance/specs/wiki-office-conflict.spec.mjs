@@ -13,16 +13,16 @@ const viewports = {desktop:{width:1440,height:900},phone:{width:390,height:844}}
 for (const [device,viewport] of Object.entries(viewports)) test(`WK-01 OnlyOffice keeps the editing frame open and announces a source conflict on ${device}`, async ({browser}, testInfo) => {
   const directory = await mkdtemp(join(tmpdir(), 'wk-office-'));
   const storage = await BlobStore.open(directory);
-  const db = openDatabase(':memory:');
+  const db = await openDatabase(':memory:');
   const officeOrigin = 'https://office.example.test';
-  const app = buildApp({
+  const app = await buildApp({
     database:db, storage, office:{engine:'onlyoffice',publicUrl:officeOrigin},
-    webRoot:fileURLToPath(new URL('../../../apps/web/dist/',import.meta.url)),
+    webRoot:process.env.WIKI_ACCEPTANCE_DIST??fileURLToPath(new URL('../../../apps/web/dist/',import.meta.url)),
     siteProducts:{fetch:async()=>Response.json({products:[]})},
   });
   let context;
   try {
-    db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role)
+    await db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role)
       VALUES('office-user','office-user','Office User','!','giga');
       INSERT INTO groups(id,name) VALUES('office-group','Office Group');`);
     const created = await new DocumentService(db,storage).create({
@@ -30,7 +30,7 @@ for (const [device,viewport] of Object.entries(viewports)) test(`WK-01 OnlyOffic
     },(async function*(){yield Buffer.from('Office conflict fixture');})());
     const origin = await app.listen({host:'127.0.0.1',port:0});
     context = await browser.newContext({locale:'en-US',colorScheme:'light',viewport,storageState:{cookies:[],origins:[]}});
-    await context.addCookies([{name:'yourwiki_v2_session',value:createSession(db,'office-user').token,url:origin}]);
+    await context.addCookies([{name:'yourwiki_v2_session',value:(await createSession(db,'office-user')).token,url:origin}]);
     await context.addInitScript(() => localStorage.setItem('yourwiki.onboarding.office-user','{"disabled":true,"seen":{}}'));
     const page = await context.newPage();
     const sessionId = 'office-test-room', documentId = created.documentId;
@@ -73,7 +73,7 @@ for (const [device,viewport] of Object.entries(viewports)) test(`WK-01 OnlyOffic
   } finally {
     try { await context?.close(); } finally {
       try { await app.close(); } finally {
-        db.close();
+        await db.close();
         await rm(directory,{recursive:true,force:true});
       }
     }

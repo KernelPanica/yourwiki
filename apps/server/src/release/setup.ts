@@ -33,4 +33,4 @@ export function buildSetupApp(dataRoot:string,token:string){
   }finally{installing=false;}
  });return app;
 }
-export async function startSetup(dataRoot:string,port=3100,host='127.0.0.1',browserUrl=`http://127.0.0.1:${port}`){await ensureFreshRoot(dataRoot);const token=randomBytes(32).toString('base64url'),app=buildSetupApp(dataRoot,token);for(const signal of ['SIGTERM','SIGINT'] as const)process.once(signal,()=>{void app.close();});await app.listen({host,port});console.info(`Yourwiki installer: ${publicOrigin(browserUrl)}/?token=${token}`);return app;}
+export async function startSetup(dataRoot:string,port=3100,host='127.0.0.1',browserUrl=`http://127.0.0.1:${port}`){await ensureFreshRoot(dataRoot);const token=randomBytes(32).toString('base64url'),app=buildSetupApp(dataRoot,token);for(const signal of ['SIGTERM','SIGINT'] as const)process.once(signal,async ()=>{void (await app.close());});await app.listen({host,port});console.info(`Yourwiki installer: ${publicOrigin(browserUrl)}/?token=${token}`);return app;}

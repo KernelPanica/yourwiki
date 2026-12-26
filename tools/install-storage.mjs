@@ -32,6 +32,17 @@ try {
     if (['network-adapter.ts'].includes(file)) return network;
     return true;
   }});
+  // Legacy migrations may inspect local originals even in profiles without local storage.
+  // Keep the imports typed while refusing that unavailable capability explicitly.
+  if (!has('local')) {
+    await writeFile(join(target,'providers/local-disabled.ts'),
+      "import type {ProviderReader} from './adapter.ts';\n" +
+      "export class LocalAdapter {static async open(..._args:unknown[]):Promise<ProviderReader>{throw Error('STORAGE_PROFILE_UNAVAILABLE');}}\n" +
+      "export function localReference(..._args:unknown[]):string[]{throw Error('STORAGE_PROFILE_UNAVAILABLE');}\n");
+    const legacy = join(target,'release/legacy.ts');
+    const source = await readFile(legacy,'utf8');
+    await writeFile(legacy,source.replaceAll("../providers/local-adapter.ts","../providers/local-disabled.ts").replaceAll("../providers/local-paths.ts","../providers/local-disabled.ts"));
+  }
   const providerDir = join(target,'providers');
   await writeFile(join(providerDir,'installed-storage.ts'),
     "import type {StorageDriver} from './storage-driver.ts';\nimport type {Provider} from './connection-types.ts';\n" +

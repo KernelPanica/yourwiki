@@ -2,11 +2,11 @@
 
 ## Own sessions / Собственные сессии
 
-В «Мой аккаунт» показаны действующие локальные сессии YourWiki, текущая сессия и срок действия каждой. Вход на нескольких устройствах разрешён. Можно завершить отдельную сессию или все сессии YourWiki, включая текущую. Общая сессия YourSpace и сессии других продуктов управляются в соответствующих продуктах. Время входа и устройство не показываются: действующая схема их не хранит.
+В «Мой аккаунт» показаны действующие локальные сессии YourWiki, текущая сессия и срок действия каждой. Вход на нескольких устройствах разрешён. Можно завершить отдельную сессию или все сессии YourWiki, включая текущую. Общая сессия YourSpace и сессии других продуктов управляются в соответствующих продуктах. Для новых сеансов видны устройство и время входа. Для старых записей эти сведения могут отсутствовать.
 
-The normal My account page lists the user's valid YourWiki sessions, marks the current session and shows expiration times. Multiple devices may remain signed in. Users can end one session or all local sessions, including the current one. YourSpace and other products manage their sessions separately. The existing schema does not record login times or devices.
+The normal My account page lists the user's valid YourWiki sessions, marks the current session and shows expiration times. Multiple devices may remain signed in. Users can end one session or all local sessions, including the current one. YourSpace and other products manage their sessions separately. New sessions include a device label and sign-in time. Older records may lack them.
 
-API: `GET /api/account/sessions` returns `{items:[{id,current,expiresAt}]}`. `DELETE /api/account/sessions/:id` ends one owned session; `DELETE /api/account/sessions` ends all owned local sessions. Mutations require the authenticated user's CSRF token and exact Origin. Responses contain `{revoked,signedOut}`; revoking the current session clears its cookie. Public handles are domain-separated digests, never browser tokens or stored token hashes. Lists exclude expired or invalidated sessions. Revocations are transactional, recorded in the administration audit (and security log when present), and remove dependent central token bindings. Existing Office capabilities recheck their parent browser session. No schema migration is required.
+API: `GET /api/account/sessions` returns `{items:[{id,current,deviceLabel,signedInAt,expiresAt}]}`. `DELETE /api/account/sessions/:id` ends one owned session. `DELETE /api/account/sessions/others` keeps only the current session. `DELETE /api/account/sessions` ends all owned local sessions. Mutations require the authenticated user's CSRF token and exact Origin. Responses contain `{revoked,signedOut}`; revoking the current session clears its cookie. Public handles are domain-separated digests, never browser tokens or stored token hashes. Lists exclude expired or invalidated sessions. Revocations are transactional, recorded in the administration audit (and security log when present), and remove dependent central token bindings. Existing Office capabilities recheck their parent browser session. No schema migration is required.
 
 YourSpace is the authoritative sign-in service (user decision, 18 November 2026). YourWiki keeps its user IDs, document ownership, permission groups and ACLs. This supersedes local YS-01 password/Google sign-in in YourWiki when the integration is enabled.
 
@@ -14,7 +14,25 @@ The OIDC client uses authorization code + S256 PKCE, browser-bound one-use state
 
 Configuration: `YOURWIKI_YOURSPACE_ISSUER`, `YOURWIKI_YOURSPACE_CLIENT_ID`, `YOURWIKI_YOURSPACE_CLIENT_SECRET_FILE`. Mount the client secret read-only, owner-only permissions. Enabling SSO revokes old Wiki browser sessions; local login, registration and password reset endpoints return `YOURSPACE_ONLY`. Storage OAuth remains separate and unchanged. Profile/security edits go to YourSpace; Wiki appearance and document permissions stay local.
 
-The companion patch `tools/release/yourspace-provider-refresh.patch` adds standard rotating refresh tokens to the deployed YourSpace baseline. Access tokens last 10 minutes; the Wiki session lasts at most 12 hours or its shorter configured lifetime. Refresh tokens are hashed centrally, encrypted in Wiki, bound to the central browser session and auth version, rotated on use. Central logout/deactivation revokes access at the next Wiki check (up to 60 seconds); service outages fail closed without revoking a valid Wiki session. An interrupted rotation persists only the next refresh capability before additional validation; it grants no access until signature, nonce, subject and userinfo checks succeed.
+## Политика входа
+
+Обновите сначала YourSpace, затем YourWiki. Установите в окружении Space максимальную длительность сеанса `YOURSPACE_SESSION_HOURS` (336 часов по умолчанию) и тайм-аут бездействия `YOURSPACE_IDLE_MINUTES` (20 160 минут). Space проверяет пароль, второй фактор и лимиты попыток входа. Wiki ограничивает частоту создания одноразовых запросов OIDC для защиты собственного сервера.
+
+При входе через Space новый сеанс Wiki получает тот же абсолютный срок, что и сеанс Space. Если человек вошёл в Space в 10:00 на два часа и открыл Wiki в 11:30, его сеанс в Wiki завершится в 12:00. Выход из Space, отзыв доступа или истечение тайм-аута бездействия прекращают доступ при следующей проверке. Уже созданные сеансы обновление не продлевает.
+
+При входе через Space параметр `YOURWIKI_SESSION_MAX_HOURS` и прежние настройки входа Wiki не применяются. Запрос изменения настроек сайта с прежними полями отклоняется целиком. В этом случае обновите страницу и сохраните настройки повторно.
+
+В отдельной установке с внешним OIDC сохраняется меньший из двух сроков — сохранённый в базе и `YOURWIKI_SESSION_MAX_HOURS` (от 1 до 720 часов). Space в этой конфигурации не участвует.
+
+### Session contract
+
+During a normal session check, the SDK reports recent interaction as a single flag.
+Wiki forwards it to YourSpace userinfo only for Space-managed sessions. Checking a
+quiet tab or rotating an access token does not reset the central inactivity timer.
+
+Space puts the original session deadline in the signed ID token as `yourspace_session_expires_at` (Unix seconds), both on code exchange and on refresh. Wiki validates that deadline after signature and claim checks. It ignores deadlines supplied via userinfo. An invalid or expired signed value stops sign-in. Refresh tokens rotate and remain bound to the Space session and account version. Rotation never starts a fresh browser session.
+
+With an older Space release, the compatibility limit is 14 days from the original authentication time when available, otherwise from sign-in to Wiki. Standalone external OIDC keeps the installation's configured limit. Without a refresh token, the local session also ends with the access token. A central check can end any session sooner. Wiki reuses a positive check for less than 30 seconds. A confirmed provider outage starts the existing 30-second grace period, capped by the session deadline.
 
 ## Server migration
 
@@ -26,7 +44,7 @@ Before cutover stop database writers and scheduled backup writers, keep private 
 
 ## Verification / Проверка
 
-Run Wiki `tools/release/yourspace-login.test.ts` and `yourspace-account-migration.test.ts` (the latter uses the adjacent YourSpace repository). Apply the companion patch to the matching YourSpace baseline and run its OIDC tests plus the refresh regression. Check old-password API returns 403, public options advertise YourSpace, start redirects to the correct issuer/callback, and a real migrated account can sign in and retain groups/permissions. Admins enroll/confirm their own MFA. Test revoked/disabled account, logout, refresh, replay and unavailable provider. Check the login screen at 1440×900 and 390×844. Do not treat seeing the central login page alone as a completed authenticated end-to-end check.
+Run Wiki `tools/release/yourspace-login.test.ts` and `yourspace-account-migration.test.ts` (the latter uses the adjacent YourSpace repository). Run `test/oidc.test.ts` in YourSpace and `tools/release/yourspace-first-login.test.ts` in Wiki against that same Space version. Check old-password API returns 403, public options advertise YourSpace, start redirects to the correct issuer/callback, and a real migrated account can sign in and retain groups/permissions. Admins enroll/confirm their own MFA. Test revoked/disabled account, logout, refresh, replay and unavailable provider. Check the login screen at 1440×900 and 390×844. Do not treat seeing the central login page alone as a completed authenticated end-to-end check.
 
 ## Production configuration / Настройка продакшена
 

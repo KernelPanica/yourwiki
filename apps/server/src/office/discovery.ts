@@ -6,7 +6,7 @@ export function officeUrl(value:string){
  url.pathname=url.pathname.replace(/\/$/,'');return url;
 }
 async function interrupt<T>(promise:Promise<T>,signal:AbortSignal){
- signal.throwIfAborted();let abort!:()=>void;
+ signal.throwIfAborted();let abort!:()=>void|Promise<unknown>;
  try{return await Promise.race([promise,new Promise<never>((_resolve,reject)=>{abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});})]);}
  finally{signal.removeEventListener('abort',abort);}
 }
@@ -20,11 +20,11 @@ export class OfficeDiscovery {
  private async load(){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeout);let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
   try{
-   const response=await interrupt(this.fetch(this.internalUrl.href.replace(/\/$/,'')+'/hosting/discovery',{redirect:'error',signal:controller.signal}),controller.signal);
+   const response=await interrupt((this.fetch(this.internalUrl.href.replace(/\/$/,'')+'/hosting/discovery',{redirect:'error',signal:controller.signal})),controller.signal);
    if(response.status!==200||!response.body)throw new OfficeError('OFFICE_UNAVAILABLE');
    if(Number(response.headers.get('content-length')??0)>2*1024**2)throw new OfficeError('INVALID_OFFICE_DISCOVERY');
    reader=response.body.getReader();const chunks:Uint8Array[]=[];let size=0;
-   while(true){const {done,value}=await interrupt(reader.read(),controller.signal);if(done)break;size+=value.byteLength;if(size>2*1024**2)throw new OfficeError('INVALID_OFFICE_DISCOVERY');chunks.push(value);}
+   while(true){const {done,value}=await interrupt((reader.read()),controller.signal);if(done)break;size+=value.byteLength;if(size>2*1024**2)throw new OfficeError('INVALID_OFFICE_DISCOVERY');chunks.push(value);}
    const xml=Buffer.concat(chunks).toString('utf8'),actions:Action[]=[];let depth=0;
    const invalid=()=>{throw new OfficeError('INVALID_OFFICE_DISCOVERY');};
    const parser=new SaxesParser({xmlns:true});parser.on('doctype',invalid);parser.on('error',invalid);

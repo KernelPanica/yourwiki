@@ -4,7 +4,7 @@ import {FernetCodec} from './fernet.ts';
 import {SecretError} from './secret-errors.ts';
 /** Explicit existing installation key only. Never creates or changes a key/file. */
 export async function loadSecretCodec(path:string):Promise<FernetCodec>{
- let handle:Awaited<ReturnType<typeof open>>|undefined,codec:FernetCodec|undefined;const buffer=Buffer.alloc(129);
+ let handle:Awaited<Awaited<ReturnType<typeof open>>>|undefined,codec:FernetCodec|undefined;const buffer=Buffer.alloc(129);
  try{
   if(typeof path!=='string'||!path||path.includes('\0'))throw new SecretError('SECRET_KEY_UNAVAILABLE');
   handle=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);const info=await handle.stat();if(!info.isFile()||(info.mode&0o077)!==0||info.size>128)throw new SecretError('SECRET_KEY_UNAVAILABLE');

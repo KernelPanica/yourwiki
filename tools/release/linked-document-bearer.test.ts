@@ -7,8 +7,8 @@ import {buildApp} from '../../apps/server/src/app.ts';
 import {FernetCodec} from '../../apps/server/src/providers/fernet.ts';
 import {SecretConfigs} from '../../apps/server/src/providers/secret-config.ts';
 
-const source=process.env.YOURSPACE_SOURCE ?? '/home/kernelpanica/Projects/YourSpace';
-const {service, Browser, origin:issuer, pkce}=await import(pathToFileURL(source+'/test/helpers.ts').href);
+const helpers=process.env.YOURSPACE_SOURCE ? pathToFileURL(process.env.YOURSPACE_SOURCE+'/test/helpers.ts') : new URL('../../../YourSpace/test/helpers.ts',import.meta.url);
+const {service, Browser, origin:issuer, pkce}=await import(helpers.href);
 const internal='/api/internal/integrations/documents';
 const external='/api/integrations/documents';
 const integrationOrigin='http://yourspace:3200';
@@ -18,12 +18,12 @@ async function fixture(t:TestContext, enabled=true) {
   let now=Date.now();
   const {app:space,db:spaceDb}=await service(t,{now:()=>now});
   const central=new Browser(space);
-  const register=(id:string)=>{
+  const register=async(id:string)=>{
     const callback='https://'+id+'.example.test/callback';
-    const {secret}=space.ctx.oidc.addClient({id,name:id,redirectUris:[callback]});
+    const {secret}=await space.ctx.oidc.addClient({id,name:id,redirectUris:[callback]});
     return {id,callback,secret,basic:'Basic '+Buffer.from(id+':'+secret).toString('base64')};
   };
-  const wiki=register('yourwiki'),task=register('yourtask'),other=register('yourdash');
+  const wiki=await register('yourwiki'),task=await register('yourtask'),other=await register('yourdash');
   await central.login('kim');
   const post=async(path:string,basic:string,fields:Record<string,string>)=>space.inject({
     method:'POST',url:path,headers:{authorization:basic,'content-type':'application/x-www-form-urlencoded'},payload:new URLSearchParams(fields).toString(),
@@ -39,22 +39,22 @@ async function fixture(t:TestContext, enabled=true) {
     return response.json().access_token as string;
   };
   const taskSession=await signIn(task),otherSession=await signIn(other);
-  const exchange=(subjectToken=taskSession,basic=task.basic,audience='yourwiki')=>post('/oauth/token',basic,{
+  const exchange=async (subjectToken=taskSession,basic=task.basic,audience='yourwiki')=>(await post('/oauth/token',basic,{
     grant_type:'urn:ietf:params:oauth:grant-type:token-exchange',
     subject_token:subjectToken,subject_token_type:'urn:ietf:params:oauth:token-type:access_token',audience,scope:'wiki:documents',
-  });
+  }));
   const delegated=await exchange();
   assert.equal(delegated.statusCode,200);
   const accessToken=delegated.json().access_token as string;
-  const db=openDatabase(':memory:'),codec=new FernetCodec(randomBytes(32).toString('base64url'));
-  db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES
+  const db=(await openDatabase(':memory:')),codec=new FernetCodec(randomBytes(32).toString('base64url'));
+  (await db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES
     ('reader','reader','Reader','!','member'), ('boss','boss','Fixture owner','!','member'), ('owner','owner','Owner','!','member');
     INSERT INTO groups(id,name) VALUES('g','Group');
     INSERT INTO memberships VALUES('reader','g'),('boss','g');
     INSERT INTO resources(id,kind,owner_id,group_id,inherit_permissions,policy)
     VALUES('linked','document','owner','g',0,'{"owner":{"read":true,"write":true},"group":{"read":true,"write":false}}');
-    INSERT INTO documents(id,title,format,created_at) VALUES('linked','Live title.md','md',1);`);
-  for(const [sub,id] of [['kim','reader'],['boss','boss']])db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)').run(issuer,sub,id);
+    INSERT INTO documents(id,title,format,created_at) VALUES('linked','Live title.md','md',1);`));
+  for(const [sub,id] of [['kim','reader'],['boss','boss']])(await db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)').run(issuer,sub,id));
   const calls:string[]=[];
   let override:Record<string,unknown>|undefined;
   const fetchFromSpace:typeof fetch=async(url,init={})=>{
@@ -67,13 +67,13 @@ async function fixture(t:TestContext, enabled=true) {
       status:response.statusCode,headers:{'content-type':String(response.headers['content-type']??'application/json')},
     });
   };
-  const app=buildApp({database:db,publicUrl:wikiOrigin,contentSecrets:new SecretConfigs(codec),
+  const app=(await buildApp({database:db,publicUrl:wikiOrigin,contentSecrets:new SecretConfigs(codec),
     yourspaceLogin:{issuer,clientId:wiki.id,clientSecret:wiki.secret,fetch:fetchFromSpace,
-      integrationOrigin,integrationBearer:enabled,integrationExternalBearer:enabled}});
-  t.after(async()=>{await app.close();db.close();codec.close();});
-  const read=(prefix:string,token?:string,suffix='/linked',cookie?:string)=>app.inject({
+      integrationOrigin,integrationBearer:enabled,integrationExternalBearer:enabled}}));
+  t.after(async()=>{await app.close();(await db.close());codec.close();});
+  const read=async (prefix:string,token?:string,suffix='/linked',cookie?:string)=>(await app.inject({
     url:prefix+suffix,headers:{...(token?{authorization:'Bearer '+token}:{}),...(cookie?{cookie}:{})},
-  });
+  }));
   return {app,db,space,spaceDb,central,taskSession,otherSession,other,exchange,accessToken,read,calls,
     setOverride:(claims?:Record<string,unknown>)=>{override=claims;}, advance:(ms:number)=>{now+=ms;}};
 }
@@ -103,13 +103,13 @@ test('internal metadata requires a real YourTask delegation to Wiki and live doc
     assert.equal((await f.read(internal,f.accessToken)).statusCode,401);
   }
   f.setOverride();
-  f.db.prepare("UPDATE users SET admin_role='simple' WHERE id='reader'").run();
+  (await f.db.prepare("UPDATE users SET admin_role='simple' WHERE id='reader'").run());
   assert.equal((await f.read(internal,f.accessToken)).statusCode,401);
-  f.db.prepare("UPDATE users SET admin_role='member' WHERE id='reader'").run();
-  f.db.prepare("DELETE FROM memberships WHERE user_id='reader'").run();
+  (await f.db.prepare("UPDATE users SET admin_role='member' WHERE id='reader'").run());
+  (await f.db.prepare("DELETE FROM memberships WHERE user_id='reader'").run());
   assert.equal((await f.read(internal,f.accessToken)).json().state,'unavailable');
-  f.db.prepare("INSERT INTO memberships VALUES('reader','g')").run();
-  f.spaceDb.prepare("UPDATE users SET active=0 WHERE id='kim'").run();
+  (await f.db.prepare("INSERT INTO memberships VALUES('reader','g')").run());
+  await f.spaceDb.prepare("UPDATE users SET active=0 WHERE id='kim'").run();
   assert.equal((await f.read(internal,f.accessToken)).statusCode,401);
 });
 
@@ -139,16 +139,16 @@ test('external metadata requires a real Space superadmin token for that operatio
     assert.equal((await f.read(external,token)).statusCode,401);
   }
   f.setOverride();
-  f.db.prepare("DELETE FROM memberships WHERE user_id='boss'").run();
+  (await f.db.prepare("DELETE FROM memberships WHERE user_id='boss'").run());
   assert.equal((await f.read(external,token)).json().state,'unavailable');
-  f.db.prepare("INSERT INTO memberships VALUES('boss','g')").run();
-  const id=f.space.ctx.externalTokens.list()[0].id;
-  f.space.ctx.externalTokens.revoke('boss',id);
+  (await f.db.prepare("INSERT INTO memberships VALUES('boss','g')").run());
+  const id=(await f.space.ctx.externalTokens.list())[0].id;
+  await f.space.ctx.externalTokens.revoke('boss',id);
   assert.equal((await f.read(external,token)).statusCode,401);
-  const expiring=f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1}).token;
+  const expiring=(await f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1})).token;
   f.advance(3_600_001);
   assert.equal((await f.read(external,expiring)).statusCode,401);
-  const active=f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1}).token;
-  f.spaceDb.exec("UPDATE users SET role='superadmin' WHERE id='kim'; UPDATE users SET role='member' WHERE id='boss'");
+  const active=(await f.space.ctx.externalTokens.create({actorId:'boss',audience:'yourwiki',operations:[metadata],hours:1})).token;
+  await f.spaceDb.exec("UPDATE users SET role='superadmin' WHERE id='kim'; UPDATE users SET role='member' WHERE id='boss'");
   assert.equal((await f.read(external,active)).statusCode,401);
 });

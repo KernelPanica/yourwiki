@@ -1,3 +1,4 @@
+import {consumeDocumentIntent} from './document-actions.ts';
 import {FileActionBar,FileViewControls,useFileFullscreen} from './FileChrome.tsx';
 import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react';
 import {Editor} from '@tiptap/core';
@@ -31,6 +32,13 @@ export default function MarkdownWorkspace({documentId,csrf,write,onSessionLost,f
  function errorText(){if(state.errorCode==='CONFLICT')return ru?'Оригинал изменён. Автосохранение остановлено. Новая версия откроется после перезагрузки страницы. Перед этим скопируйте несохранённые изменения.':'The original changed. Autosave stopped. Reload the page to open the new version. Copy your unsaved changes first.';if(state.errorCode==='SOURCE_SAVE_UNSUPPORTED')return ru?'Файл не может быть сохранён в Google: безопасная запись в исходный объект пока не поддерживается. Ваши изменения остаются в буфере.':'This file cannot be saved to Google: safe original replacement is not supported yet. Your changes remain in the buffer.';if(state.errorCode==='ACCESS_DENIED')return ru?'Нет прав на сохранение. Буфер сохранён.':'Saving is not permitted. The buffer is retained.';if(state.errorCode==='OFFICE_ACTIVE')return ru?'Открыта сессия Collabora. Завершите её перед сохранением Markdown.':'A Collabora session is open. Close it before saving Markdown.';if(state.errorCode==='PROVIDER_UNAVAILABLE'||state.errorCode==='SAVE_UNCONFIRMED')return ru?'Ответ сервера или хранилища не получен. Сохранение не подтверждено.':'No server or storage acknowledgement. Saving is unconfirmed.';return state.errorCode??'';}
  if(!state.document&&state.errorCode==='PAYLOAD_TOO_LARGE'&&fallback)return <section><p className="notice">{ru?'Файл слишком большой для встроенного редактора. Доступен предпросмотр.':'This file exceeds the editor size limit. Preview is available.'}</p>{fallback}</section>;
  const isMarkdown=state.document?.kind==='markdown';
+ const intentFocus=useRef(false);
+ useEffect(()=>{if(state.document&&consumeDocumentIntent('edit')&&write&&state.document.write&&state.phase!=='blocked'&&!sessionSnapshot().blocked){intentFocus.current=true;void switchMode('source');}},[state.document?.revision,write]);
+ useEffect(()=>{
+  if(mode!=='source'||!intentFocus.current||!workspace.current)return;
+  const focus=()=>{const input=workspace.current?.querySelector<HTMLElement>('.cm-content[contenteditable=true]');if(!input)return;input.focus();intentFocus.current=false;observer.disconnect();};
+  const observer=new MutationObserver(focus);observer.observe(workspace.current,{childList:true,subtree:true});focus();return()=>observer.disconnect();
+ },[mode]);
  const canEdit=write&&state.document?.write===true&&state.phase!=='blocked';
  return <section ref={workspace} className={'markdown-workspace'+(pageMode?' dashboard-markdown dashboard-'+mode:'')+(full?' editor-fullscreen':'')} aria-label={ru?'Редактор Markdown':'Markdown editor'}>
  {sourcePanel}{!pageMode&&<FileActionBar/>}

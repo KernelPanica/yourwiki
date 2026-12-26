@@ -21,7 +21,7 @@ export class OriginalCacheWorker{
   this.due=Date.now()+30000;
   try{for(const file of await readdir(join(this.root,'read-cache'))){if(!/^[a-f0-9]{64}$/.test(file)&&!/^[-a-f0-9]+\.part$/.test(file))continue;const path=join(this.root,'read-cache',file);if((await lstat(path)).mtimeMs<Date.now()-300000)await rm(path,{force:true});}}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')console.warn('PROCESSING_CACHE_CLEANUP_DEFERRED');}
   // Retained Office destinations absent from the scan cannot authorize cache eviction.
-  const digests=originalDigests(this.database,true),deadline=Date.now()+10000,errors:Record<string,number>={};let removed=0,bytes=0,examined=0,visited=0,failed=0;
+  const digests=(await originalDigests(this.database,true)),deadline=Date.now()+10000,errors:Record<string,number>={};let removed=0,bytes=0,examined=0,visited=0,failed=0;
   while(visited<digests.length&&examined<16&&Date.now()<deadline&&!signal?.aborted){
    const value=digests[this.cursor++%digests.length];visited++;
    try{await lstat(join(this.root,'blobs',value.slice(0,2),value.slice(2)));examined++;const size=await this.store.evictConfirmed(value);if(size){removed++;bytes+=size;}}

@@ -13,13 +13,13 @@ import {rasterImage,rasterWithinLimit} from '../../apps/shared/raster-image.ts';
 
 const fixtures=[['animated.gif','image/gif'],['animated.webp','image/webp'],['animated.png','image/png'],['wide.jpg','image/jpeg'],['sample.bmp','image/bmp']] as const;
 test('both editor upload modes preserve raster bytes, names, formats, metadata and animation through authorized routes',async t=>{
- const root=await mkdtemp(join(tmpdir(),'wiki-original-images-')),db=openDatabase(':memory:'),storage=await BlobStore.open(root),origin='https://wiki.example.test';
- const app=buildApp({database:db,storage,publicUrl:origin});
+ const root=await mkdtemp(join(tmpdir(),'wiki-original-images-')),db=(await openDatabase(':memory:')),storage=await BlobStore.open(root),origin='https://wiki.example.test';
+ const app=(await buildApp({database:db,storage,publicUrl:origin}));
  const oldFetch=globalThis.fetch;
- t.after(async()=>{globalThis.fetch=oldFetch;await app.close();db.close();await rm(root,{recursive:true,force:true});});
- db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','giga'),('stranger','stranger','Stranger','!','member'); INSERT INTO groups(id,name) VALUES('team','Team'); INSERT INTO memberships VALUES('owner','team');");
+ t.after(async()=>{globalThis.fetch=oldFetch;await app.close();(await db.close());await rm(root,{recursive:true,force:true});});
+ (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','giga'),('stranger','stranger','Stranger','!','member'); INSERT INTO groups(id,name) VALUES('team','Team'); INSERT INTO memberships VALUES('owner','team');"));
  const {documentId}=await new DocumentService(db,storage).create({localOnly:true,userId:'owner',groupId:'team',parentId:null,title:'Images.md',format:'md'},(async function*(){yield Buffer.from('# Images');})());
- const session=createSession(db,'owner'),stranger=createSession(db,'stranger'),headers={origin,cookie:'yourwiki_v2_session='+session.token,'x-csrf-token':session.csrf};
+ const session=(await createSession(db,'owner')),stranger=(await createSession(db,'stranger')),headers={origin,cookie:'yourwiki_v2_session='+session.token,'x-csrf-token':session.csrf};
  const base='/api/documents/'+documentId+'/attachments';
  globalThis.fetch=async(url,init)=>{
   const response=await app.inject({method:(init?.method??'GET') as 'GET'|'POST',url:String(url),headers:{...headers,...init?.headers},...(init?.body?{payload:JSON.parse(String(init.body))}:{})});
@@ -30,7 +30,7 @@ test('both editor upload modes preserve raster bytes, names, formats, metadata a
   for(const imageOnly of [false,true]){
    const uploaded=await uploadEditorAttachment(new File([bytes],name,{type}),documentId,session.csrf,false,{imageOnly});
    assert.equal(uploaded.image,true);assert.ok(uploaded.url.endsWith('/image'));
-   const row=db.prepare('SELECT name,content_type,size FROM content_attachments WHERE id=?').get(uploaded.id);
+   const row=(await db.prepare('SELECT name,content_type,size FROM content_attachments WHERE id=?').get(uploaded.id));
    assert.deepEqual(row,{name,content_type:type,size:bytes.length});
    for(const url of [uploaded.url,'/attachments/'+uploaded.id+'/']){
     const response=await app.inject({url,headers});assert.equal(response.statusCode,200,response.body);assert.deepEqual(response.rawPayload,bytes);assert.equal(response.headers['content-type'],type);assert.equal(response.headers['x-content-type-options'],'nosniff');assert.match(String(response.headers['content-security-policy']),/sandbox/);
@@ -49,10 +49,10 @@ test('both editor upload modes preserve raster bytes, names, formats, metadata a
   assert.equal((await app.inject({url:base+'/'+response.json().id+'/image',headers})).statusCode,404);
  }
  // A current configured byte limit applies before upload in both modes and on direct API calls.
- db.prepare('UPDATE administration_state SET image_limit_bytes=8 WHERE id=1').run();
+ (await db.prepare('UPDATE administration_state SET image_limit_bytes=8 WHERE id=1').run());
  for(const imageOnly of [false,true])await assert.rejects(uploadEditorAttachment(text,documentId,session.csrf,false,{imageOnly}),/exceeds limit/);
  assert.equal((await app.inject({method:'POST',url:base,headers,payload:{name:'over.txt',contentType:'text/plain',data:Buffer.from('123456789').toString('base64')}})).statusCode,413);
- db.prepare('UPDATE administration_state SET image_limit_bytes=10485760 WHERE id=1').run();
+ (await db.prepare('UPDATE administration_state SET image_limit_bytes=10485760 WHERE id=1').run());
  const png=await readFile(new URL('./fixtures/editor-images/animated.png',import.meta.url));png.writeUInt32BE(8001,16);png.writeUInt32BE(5000,20);
  for(const imageOnly of [false,true])await assert.rejects(uploadEditorAttachment(new File([png],'huge.png',{type:'image/png'}),documentId,session.csrf,false,{imageOnly}),/too large/);
  assert.equal((await app.inject({method:'POST',url:base,headers,payload:{name:'huge.png',contentType:'image/png',data:png.toString('base64')}})).statusCode,413);

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*.ts",
+    "../../tools/maintenance/**/*.ts",
+    "../../tools/performance-server.ts",
+    "../../tools/release/yourspace-account-migration.ts"
+  ]
+}

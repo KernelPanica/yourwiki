@@ -12,7 +12,10 @@ test('a live worker fences the snapshot across processes; abrupt exit releases i
   const child=spawn(process.execPath,['--input-type=module','-e',`
     import {tryEnterWorkspace} from ${JSON.stringify(new URL('../../apps/server/src/maintenance-state.ts',import.meta.url).href)};
     const release=tryEnterWorkspace(process.argv[1]);
-    if(!release)process.exit(1);process.send('ready');setInterval(()=>{},10000);
+    if(!release)process.exit(1);
+    // Keep the worker's lease alive until the process exits, like the real worker.
+    process.on('SIGTERM',()=>{release();process.exit();});
+    process.send('ready');setInterval(()=>{},10000);
   `,workspace],{stdio:['ignore','ignore','inherit','ipc']});
   try {
     await once(child,'message');
@@ -32,6 +35,6 @@ test('a live worker fences the snapshot across processes; abrupt exit releases i
     await assert.rejects(pending,/test failure/);
     assert.deepEqual(maintenanceState(workspace),{manual:true,backup:false,active:true});
     setManualMaintenance(workspace,false);
-    const release=tryEnterWorkspace(workspace);assert.ok(release);release();
+    const release=tryEnterWorkspace(workspace);assert.ok(release);(await release());
   }finally{child.kill();await rm(root,{recursive:true,force:true});}
 });

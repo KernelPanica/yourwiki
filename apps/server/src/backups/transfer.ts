@@ -22,7 +22,7 @@ export async function uploadBackup(storage:RemoteStorage,input:Omit<ReplaceSourc
  const receipt=await index();await input.check();return {...input.target,reference:prefix+receipt.reference,fingerprint:receipt.digest};
 }
 export async function readBackup(storage:RemoteStorage,reference:string,scope:ProviderCheck):Promise<ProviderRead>{
- if(!reference.startsWith(prefix))return storage.read(reference,scope); // Existing single-object archives remain readable.
+ if(!reference.startsWith(prefix))return (await storage.read(reference,scope)); // Existing single-object archives remain readable.
  const pages:Index[]=[],seen=new Set<string>();let current:string|null=reference.slice(prefix.length);
  while(current!==null){await scope.check();if(!current||seen.has(current))throw invalid();seen.add(current);const remote=await storage.read(current,scope),chunks:Uint8Array[]=[];let size=0;for await(const chunk of remote.bytes){size+=chunk.length;if(size>partBytes)throw invalid();chunks.push(chunk);}let value:Index;try{value=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));}catch{throw invalid();}
  if(!value||value.version!==1||!Number.isSafeInteger(value.size)||value.size<0||! /^[a-f0-9]{64}$/.test(value.digest)||!(value.previous===null||typeof value.previous==='string')||!Array.isArray(value.parts)||value.parts.length>1000||value.parts.some(p=>!p||typeof p.reference!=='string'||!p.reference||!Number.isSafeInteger(p.size)||p.size<0||p.size>partBytes||! /^[a-f0-9]{64}$/.test(p.digest)))throw invalid();

@@ -28,7 +28,7 @@ export async function convert(store: BlobStore, source: BlobRef, format: string,
     try{const html=(format==='canvas'?canvasPreviewHtml:drawioPreviewHtml)(decode(Buffer.concat(chunks))),ref=await target.put((async function*(){yield Buffer.from(html);})(),{maxBytes:options.outputLimit??16*1024**2,signal});artifacts.push({...ref,name:'rendered',mimeType:'text/html'});}catch{signal.throwIfAborted();/* Unsupported derived rendition never disables the authorized source viewer. */}
     return {kind:format,primary:'content',artifacts};
   }
-  if (officeFormats.has(format)) return convertOffice(store, source, format, signal, options.office, target);
+  if (officeFormats.has(format)) return (await convertOffice(store, source, format, signal, options.office, target));
   if (format === 'pdf') {
     const prefix = source.size ? (await buffer(await store.read(source.digest, { start: 0, end: Math.min(1023, source.size - 1) }))).toString('latin1') : '';
     if (!prefix.includes('%PDF-')) throw new ConversionError('INVALID_PDF');

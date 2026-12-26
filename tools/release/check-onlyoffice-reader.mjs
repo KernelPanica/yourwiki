@@ -6,14 +6,14 @@ const base='http://web:3100',origin='http://127.0.0.1:3010';
 // This helper runs only against the isolated local fixture, never a supplied URL.
 assert.equal(credentials.username,'localreader');
 assert.deepEqual(fixture.files.map(x=>x.format).sort(),['docx','pptx','xlsx']);
-function snapshot(){const db=openDatabase('/data/workspace/database.sqlite3');try{return fixture.files.map(f=>db.prepare('SELECT * FROM documents WHERE id=?').get(f.id));}finally{db.close();}}
-const before=snapshot();
+async function snapshot(){const db=(await openDatabase('/data/workspace/database.sqlite3'));try{return (await (async()=>{const out=[];for(const value of fixture.files)out.push(await (async f=>(await db.prepare('SELECT * FROM documents WHERE id=?').get(f.id)))(value));return out;})());}finally{(await db.close());}}
+const before=(await snapshot());
 const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({username:credentials.username,password:credentials.password})});assert.equal(login.status,200);const session=await login.json(),cookie=login.headers.get('set-cookie').split(';')[0];assert.ok(session.csrf);
 const results=[];
 async function request(name,path,expected=200,method='GET',body,type='application/json',extra={}){
  const response=await fetch(base+path,{method,headers:{cookie,origin,'x-csrf-token':session.csrf,...(body===undefined?{}:{'content-type':type}),...extra},...(body===undefined?{}:{body:type==='application/json'?JSON.stringify(body):body})});
  assert.equal(response.status,expected,name);results.push({name,status:response.status});
- return response.status===204?undefined:response.json();
+ return response.status===204?undefined:(await response.json());
 }
 const library=await request('folder visible',`/api/library?parent=${fixture.folderId}`);assert.equal(library.canCreate,false);assert.equal(library.items.length,3);assert.ok(library.items.every(x=>!x.canWrite&&!x.canMove));
 await request('admin settings unavailable','/api/admin/overview',403);
@@ -52,6 +52,6 @@ for(const file of fixture.files){
   await request(file.format+' session released',`/api/office/${opened.sessionId}/release`,204,'POST',{accessToken:opened.accessToken});
  }
 }
-assert.deepEqual(snapshot(),before,'fixture documents must remain unchanged');
+assert.deepEqual((await snapshot()),before,'fixture documents must remain unchanged');
 results.push({name:'fixture documents unchanged',passed:true});
 await writeFile('/data/onlyoffice-reader-checks.json',JSON.stringify({checkedAt:new Date().toISOString(),results},null,2)+'\n',{mode:0o600});console.log(JSON.stringify(results,null,2));

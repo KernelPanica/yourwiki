@@ -13,15 +13,15 @@ import { errorEnvelope } from './errors.ts';
 export function registerUploads(app: FastifyInstance, db: Database, store: BlobStore, publicUrl: string, options: { maxFileBytes?: number; maxPendingBytes?: number; chunkBytes?: number } = {}) {
   const uploads = new ResumableUploads(db, store, options), origin = new URL(publicUrl).origin;
   let cleaning: Promise<void> | null = null;
-  const cleanup = () => {
+  const cleanup = async () => {
     if(cleaning)return;const release=enterBackgroundOperation(db);if(!release)return;
-    cleaning = uploads.cleanupExpired().catch(() => {}).finally(() => { cleaning = null;release(); });
+    cleaning = uploads.cleanupExpired().catch(() => {}).finally(async () => { cleaning = null;(await release()); });
   };
   const interval = setInterval(cleanup, 60_000); interval.unref();
-  app.addHook('onReady', async () => { cleanup(); });
+  app.addHook('onReady', async () => { (await cleanup()); });
   app.addHook('onClose', async () => { clearInterval(interval); await cleaning; });
-  function identity(request: FastifyRequest, reply: FastifyReply) {
-    const actor = authenticateSession(db, sessionCookie(request));
+  async function identity(request: FastifyRequest, reply: FastifyReply) {
+    const actor = (await authenticateSession(db, sessionCookie(request)));
     if (!actor) { reply.code(401).send(errorEnvelope('SESSION_REQUIRED', request.id)); return null; }
     if (request.method !== 'GET' && request.method !== 'HEAD' && (request.headers.origin !== origin || typeof request.headers['x-csrf-token'] !== 'string' || !validCsrf(actor, request.headers['x-csrf-token']))) {
       reply.code(403).send(errorEnvelope('CSRF_REJECTED', request.id)); return null;
@@ -29,7 +29,7 @@ export function registerUploads(app: FastifyInstance, db: Database, store: BlobS
     return actor;
   }
   async function handle(request: FastifyRequest, reply: FastifyReply, operation: (userId: string, signal: AbortSignal) => unknown | Promise<unknown>, status = 200) {
-    const actor = identity(request, reply); if (!actor) return;
+    const actor = (await identity(request, reply)); if (!actor) return;
     const controller = new AbortController(), abort = () => controller.abort();
     request.raw.once('aborted', abort);
     try { return reply.code(status).send(await operation(actor.userId, controller.signal)); }
@@ -51,7 +51,7 @@ export function registerUploads(app: FastifyInstance, db: Database, store: BlobS
     } finally { request.raw.removeListener('aborted', abort); }
   }
   app.register(async api => {
-    api.addHook('onRequest', async (request, reply) => { identity(request, reply); });
+    api.addHook('onRequest', async (request, reply) => { (await identity(request, reply)); });
     api.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
     const common = { size: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, mode: { type: 'string' } };
     const text = { type: 'string', minLength: 1, maxLength: 128 };
@@ -61,18 +61,18 @@ export function registerUploads(app: FastifyInstance, db: Database, store: BlobS
         title: { type: 'string', minLength: 1, maxLength: 200 }, format: { type: 'string', pattern: '^[a-z0-9][a-z0-9.-]{0,31}$' }, parentId: { anyOf: [text, { type: 'null' }] }, groupId: text } },
       { type: 'object', additionalProperties: false, required: ['mode','size','documentId','baseRevision'], properties: { ...common, mode: { const: 'save' }, documentId: text,
         baseRevision: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER } } },
-    ] } } }, (request, reply) => handle(request, reply, userId => {
+    ] } } }, async (request, reply) => (await handle(request, reply, async userId => {
       const value = request.body;
-      return uploads.create(userId, value.mode === 'create' ? { ...value, parentId: value.parentId ?? null } : value);
-    }, 201));
-    api.get<{ Params: { id: string } }>('/api/uploads/:id', { schema: { params } }, (request, reply) => handle(request, reply, userId => uploads.status(userId, request.params.id)));
+      return (await uploads.create(userId, value.mode === 'create' ? { ...value, parentId: value.parentId ?? null } : value));
+    }, 201)));
+    api.get<{ Params: { id: string } }>('/api/uploads/:id', { schema: { params } }, async (request, reply) => (await handle(request, reply, async userId => (await uploads.status(userId, request.params.id)))));
     api.patch<{ Params: { id: string }; Querystring: { offset: number } }>('/api/uploads/:id', { schema: { params, querystring: {
       type: 'object', additionalProperties: false, required: ['offset'], properties: { offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER } },
-    } } }, (request, reply) => handle(request, reply, (userId, signal) => {
+    } } }, async (request, reply) => (await handle(request, reply, async (userId, signal) => {
       if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream') throw new UploadError('UNSUPPORTED_MEDIA_TYPE');
-      return uploads.append(userId, request.params.id, request.query.offset, request.body as Readable, signal);
-    }));
-    api.post<{ Params: { id: string } }>('/api/uploads/:id/finish', { schema: { params } }, (request, reply) => handle(request, reply, (userId, signal) => uploads.finish(userId, request.params.id, signal)));
-    api.delete<{ Params: { id: string } }>('/api/uploads/:id', { schema: { params } }, (request, reply) => handle(request, reply, userId => uploads.cancel(userId, request.params.id), 204));
+      return (await uploads.append(userId, request.params.id, request.query.offset, request.body as Readable, signal));
+    })));
+    api.post<{ Params: { id: string } }>('/api/uploads/:id/finish', { schema: { params } }, async (request, reply) => (await handle(request, reply, async (userId, signal) => (await uploads.finish(userId, request.params.id, signal)))));
+    api.delete<{ Params: { id: string } }>('/api/uploads/:id', { schema: { params } }, async (request, reply) => (await handle(request, reply, async userId => (await uploads.cancel(userId, request.params.id)), 204)));
   });
 }

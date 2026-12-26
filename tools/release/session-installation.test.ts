@@ -20,13 +20,13 @@ test('session specialization removes unselected source and rejects unknown drive
   }finally{await rm(root,{recursive:true,force:true});}
  }
 });
-test('PostgreSQL requires its connection URL before opening any database',()=>{
+test('PostgreSQL requires its connection URL before opening any database',async ()=>{
  const previous=process.env.YOURWIKI_DATABASE_TYPE;
- try{process.env.YOURWIKI_DATABASE_TYPE='postgres';assert.throws(()=>openDatabase(':memory:'),/PostgreSQL URL is required/);}
+ try{process.env.YOURWIKI_DATABASE_TYPE='postgres';await assert.rejects(async ()=>(await openDatabase(':memory:')),/PostgreSQL URL is required/);}
  finally{if(previous===undefined)delete process.env.YOURWIKI_DATABASE_TYPE;else process.env.YOURWIKI_DATABASE_TYPE=previous;}
 });
-test('runtime cannot switch an integrated image to Redis sessions',()=>{
+test('runtime cannot switch an integrated image to Redis sessions',async ()=>{
  const previous=process.env.YOURWIKI_SESSION_TYPE;
- try{process.env.YOURWIKI_SESSION_TYPE='redis';assert.throws(()=>openDatabase(':memory:'),/differs from the installed image/);}
+ try{process.env.YOURWIKI_SESSION_TYPE='redis';await assert.rejects(async ()=>(await openDatabase(':memory:')),/differs from the installed image/);}
  finally{if(previous===undefined)delete process.env.YOURWIKI_SESSION_TYPE;else process.env.YOURWIKI_SESSION_TYPE=previous;}
 });

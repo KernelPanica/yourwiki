@@ -40,7 +40,7 @@ export function registerLinkedDocuments(app: FastifyInstance, db: Database, publ
     try {
       const result = await oidc.introspect(token, operation);
       if (!confirmed(oidc.issuer, result, operation)) return reject();
-      const user = localIdentity.get(oidc.issuer, result.sub) as {id: string; admin_role: string} | undefined;
+      const user = (await localIdentity.get(oidc.issuer, result.sub)) as {id: string; admin_role: string} | undefined;
       // Internal delegation carries no proof of MFA for an elevated Wiki account.
       if (!external && user && user.admin_role !== 'member') return reject();
       return {userId: user?.id ?? null};
@@ -60,14 +60,14 @@ export function registerLinkedDocuments(app: FastifyInstance, db: Database, publ
         properties: {url: {type: 'string', minLength: 1, maxLength: 4096}}}},
     }, async (request, reply) => {
       const who = await actor(request, reply, external ? 'wiki:documents:resolve' : undefined);
-      if (who) return documents.resolve(who.userId, request.query.url, !external);
+      if (who) return (await documents.resolve(who.userId, request.query.url, !external));
     });
     app.get<{Params: {id: string}}>(prefix + '/:id', {
       exposeHeadRoute: false,
       schema: {params: {type: 'object', required: ['id'], properties: {id: {type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$'}}}},
     }, async (request, reply) => {
       const who = await actor(request, reply, external ? 'wiki:documents:metadata' : undefined);
-      if (who) return documents.metadata(who.userId, request.params.id, !external);
+      if (who) return (await documents.metadata(who.userId, request.params.id, !external));
     });
   }
 }

@@ -13,9 +13,9 @@ import {GoogleConnect} from '../../apps/server/src/providers/google-connect.ts';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 async function unusedPort(){const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 let resolveEntered,resolveLate,entered,late;function resetDelay(){entered=new Promise(resolve=>resolveEntered=resolve);late=new Promise(resolve=>resolveLate=resolve);}resetDelay();
-const origin='http://127.0.0.1:'+await unusedPort(),db=openDatabase(':memory:'),codec=new FernetCodec(randomBytes(32).toString('base64url')),configs=new SecretConfigs(codec);
-db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('admin','admin','Admin','!','giga')");
-new ProviderConnections(db,configs).create('admin',{id:'google',provider:'google',label:'Drive',path:'/',folderId:null,config:{root:'folder',client_id:'client',client_secret:'synthetic-secret',refresh_token:'old-refresh',google_account_id:'account'}});
+const origin='http://127.0.0.1:'+await unusedPort(),db=(await openDatabase(':memory:')),codec=new FernetCodec(randomBytes(32).toString('base64url')),configs=new SecretConfigs(codec);
+(await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('admin','admin','Admin','!','giga')"));
+(await new ProviderConnections(db,configs).create('admin',{id:'google',provider:'google',label:'Drive',path:'/',folderId:null,config:{root:'folder',client_id:'client',client_secret:'synthetic-secret',refresh_token:'old-refresh',google_account_id:'account'}}));
 let waiting=true,signal,discarded=0;
 const connect=new GoogleConnect(db,configs,origin,{fetch:async(url,init)=>{
  const target=new URL(String(url));if(target.hostname==='oauth2.googleapis.com'){
@@ -24,7 +24,7 @@ const connect=new GoogleConnect(db,configs,origin,{fetch:async(url,init)=>{
  }
  return Response.json(target.pathname.endsWith('/about')?{user:{me:true,permissionId:'account'}}:{id:'folder',mimeType:'application/vnd.google-apps.folder',version:'1',ownedByMe:true,shared:true,trashed:false});
 }});
-const app=buildApp({database:db,publicUrl:origin,googleConnect:connect,siteProducts:{fetch:async()=>new Response('{}',{status:503})}}),session=createSession(db,'admin');
+const app=(await buildApp({database:db,publicUrl:origin,googleConnect:connect,siteProducts:{fetch:async()=>new Response('{}',{status:503})}})),session=(await createSession(db,'admin'));
 let browser;
 try{
  await app.listen({host:'127.0.0.1',port:Number(new URL(origin).port)});
@@ -35,19 +35,19 @@ try{
  await page.goto(origin+'/api/admin/google/oauth/callback?'+new URLSearchParams({state,code:'synthetic-code'}));await entered;
  await page.getByRole('button',{name:'Cancel connection',exact:true}).click();
  await page.getByText('Connection cancelled. Choose a Google account in settings for a fresh attempt.',{exact:true}).waitFor();
- assert.equal(signal.aborted,true);assert.equal((db.prepare("SELECT revision FROM provider_connections WHERE id='google'").get()).revision,1);
+ assert.equal(signal.aborted,true);assert.equal(((await db.prepare("SELECT revision FROM provider_connections WHERE id='google'").get())).revision,1);
  resolveLate(new Response(new ReadableStream({cancel(){discarded++;}}),{status:200}));await delay(20);assert.equal(discarded,1);
- assert.equal((db.prepare('SELECT count(*) n FROM provider_google_connect_results').get()).n,0);
+ assert.equal(((await db.prepare('SELECT count(*) n FROM provider_google_connect_results').get())).n,0);
  const second=await start();assert.notEqual(second.searchParams.get('state'),state);assert.notEqual(second.searchParams.get('code_challenge'),first.searchParams.get('code_challenge'));
  resetDelay();await page.goto(origin+'/api/admin/google/oauth/callback?'+new URLSearchParams({state:second.searchParams.get('state'),code:'disconnect-code'}));await entered;
  await page.goto(origin+'/api/account');
  for(let i=0;i<100&&!signal.aborted;i++)await delay(10);
- assert.equal(signal.aborted,true);assert.equal((db.prepare('SELECT count(*) n FROM provider_google_connect_states').get()).n,0);
+ assert.equal(signal.aborted,true);assert.equal(((await db.prepare('SELECT count(*) n FROM provider_google_connect_states').get())).n,0);
  resolveLate(new Response(new ReadableStream({cancel(){discarded++;}}),{status:200}));await delay(20);assert.equal(discarded,2);
  const third=await start();assert.notEqual(third.searchParams.get('state'),second.searchParams.get('state'));
  waiting=false;await page.goto(origin+'/api/admin/google/oauth/callback?'+new URLSearchParams({state:third.searchParams.get('state'),code:'new-code'}));
- await page.getByText('Google is connected. You can return to settings.',{exact:true}).waitFor();assert.equal((db.prepare("SELECT revision FROM provider_connections WHERE id='google'").get()).revision,2);
+ await page.getByText('Google is connected. You can return to settings.',{exact:true}).waitFor();assert.equal(((await db.prepare("SELECT revision FROM provider_connections WHERE id='google'").get())).revision,2);
  assert.equal(await page.getByRole('button',{name:'Cancel connection',exact:true}).isVisible(),false);
  console.log('Google callback browser cancellation: explicit cancel and page disconnect abort delayed provider, prevent publish, discard late responses, and fresh consent succeeds');
  await context.close();
-}finally{await browser?.close();await app.close();codec.close();db.close();}
+}finally{await browser?.close();await app.close();codec.close();(await db.close());}

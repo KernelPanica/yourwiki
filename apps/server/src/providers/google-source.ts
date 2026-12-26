@@ -17,22 +17,22 @@ export function googleBinaryMimeMatches(format:string,mime:string):boolean{
  if(normalized==='application/octet-stream')return true;return !Object.hasOwn(types,format)||types[format].some(type=>type.toLowerCase()===normalized);
 }
 /** Worker-only bound binary reader factory. Not a complete/native/write provider adapter. */
-export function createGoogleBinarySource(vault:CredentialVault,connection:AdapterConnection,options:{fetch?:typeof fetch;timeoutMs?:number;totalMs?:number}={}){
- const source=vault.googleSource(connection),reader=new GoogleBinaryReader(source.root,vault.google(connection),vault.googleRecipients(connection),{allowExistingShares:true,...options,acceptMime:mime=>googleBinaryMimeMatches(source.format,mime)});
+export async function createGoogleBinarySource(vault:CredentialVault,connection:AdapterConnection,options:{fetch?:typeof fetch;timeoutMs?:number;totalMs?:number}={}){
+ const source=(await vault.googleSource(connection)),reader=new GoogleBinaryReader(source.root,(await vault.google(connection)),(await vault.googleRecipients(connection)),{allowExistingShares:true,...options,acceptMime:mime=>googleBinaryMimeMatches(source.format,mime)});
  return Object.freeze({
-  changed:async(reference:string,baseline:string,options:ProviderCheck)=>{source.check();if(reference!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');return reader.changed(reference,baseline,{signal:options.signal,check:async()=>{source.check();await options.check();source.check();}});},
+  changed:async(reference:string,baseline:string,options:ProviderCheck)=>{(await source.check());if(reference!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');return (await reader.changed(reference,baseline,{signal:options.signal,check:async()=>{(await source.check());await options.check();(await source.check());}}));},
   read:async(reference:string,options:ProviderCheck)=>{
-   source.check();if(reference!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');
-   return reader.read(source.reference,{signal:options.signal,check:async()=>{source.check();await options.check();source.check();}});
+   (await source.check());if(reference!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');
+   return (await reader.read(source.reference,{signal:options.signal,check:async()=>{(await source.check());await options.check();(await source.check());}}));
   },
-  close:()=>reader.close()
+  close:async ()=>(await reader.close())
  });
 }
 
 /** Complete read-side dispatch by verified native MIME, pinned to the canonical local format. */
-export function createGoogleSourceReader(vault:CredentialVault,connection:AdapterConnection,options:{fetch?:typeof fetch;timeoutMs?:number;totalMs?:number}={}){
- const source=vault.googleSource(connection),reader=new GoogleSourceReader(source.root,vault.google(connection),vault.googleRecipients(connection),{allowExistingShares:true,...options,format:source.format,acceptMime:mime=>googleBinaryMimeMatches(source.format,mime)});
- const scope=(options:ProviderCheck):ProviderCheck=>({signal:options.signal,check:async()=>{source.check();await options.check();source.check();}});
- const reference=(value:string)=>{source.check();if(value!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');};
- return Object.freeze({read:async(ref:string,options:ProviderCheck)=>{reference(ref);return reader.read(source.reference,scope(options));},changed:async(ref:string,baseline:string,options:ProviderCheck)=>{reference(ref);return reader.changed(source.reference,baseline,scope(options));},close:()=>reader.close()});
+export async function createGoogleSourceReader(vault:CredentialVault,connection:AdapterConnection,options:{fetch?:typeof fetch;timeoutMs?:number;totalMs?:number}={}){
+ const source=(await vault.googleSource(connection)),reader=new GoogleSourceReader(source.root,(await vault.google(connection)),(await vault.googleRecipients(connection)),{allowExistingShares:true,...options,format:source.format,acceptMime:mime=>googleBinaryMimeMatches(source.format,mime)});
+ const scope=(options:ProviderCheck):ProviderCheck=>({signal:options.signal,check:async()=>{(await source.check());await options.check();(await source.check());}});
+ const reference=async (value:string)=>{(await source.check());if(value!==source.reference)throw new ProviderError('PROVIDER_INVALID_REFERENCE');};
+ return Object.freeze({read:async(ref:string,options:ProviderCheck)=>{(await reference(ref));return (await reader.read(source.reference,scope(options)));},changed:async(ref:string,baseline:string,options:ProviderCheck)=>{(await reference(ref));return (await reader.changed(source.reference,baseline,scope(options)));},close:async ()=>(await reader.close())});
 }

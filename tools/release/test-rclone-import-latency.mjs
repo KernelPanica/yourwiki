@@ -13,7 +13,7 @@ const entry={ID:'doc',Path:'New.docx',Name:'New.docx',Size:3,IsDir:false,
 const scope={check(){}};
 async function fixture(t,after=entry){
  const mount=await mkdtemp(join(tmpdir(),'wiki-import-latency-'));
- t.after(()=>rm(mount,{recursive:true,force:true}));
+ t.after(async ()=>(await rm(mount,{recursive:true,force:true})));
  await writeFile(join(mount,entry.Path),'new');
  const requests=[];
  const client={check(){},async refresh(){requests.push('refresh');},async stat(){requests.push('stat');return after;}};

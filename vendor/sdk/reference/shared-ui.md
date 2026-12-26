@@ -1,10 +1,10 @@
 # Общие механизмы интерфейса
 
-Канонические исходники поставляются вместе с шаблонами SDK. В Ecosystem команда `node shared-sdk/scripts/sync-shared-ui.mjs` обновляет локальные копии и генерирует ES-модуль для браузерного скрипта YourSpace. Добавьте `--check`, чтобы сверить поставку. Продукт собирается со своей локальной копией.
+Общие компоненты поставляются в пакетах SDK. Продукт устанавливает их из `vendor/sdk`. Управление фокусом и состоянием запроса доступно через `@yourworkspace/client/interactions`, проверка сеанса через `@yourworkspace/client/session-heartbeat`. Сборка YourSpace подключает файлы из установленных пакетов.
 
 ## Оформление установки
 
-Материализатор токенов выбирает одну палитру blue, olive, orange или purple и режим light, dark или adaptive. Затем `compileInstallationCss` обрабатывает CSS продукта. Adaptive оставляет исходные правила. Фиксированный режим убирает правила для других явных значений `data-theme` и `data-yws-theme`, раскрывает подходящие условия `prefers-color-scheme` и сохраняет остальные условия медиа-запроса. Для темы используйте явные атрибуты, одиночный `:not([data-theme=…])` и простые медиа-запросы с условиями, объединёнными `and` или запятыми. Терминальная тема YourWiki доступна в adaptive. Палитра страницы API-ключей генерируется из выходного CSS токенов перед упаковкой серверного кода.
+Материализатор токенов выбирает одну палитру blue, olive, orange, purple или green и режим light, dark или adaptive. Затем `compileInstallationCss` обрабатывает CSS продукта. Adaptive оставляет исходные правила. Фиксированный режим убирает правила для других явных значений `data-theme` и `data-yws-theme`, раскрывает подходящие условия `prefers-color-scheme` и сохраняет остальные условия медиа-запроса. Для темы используйте явные атрибуты, одиночный `:not([data-theme=…])` и простые медиа-запросы с условиями, объединёнными `and` или запятыми. Терминальная тема YourWiki доступна в adaptive. Палитра страницы API-ключей генерируется из выходного CSS токенов перед упаковкой серверного кода.
 
 ## Диалоги, подтверждение и сообщения
 
@@ -26,7 +26,7 @@
 ## Проверки
 
 - `node --test shared-sdk/tests/starter/shared-ui.test.mjs` проверяет компилятор, фильтр и защиту от повторной отправки.
-- `node shared-sdk/tests/tokens/installations-browser.mjs` проверяет 12 установочных профилей, включая CSS с ограничением ширины и палитру серверной страницы.
+- `node shared-sdk/tests/tokens/installations-browser.mjs` проверяет 15 установочных профилей, включая CSS с ограничением ширины и палитру серверной страницы.
 - В YourSpace команда `node scripts/people-import.browser.mjs` проверяет подтверждение импорта на узком и широком экране с клавиатурой, отказом, повтором и сохранением результата. `node --test test/directory.test.ts` проверяет серверный поиск.
 - В YourTask команда `npm test --workspace @yourtask/api -- tests/directory.test.ts` проверяет API. Команда `npm test --workspace @yourtask/web -- src/test/directory.test.tsx src/test/estimates-confirm.test.tsx` проверяет справочник и подтверждение.
 - В YourDash соберите приложение и запустите `node --import tsx tests/live-directory-expanded.mjs`. Сценарий проверяет компактный и широкий справочники, поиск, маскировку, независимые фильтры и повтор загрузки.
@@ -47,3 +47,41 @@
 - В YourDash команда `node --import tsx tests/session-heartbeat.browser.mjs` после сборки проверяет установленные страницы integrated и standalone.
 - В YourTask команда `npm test --workspace @yourtask/web -- src/test/session-heartbeat.test.tsx` проверяет запрос до истечения, задержку повторного входа в открытом редакторе и блокировку записи после срока.
 - В YourWiki команда `node --import ../YourTask/node_modules/tsx/dist/loader.mjs tools/release/test-session-heartbeat-browser.mjs` после web-сборки проверяет сохранение и копирование Markdown. Команда `node tools/release/test-office-session-retention-browser.mjs` проверяет сохранение кадра и копирование с отдельного origin.
+
+## Проверка версий
+
+Обновите версию изменённого пакета. Соберите SDK и протестируйте его с отдельным приложением. Установщик сначала проверит старые контрольные суммы всех четырёх продуктов. Изменённый вручную архив остановит обновление до записи файлов. Подготовленные команды выполняются в каталоге YourWorkspace/sdk.
+
+```sh
+node scripts/mechanism-lock.mjs --write --sdk-only
+pnpm run build
+pnpm run pack:release dist/checked-release
+pnpm run test:consumer dist/checked-release
+node scripts/product-packages.mjs --install dist/checked-release
+node scripts/sync-sdk-reference.mjs dist/checked-release
+node scripts/mechanism-lock.mjs --write
+node scripts/mechanism-lock.mjs
+node scripts/product-contract-workflows.mjs --check
+```
+
+Lock refresh verifies the package pins and their SHA-512 entries in each lockfile.
+An application can keep its existing UI release while upgrading the portable client,
+service, PostgreSQL and shell packages.
+
+Each product has `npm run sdk:check`. This verifies the installed snapshot offline.
+If `../YourWorkspace/sdk` exists, it also verifies the current SDK files and compares
+their source fingerprint to the installed one. `YWS_SDK_ROOT=/path/to/sdk` selects an
+explicit checkout (a missing explicit checkout fails). No sibling clone or network
+is required. Product contract CI performs this check before installation/tests.
+Root builds check the same pins; YourSpace's root `build` checks before building bio
+assets. Direct partial asset builds remain independent. Task's Docker build contains
+only part of the source tree, so its prebuild explicitly permits missing snapshot
+files while checking every present file and current provenance; full snapshot
+verification remains mandatory in CI and `sdk:check`. Never use the partial mode to
+approve a release snapshot. SDK builds check the canonical lock without consumers.
+
+These hashes detect accidental drift, not publisher authenticity. Review generated
+changes and source changes together before refreshing locks. PostgreSQL transport
+changes in other branches must be resynchronized before refreshing all locks again.
+
+See [Asynchronous PostgreSQL transport](async-postgres-transport.md) for the staged async transition.

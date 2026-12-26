@@ -1,3 +1,4 @@
+.settings-panels > section > .storage-card + .administration{margin-block-start:var(--section-gap)}
 /* Keep member edits reachable after choosing a person in a long list. */
 .member-editor{scroll-margin-block:20px}
 :root .member-editor-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px 16px}

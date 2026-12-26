@@ -26,7 +26,7 @@ test('clean schema, populated v3 upgrade, concurrent migrators and rejection wit
     await previous.query('INSERT INTO yourwiki_schema_migrations VALUES($1,$2)',[entry.version,entry.checksum]);
   }
   await previous.query("INSERT INTO users(id,username,display_name,password_hash) VALUES('before-upgrade','before-upgrade','Before upgrade','!')");
-  const upgrades=await Promise.all([migratePostgres(previous),migratePostgres(previous)]);
+  const upgrades=await Promise.all([(await migratePostgres(previous)),(await migratePostgres(previous))]);
   assert.deepEqual(upgrades.map(r=>r.from).sort(),[3,migrations.length]);
   assert.equal((await previous.query("SELECT display_name FROM users WHERE id='before-upgrade'")).rows[0].display_name,'Before upgrade');
   await previous.query('DELETE FROM yourwiki_schema_migrations WHERE version=2');

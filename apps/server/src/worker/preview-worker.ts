@@ -30,44 +30,44 @@ export class PreviewWorker {
     signal?.throwIfAborted();
     const leaseMs = this.options.leaseMs ?? 30_000;
     // A negative preflight may defer new work by one bounded poll only.
-    if (this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND lease_until>?").get(Date.now()) ||
-        !this.queue.hasPending(Date.now(), ['preview.prepare','history.preview'])) return 'idle';
+    if ((await this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND lease_until>?").get(Date.now())) ||
+        !(await this.queue.hasPending(Date.now(), ['preview.prepare','history.preview']))) return 'idle';
     const slotToken = randomUUID();
-    const claim = transaction(this.db, () => {
+    const claim = (await transaction(this.db, async () => {
       const now = Date.now();
-      const occupied = this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND lease_until>?").get(now);
+      const occupied = (await this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND lease_until>?").get(now));
       if (occupied) return null;
-      const job = this.queue.claim(now, leaseMs, ['preview.prepare','history.preview']);
+      const job = (await this.queue.claim(now, leaseMs, ['preview.prepare','history.preview']));
       if (!job) return null;
-      this.db.prepare("INSERT INTO worker_slots(name,token,lease_until) VALUES('preview',?,?) ON CONFLICT(name) DO UPDATE SET token=excluded.token,lease_until=excluded.lease_until").run(slotToken, now + leaseMs);
+      (await this.db.prepare("INSERT INTO worker_slots(name,token,lease_until) VALUES('preview',?,?) ON CONFLICT(name) DO UPDATE SET token=excluded.token,lease_until=excluded.lease_until").run(slotToken, now + leaseMs));
       return job;
-    });
+    }));
     if (!claim) return 'idle';
     this.busy = true;
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
-    const heartbeat = setInterval(() => {
+    const heartbeat = setInterval(async () => {
       try {
-        const renewed = transaction(this.db, () => {
+        const renewed = (await transaction(this.db, async () => {
           const now = Date.now();
-          if (!this.queue.owns(claim, now)) return false;
-          const changed = this.db.prepare("UPDATE worker_slots SET lease_until=? WHERE name='preview' AND token=? AND lease_until>?").run(now + leaseMs, slotToken, now).changes;
-          return changed === 1 && this.queue.renew(claim, now, leaseMs);
-        });
+          if (!(await this.queue.owns(claim, now))) return false;
+          const changed = (await this.db.prepare("UPDATE worker_slots SET lease_until=? WHERE name='preview' AND token=? AND lease_until>?").run(now + leaseMs, slotToken, now)).changes;
+          return changed === 1 && (await this.queue.renew(claim, now, leaseMs));
+        }));
         if (!renewed) abort();
       } catch { abort(); }
     }, Math.floor(leaseMs / 3));
     try {
-      if(claim.kind==='history.preview')return await this.historical.prepare(claim,controller.signal,this.options,()=>{if(!this.queue.owns(claim)||!this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND token=? AND lease_until>?").get(slotToken,Date.now()))throw new DocumentError('HISTORY_PREVIEW_LEASE_LOST');});
+      if(claim.kind==='history.preview')return await this.historical.prepare(claim,controller.signal,this.options,async ()=>{if(!(await this.queue.owns(claim))||!(await this.db.prepare("SELECT 1 FROM worker_slots WHERE name='preview' AND token=? AND lease_until>?").get(slotToken,Date.now())))throw new DocumentError('HISTORY_PREVIEW_LEASE_LOST');});
       const { documentId, revision, converterVersion } = claim.payload;
       if (typeof documentId !== 'string' || !Number.isSafeInteger(revision) || (revision as number) < 1) throw new ConversionError('INVALID_PREVIEW_JOB');
       if (converterVersion !== 'preview-v1'&&converterVersion !== 'preview-v2') throw new ConversionError('CONVERTER_UNAVAILABLE');
-      const row = this.db.prepare(`SELECT v.digest,v.size,d.format,d.local_revision,d.preview_job_id,r.trashed
-        FROM documents d JOIN document_versions v ON v.document_id=d.id AND v.revision=? JOIN resources r ON r.id=d.id WHERE d.id=?`).get(revision, documentId) as
+      const row = (await this.db.prepare(`SELECT v.digest,v.size,d.format,d.local_revision,d.preview_job_id,r.trashed
+        FROM documents d JOIN document_versions v ON v.document_id=d.id AND v.revision=? JOIN resources r ON r.id=d.id WHERE d.id=?`).get(revision, documentId)) as
         (BlobRef & { format: string; local_revision: number; preview_job_id: string; trashed: number }) | undefined;
       if (!row || row.trashed || row.local_revision !== revision || row.preview_job_id !== claim.id) {
-        if (!this.queue.complete(claim)) throw new DocumentError('LEASE_LOST');
+        if (!(await this.queue.complete(claim))) throw new DocumentError('LEASE_LOST');
         return 'superseded';
       }
       const result = await convert(this.store, row, row.format, controller.signal, {...this.options,nativeMarkdown:converterVersion==='preview-v2'});
@@ -75,23 +75,23 @@ export class PreviewWorker {
       return await this.documents.publish(claim, { schemaVersion: 1, documentId, revision: revision as number, sourceDigest: row.digest, converterVersion, ...result });
     } catch (error) {
       if (controller.signal.aborted) {
-        this.queue.fail(claim, 'CONVERSION_INTERRUPTED', Date.now(), 0);
+        (await this.queue.fail(claim, 'CONVERSION_INTERRUPTED', Date.now(), 0));
         return 'interrupted';
       }
-      if(claim.kind==='history.preview'&&error instanceof DocumentError){this.queue.reject(claim,error.code);return 'failed';}
-      if (error instanceof ConversionError && error.terminal) this.queue.reject(claim, error.code);
-      else this.queue.fail(claim, error instanceof ConversionError ? error.code : 'CONVERSION_FAILED', Date.now(), Math.min(300_000, 1000 * 2 ** claim.attempts));
+      if(claim.kind==='history.preview'&&error instanceof DocumentError){(await this.queue.reject(claim,error.code));return 'failed';}
+      if (error instanceof ConversionError && error.terminal) (await this.queue.reject(claim, error.code));
+      else (await this.queue.fail(claim, error instanceof ConversionError ? error.code : 'CONVERSION_FAILED', Date.now(), Math.min(300_000, 1000 * 2 ** claim.attempts)));
       return 'failed';
     } finally {
       clearInterval(heartbeat); signal?.removeEventListener('abort', abort);
       this.busy = false;
-      this.db.prepare("DELETE FROM worker_slots WHERE name='preview' AND token=?").run(slotToken);
+      (await this.db.prepare("DELETE FROM worker_slots WHERE name='preview' AND token=?").run(slotToken));
     }
   }
   async run(signal: AbortSignal): Promise<void> {
     const idle = new IdlePoll();
     while (!signal.aborted) {
-      let result: Awaited<ReturnType<PreviewWorker['runOnce']>>;
+      let result: Awaited<Awaited<ReturnType<PreviewWorker['runOnce']>>>;
       try { result = await this.runOnce(signal); }
       catch (error) {
         if (signal.aborted) return;

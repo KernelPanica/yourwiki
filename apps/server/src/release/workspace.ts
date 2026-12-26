@@ -29,24 +29,24 @@ export async function bootstrap(dataRoot:string,input:{username:string;displayNa
     version:1,publicUrl:origin,createdAt:Date.now(),...(postgres?{workspaceId}:{})
   })+'\n');
   await syncDirectory(temporary);
-  const db=openDatabase(paths.databasePath);
+  const db=(await openDatabase(paths.databasePath));
   try {
-   transaction(db,()=>{
+   (await transaction(db,async ()=>{
     if(postgres){
-     if(db.prepare('SELECT 1 FROM users LIMIT 1').get())throw new Error('EXISTING_DATA');
-     db.exec("CREATE TABLE yourwiki_workspace_binding(id TEXT PRIMARY KEY CHECK(id='workspace'),workspace_id TEXT NOT NULL)");
-     db.prepare("INSERT INTO yourwiki_workspace_binding VALUES('workspace',?)").run(workspaceId);
+     if((await db.prepare('SELECT 1 FROM users LIMIT 1').get()))throw new Error('EXISTING_DATA');
+     (await db.exec("CREATE TABLE yourwiki_workspace_binding(id TEXT PRIMARY KEY CHECK(id='workspace'),workspace_id TEXT NOT NULL)"));
+     (await db.prepare("INSERT INTO yourwiki_workspace_binding VALUES('workspace',?)").run(workspaceId));
     }
     const userId=randomUUID(),groupId=randomUUID();
-    db.prepare('INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES(?,?,?,?,?)').run(userId,input.username,input.displayName.trim(),'!','giga');
-    if(input.issuer&&input.subject)db.prepare('INSERT INTO yourspace_identities(issuer,subject,user_id) VALUES(?,?,?)').run(input.issuer,input.subject,userId);
-    db.prepare('INSERT INTO groups(id,name) VALUES(?,?)').run(groupId,'Members');
-    db.prepare('INSERT INTO memberships(user_id,group_id) VALUES(?,?)').run(userId,groupId);
+    (await db.prepare('INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES(?,?,?,?,?)').run(userId,input.username,input.displayName.trim(),'!','giga'));
+    if(input.issuer&&input.subject)(await db.prepare('INSERT INTO yourspace_identities(issuer,subject,user_id) VALUES(?,?,?)').run(input.issuer,input.subject,userId));
+    (await db.prepare('INSERT INTO groups(id,name) VALUES(?,?)').run(groupId,'Members'));
+    (await db.prepare('INSERT INTO memberships(user_id,group_id) VALUES(?,?)').run(userId,groupId));
     // Keep the key and installation ID recoverable if PostgreSQL loses the commit response.
     if(postgres)renameSync(temporary,destination);
-   });
-   if(!postgres)db.pragma('wal_checkpoint(TRUNCATE)');
-  }finally{db.close();}
+   }));
+   if(!postgres)(await db.pragma('wal_checkpoint(TRUNCATE)'));
+  }finally{(await db.close());}
   if(!postgres)await rename(temporary,destination);
   await syncDirectory(dataRoot);
   return {status:'initialized',publicUrl:origin};

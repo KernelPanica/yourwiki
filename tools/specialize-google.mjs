@@ -18,18 +18,18 @@ export function specializeGoogle(srcRoot,enabled,transport="api") {
 export class GoogleOriginals {
  private access:AccessService;
  constructor(db:Database){this.access=new AccessService(db);}
- describe(user:string,id:string):{available:false;reason:string}|{available:true;url:string}{if(!this.access.allows(user,id,'read'))throw new DocumentError('NOT_FOUND');return {available:false,reason:'provider_not_installed'};}
+ async describe(user:string,id:string):Promise<{available:false;reason:string}|{available:true;url:string}>{if(!(await this.access.allows(user,id,'read')))throw new DocumentError('NOT_FOUND');return {available:false,reason:'provider_not_installed'};}
 }
 export function supportsGoogleBinary(..._args:unknown[]){return false;}
 export function supportsGoogleMarkdown(..._args:unknown[]){return false;}
 export function acknowledgeGoogleMarkdownEcho(..._args:unknown[]){return null;}
-export function queueGoogleStorageExport(db:Database,id:string,_actor:string){
- let parent=(db.prepare('SELECT parent_id FROM resources WHERE id=?').get(id) as {parent_id:string|null}).parent_id;
+export async function queueGoogleStorageExport(db:Database,id:string,_actor:string){
+ let parent=((await db.prepare('SELECT parent_id FROM resources WHERE id=?').get(id)) as {parent_id:string|null}).parent_id;
  const seen=new Set<string>();
  for(let depth=0;depth<34;depth++){
-  const mount=db.prepare('SELECT c.provider FROM provider_mounts m JOIN provider_connections c ON c.id=m.connection_id WHERE m.folder_id IS ?').get(parent) as {provider:string}|undefined;
+  const mount=(await db.prepare('SELECT c.provider FROM provider_mounts m JOIN provider_connections c ON c.id=m.connection_id WHERE m.folder_id IS NOT DISTINCT FROM ?').get(parent)) as {provider:string}|undefined;
   if(mount){if(mount.provider==='google')throw new DocumentError('PROVIDER_CONFIG_CHANGED');return;}
-  if(parent===null||seen.has(parent))return;seen.add(parent);parent=(db.prepare('SELECT parent_id FROM resources WHERE id=?').get(parent) as {parent_id:string|null}).parent_id;
+  if(parent===null||seen.has(parent))return;seen.add(parent);parent=((await db.prepare('SELECT parent_id FROM resources WHERE id=?').get(parent)) as {parent_id:string|null}).parent_id;
  }
 }
 `);
@@ -52,11 +52,11 @@ export function queueGoogleStorageExport(db:Database,id:string,_actor:string){
  const start=configured.indexOf(',googleConnect:google,googleIdentities:identities,');
  const end=configured.indexOf(',providerConnections:new ProviderConnections',start);
  if(start<0||end<0)throw Error('Configured Google options boundary changed');configured=configured.slice(0,start)+configured.slice(end);
- configured=configured.replace(/if\(process\.env\.YOURWIKI_DRIVE_TRANSPORT==='rclone'\)\{try\{for\(const row of database\.prepare\([^\n]+?\}\}/,'');
+ configured=configured.replace(/if\(process\.env\.YOURWIKI_DRIVE_TRANSPORT==='rclone'\)\{try\{for\(const row of [^\n]+?\}\}/,'');
  configured=configured.split('\n').filter(line=>!line.includes('await identities?.close()')&&!line.includes('await google?.close()')).join('\n');
  write('configured-app.ts',configured);
  let admin=read('administration/routes.ts');
- admin=admin.split('\n').filter(line=>!line.includes("providers/google-")&&!line.includes('if(options.googleTrash)ensureGoogleDocumentTrash')).join('\n');
+ admin=admin.split('\n').filter(line=>!line.includes("providers/google-")&&!line.includes('if(options.googleTrash)')).join('\n');
  admin=admin.replace(';googleTrash?:GoogleTrashRequests','');
  admin=admin.split('\n').map(line=>{
   if(line.includes("app.post('/api/admin/trash/objects/:kind/:id'"))return " app.post('/api/admin/trash/objects/:kind/:id',(r,p)=>handle(r,p,true,id=>service.trash(id,param(r,'kind'),param(r,'id'),r.body)));";
@@ -64,13 +64,13 @@ export function queueGoogleStorageExport(db:Database,id:string,_actor:string){
   if(line.includes("app.post('/api/admin/trash/entries/:id/restore'"))return " app.post('/api/admin/trash/entries/:id/restore',(r,p)=>handle(r,p,true,id=>service.restore(id,param(r,'id'))));";
   return line;
  }).join('\n');write('administration/routes.ts',admin);
- let vault=read('providers/credential-vault.ts');
+ let vault=stripRcloneCatalogue(read('providers/credential-vault.ts'));
  vault=vault.split('\n').filter(line=>!line.startsWith('import ')||!(/rclone|google-|GoogleUploadJournal|GoogleAuthPool/.test(line))).join('\n');
  vault=vault.replace('private auth:GoogleAuthPool;','').replace('private ownsAuth=true;','');
  vault=vault.replace(/ constructor\(db:Database,configs:SecretConfigs,options:[^\n]+/,' constructor(db:Database,configs:SecretConfigs){this.db=db;this.configs=configs;}');
- const capability=vault.indexOf(' /** Canonical rclone source capability;');const persist=vault.indexOf(' persistRefresh(',capability);
+ const capability=vault.indexOf(' /** Canonical rclone source capability;');const persist=vault.indexOf(' async persistRefresh(',capability);
  if(capability<0||persist<0)throw Error('Credential capability boundary changed');vault=vault.slice(0,capability)+vault.slice(persist);
- vault=vault.replace('return this.ownsAuth?this.auth.close():Promise.resolve();','return Promise.resolve();');
+ vault=vault.replace('return this.ownsAuth?(await this.auth.close()):(await Promise.resolve());','return;');
  vault=vault.replaceAll('try{const connection:AdapterConnection=',"try{if(row.provider==='google')throw new ProviderError('PROVIDER_UNAVAILABLE');const connection:AdapterConnection=");
  write('providers/credential-vault.ts',vault);
  write('providers/worker-main.ts',`import {isAbsolute} from 'node:path';
@@ -90,12 +90,12 @@ if(args.length!==3||!args.every(isAbsolute)){console.error('Expected database, s
 else try{
  if(!(await stat(args[1])).isDirectory())throw Error('Missing initialized workspace');
  const codec=await loadSecretCodec(args[2]);
- try{const db=openWorkspaceDatabase(args[0]);try{
+ try{const db=await openWorkspaceDatabase(args[0]);try{
   const store=await BlobStore.open(args[1]),vault=new CredentialVault(db,new SecretConfigs(codec)),controller=new AbortController(),stop=()=>controller.abort();
   process.once('SIGINT',stop);process.once('SIGTERM',stop);
   try{const resolve=createProviderResolvers(vault),loop=new ProviderLoop(new IngressScheduler(db),new DeliveryWorker(db,store,vault,resolve.outgoing),new IngressWorker(db,store,vault,resolve.incoming));await loop.run(controller.signal);}
   finally{controller.abort();process.removeListener('SIGINT',stop);process.removeListener('SIGTERM',stop);await vault.close();}
- }finally{db.close();}}finally{codec.close();}
+ }finally{await db.close();}}finally{codec.close();}
 }catch{console.error('Provider worker stopped: workspace initialization or source execution failed.');process.exitCode=1;}
 `);
  removed.push(...specializeRclone(root));
@@ -131,22 +131,31 @@ export class OfficeSourceGuard {constructor(..._args:unknown[]){} async check(..
 }
 function specializeApi(root){
  const read=p=>readFileSync(join(root,p),'utf8'),write=(p,s)=>writeFileSync(join(root,p),s);
- let vault=read('providers/credential-vault.ts');
+ let vault=stripRcloneCatalogue(read('providers/credential-vault.ts'));
  vault=vault.split('\n').filter(line=>!line.startsWith('import ')||!line.includes('rclone/')).join('\n');
  const start=vault.indexOf(' /** Canonical rclone source capability;'),end=vault.indexOf(' /** Outgoing-only private receipt capability;',start);
  if(start<0||end<0)throw Error('Credential transport boundary changed');
- vault=vault.slice(0,start)+' rcloneSource(_connection:AdapterConnection):null {this.live();return null;}\n'+vault.slice(end);write('providers/credential-vault.ts',vault);
+ vault=vault.slice(0,start)+' async rcloneSource(_connection:AdapterConnection):Promise<null> {this.live();return null;}\n'+vault.slice(end);write('providers/credential-vault.ts',vault);
  let worker=read('providers/worker-main.ts');worker=worker.split('\n').filter(line=>!line.includes('import {OriginalCacheWorker}')&&!line.includes('import {RcloneStorageWorker}')).join('\n');
  const loop=worker.indexOf("const loop=process.env.YOURWIKI_DRIVE_TRANSPORT==='rclone'?"),http=worker.indexOf(':new ProviderLoop(',loop),tasks=worker.indexOf(';const tasks=',http);
  if(loop<0||http<0||tasks<0)throw Error('Provider worker transport boundary changed');
  worker=worker.slice(0,loop)+'const loop='+worker.slice(http+1,tasks)+worker.slice(tasks);
- worker=worker.replace("[loop.run(controller.signal),...(process.env.YOURWIKI_DRIVE_TRANSPORT==='rclone'?[new OriginalCacheWorker(args[0],args[1],store).run(controller.signal)]:[])]","[loop.run(controller.signal)]");write('providers/worker-main.ts',worker);
+ const workers="[loop,...(process.env.YOURWIKI_DRIVE_TRANSPORT==='rclone'?[new OriginalCacheWorker(args[0],args[1],store)]:[])]";
+ if(!worker.includes(workers))throw Error('Provider worker task boundary changed');
+ worker=worker.replace(workers,"[loop]");write('providers/worker-main.ts',worker);
  let configured=read('configured-app.ts');configured=configured.split('\n').filter(line=>!line.includes("from './providers/rclone-mount-guard.ts'")).join('\n');
  configured=configured.replace(/\.\.\.\(process\.env\.YOURWIKI_DRIVE_TRANSPORT==='rclone'\?\{\}:\{([^\n]+?)\}\)/,'$1');
- configured=configured.replace(/if\(process\.env\.YOURWIKI_DRIVE_TRANSPORT==='rclone'\)\{try\{for\(const row of database\.prepare\([^\n]+?\}\}/,'');write('configured-app.ts',configured);
+ configured=configured.replace(/if\(process\.env\.YOURWIKI_DRIVE_TRANSPORT==='rclone'\)\{try\{for\(const row of [^\n]+?\}\}/,'');write('configured-app.ts',configured);
  let connect=read('providers/google-connect.ts');connect=connect.split('\n').filter(line=>!line.includes("from '../rclone/")).join('\n');
  const branch=connect.indexOf("if(process.env.YOURWIKI_DRIVE_TRANSPORT==='rclone'){"),resume=connect.indexOf('const config=this.configs.decrypt(row.encrypted_config),auth=',branch);
  if(branch<0||resume<0)throw Error('Google connection transport boundary changed');connect=connect.slice(0,branch)+connect.slice(resume);write('providers/google-connect.ts',connect);
  let markdown=read('providers/google-markdown-write.ts');markdown=markdown.split('\n').filter(line=>!line.startsWith('function rcloneWritable(')).join('\n').replace("if(rcloneWritable(fingerprint))return Object.hasOwn(binaryMimes,format);",'').replace("if(rcloneWritable(fingerprint))return formats.includes(format);",'');write('providers/google-markdown-write.ts',markdown);
  return {enabled:true,transport:'api',removed:specializeRclone(root)};
+}
+
+function stripRcloneCatalogue(source){
+ const start=source.indexOf('/** Zero observation time protects native destinations retained outside the listing. */');
+ const end=source.indexOf('/** Worker-only credential boundary.',start);
+ if(start<0||end<0)throw Error('Rclone catalogue capability boundary changed');
+ return source.slice(0,start)+source.slice(end);
 }

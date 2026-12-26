@@ -71,7 +71,7 @@
     },
     {
       "name": "@yourworkspace/markdown-editor",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "entryPoints": [
         ".",
         "./styles.css"
@@ -149,14 +149,15 @@
     },
     {
       "name": "@yourworkspace/tokens",
-      "version": "1.5.1",
+      "version": "1.6.0",
       "entryPoints": [
         ".",
         "./styles.css",
         "./fonts/raleway-cyrillic.ttf",
         "./fonts/raleway-cyrillic-italic.ttf",
         "./palettes",
-        "./materialize"
+        "./materialize",
+        "./accent"
       ],
       "exports": [
         {
@@ -266,6 +267,20 @@
           },
           {
             "name": "selectedPalette",
+            "kind": "value"
+          }
+        ],
+        "./accent": [
+          {
+            "name": "mountAccentPicker",
+            "kind": "value"
+          },
+          {
+            "name": "restoreAccent",
+            "kind": "value"
+          },
+          {
+            "name": "setAccentAccount",
             "kind": "value"
           }
         ]
@@ -766,6 +781,428 @@
       }
     },
     {
+      "name": "@yourworkspace/client",
+      "version": "1.0.1",
+      "entryPoints": [
+        ".",
+        "./activity",
+        "./return-path",
+        "./maintenance",
+        "./session-heartbeat",
+        "./session-banner-template",
+        "./interactions",
+        "./directory-search",
+        "./theme",
+        "./session-heartbeat.css",
+        "./compile-css",
+        "./session-device",
+        "./api-error",
+        "./api-session-heartbeat"
+      ],
+      "exports": [
+        {
+          "name": "ApiErrorKind",
+          "kind": "type"
+        },
+        {
+          "name": "ClientOptions",
+          "kind": "type"
+        },
+        {
+          "name": "createWorkspaceClient",
+          "kind": "value"
+        },
+        {
+          "name": "decodeApiError",
+          "kind": "value"
+        },
+        {
+          "name": "DecodedApiError",
+          "kind": "type"
+        },
+        {
+          "name": "RequestTransport",
+          "kind": "type"
+        },
+        {
+          "name": "WorkspaceClient",
+          "kind": "type"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "ApiErrorKind",
+            "kind": "type"
+          },
+          {
+            "name": "ClientOptions",
+            "kind": "type"
+          },
+          {
+            "name": "createWorkspaceClient",
+            "kind": "value"
+          },
+          {
+            "name": "decodeApiError",
+            "kind": "value"
+          },
+          {
+            "name": "DecodedApiError",
+            "kind": "type"
+          },
+          {
+            "name": "RequestTransport",
+            "kind": "type"
+          },
+          {
+            "name": "WorkspaceClient",
+            "kind": "type"
+          }
+        ],
+        "./activity": [
+          {
+            "name": "ActivityCategory",
+            "kind": "type"
+          },
+          {
+            "name": "activityHeader",
+            "kind": "value"
+          },
+          {
+            "name": "ActivityPage",
+            "kind": "type"
+          },
+          {
+            "name": "activityPageLimit",
+            "kind": "value"
+          },
+          {
+            "name": "activityPageSize",
+            "kind": "value"
+          },
+          {
+            "name": "ActivityPeriod",
+            "kind": "type"
+          },
+          {
+            "name": "ActivityTicket",
+            "kind": "type"
+          },
+          {
+            "name": "activityVersion",
+            "kind": "value"
+          },
+          {
+            "name": "compactActivityPageSize",
+            "kind": "value"
+          },
+          {
+            "name": "isWorkCategory",
+            "kind": "value"
+          },
+          {
+            "name": "readActivityVersion",
+            "kind": "value"
+          },
+          {
+            "name": "WorkActivity",
+            "kind": "type"
+          },
+          {
+            "name": "workCategories",
+            "kind": "value"
+          },
+          {
+            "name": "WorkCategory",
+            "kind": "type"
+          }
+        ],
+        "./return-path": [
+          {
+            "name": "safeLoginReturn",
+            "kind": "value"
+          }
+        ],
+        "./maintenance": [
+          {
+            "name": "maintenanceHtml",
+            "kind": "value"
+          },
+          {
+            "name": "maintenanceMessage",
+            "kind": "value"
+          }
+        ],
+        "./session-heartbeat": [
+          {
+            "name": "freezeSessionDrafts",
+            "kind": "value"
+          },
+          {
+            "name": "startSessionHeartbeat",
+            "kind": "value"
+          }
+        ],
+        "./session-banner-template": [
+          {
+            "name": "sessionBannerMarkup",
+            "kind": "value"
+          }
+        ],
+        "./interactions": [
+          {
+            "name": "mountDialog",
+            "kind": "value"
+          },
+          {
+            "name": "noticeRole",
+            "kind": "value"
+          },
+          {
+            "name": "submissionGuard",
+            "kind": "value"
+          }
+        ],
+        "./directory-search": [
+          {
+            "name": "directorySearch",
+            "kind": "value"
+          },
+          {
+            "name": "DirectorySearchPerson",
+            "kind": "type"
+          }
+        ],
+        "./theme": [
+          {
+            "name": "resolveTheme",
+            "kind": "value"
+          }
+        ],
+        "./compile-css": [
+          {
+            "name": "apiKeyPaletteModule",
+            "kind": "value"
+          },
+          {
+            "name": "compileInstallationCss",
+            "kind": "value"
+          },
+          {
+            "name": "InstallationColorMode",
+            "kind": "type"
+          }
+        ],
+        "./session-device": [
+          {
+            "name": "sessionDeviceLabel",
+            "kind": "value"
+          }
+        ],
+        "./api-error": [
+          {
+            "name": "ApiErrorKind",
+            "kind": "type"
+          },
+          {
+            "name": "decodeApiError",
+            "kind": "value"
+          },
+          {
+            "name": "DecodedApiError",
+            "kind": "type"
+          }
+        ],
+        "./api-session-heartbeat": [
+          {
+            "name": "apiSessionHeartbeatCss",
+            "kind": "value"
+          },
+          {
+            "name": "apiSessionHeartbeatScript",
+            "kind": "value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "@yourworkspace/shell-ui",
+      "version": "1.1.0",
+      "entryPoints": [
+        ".",
+        "./styles.css",
+        "./fonts/golos-text-cyrillic-wght-normal.woff2",
+        "./fonts/golos-text-latin-wght-normal.woff2"
+      ],
+      "exports": [
+        {
+          "name": "appearanceChoices",
+          "kind": "value"
+        },
+        {
+          "name": "bindPopupMenu",
+          "kind": "value"
+        },
+        {
+          "name": "bindProductFavicon",
+          "kind": "value"
+        },
+        {
+          "name": "bindShellMenu",
+          "kind": "value"
+        },
+        {
+          "name": "hasPendingTour",
+          "kind": "value"
+        },
+        {
+          "name": "ProductAccentSharing",
+          "kind": "type"
+        },
+        {
+          "name": "ProductSwitcherOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ProductTourOptions",
+          "kind": "type"
+        },
+        {
+          "name": "ProductTourStep",
+          "kind": "type"
+        },
+        {
+          "name": "ProfileMenuOptions",
+          "kind": "type"
+        },
+        {
+          "name": "renderAvatar",
+          "kind": "value"
+        },
+        {
+          "name": "renderLogout",
+          "kind": "value"
+        },
+        {
+          "name": "renderProductSwitcher",
+          "kind": "value"
+        },
+        {
+          "name": "renderProfileMenu",
+          "kind": "value"
+        },
+        {
+          "name": "renderShellIcon",
+          "kind": "value"
+        },
+        {
+          "name": "renderStudioIcon",
+          "kind": "value"
+        },
+        {
+          "name": "renderTopBar",
+          "kind": "value"
+        },
+        {
+          "name": "ShellProduct",
+          "kind": "type"
+        },
+        {
+          "name": "showProductTour",
+          "kind": "value"
+        },
+        {
+          "name": "studioIconPath",
+          "kind": "value"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "appearanceChoices",
+            "kind": "value"
+          },
+          {
+            "name": "bindPopupMenu",
+            "kind": "value"
+          },
+          {
+            "name": "bindProductFavicon",
+            "kind": "value"
+          },
+          {
+            "name": "bindShellMenu",
+            "kind": "value"
+          },
+          {
+            "name": "hasPendingTour",
+            "kind": "value"
+          },
+          {
+            "name": "ProductAccentSharing",
+            "kind": "type"
+          },
+          {
+            "name": "ProductSwitcherOptions",
+            "kind": "type"
+          },
+          {
+            "name": "ProductTourOptions",
+            "kind": "type"
+          },
+          {
+            "name": "ProductTourStep",
+            "kind": "type"
+          },
+          {
+            "name": "ProfileMenuOptions",
+            "kind": "type"
+          },
+          {
+            "name": "renderAvatar",
+            "kind": "value"
+          },
+          {
+            "name": "renderLogout",
+            "kind": "value"
+          },
+          {
+            "name": "renderProductSwitcher",
+            "kind": "value"
+          },
+          {
+            "name": "renderProfileMenu",
+            "kind": "value"
+          },
+          {
+            "name": "renderShellIcon",
+            "kind": "value"
+          },
+          {
+            "name": "renderStudioIcon",
+            "kind": "value"
+          },
+          {
+            "name": "renderTopBar",
+            "kind": "value"
+          },
+          {
+            "name": "ShellProduct",
+            "kind": "type"
+          },
+          {
+            "name": "showProductTour",
+            "kind": "value"
+          },
+          {
+            "name": "studioIconPath",
+            "kind": "value"
+          }
+        ]
+      }
+    },
+    {
       "name": "@yourworkspace/storage-core",
       "version": "1.0.0",
       "entryPoints": [
@@ -1031,7 +1468,7 @@
     },
     {
       "name": "@yourworkspace/api-keys",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "entryPoints": [
         "."
       ],
@@ -1061,7 +1498,15 @@
           "kind": "type"
         },
         {
+          "name": "AsyncApiKeyOptions",
+          "kind": "type"
+        },
+        {
           "name": "createApiKeyService",
+          "kind": "value"
+        },
+        {
+          "name": "createAsyncApiKeyService",
           "kind": "value"
         },
         {
@@ -1096,7 +1541,15 @@
             "kind": "type"
           },
           {
+            "name": "AsyncApiKeyOptions",
+            "kind": "type"
+          },
+          {
             "name": "createApiKeyService",
+            "kind": "value"
+          },
+          {
+            "name": "createAsyncApiKeyService",
             "kind": "value"
           },
           {
@@ -1105,23 +1558,545 @@
           }
         ]
       }
+    },
+    {
+      "name": "@yourworkspace/service",
+      "version": "1.0.0",
+      "entryPoints": [
+        ".",
+        "./identity-freshness",
+        "./session-outage",
+        "./signing-keys",
+        "./api-key-management",
+        "./backup-stage",
+        "./queue-timing",
+        "./session-device"
+      ],
+      "exports": [
+        {
+          "name": "ApiKeyChoiceGroup",
+          "kind": "type"
+        },
+        {
+          "name": "apiKeyCssPath",
+          "kind": "value"
+        },
+        {
+          "name": "apiKeyExpirySeconds",
+          "kind": "value"
+        },
+        {
+          "name": "ApiKeyManagementPage",
+          "kind": "type"
+        },
+        {
+          "name": "apiKeyPagePaths",
+          "kind": "value"
+        },
+        {
+          "name": "apiKeyRevokeRedirect",
+          "kind": "value"
+        },
+        {
+          "name": "apiKeyStyles",
+          "kind": "value"
+        },
+        {
+          "name": "apiKeyThemePath",
+          "kind": "value"
+        },
+        {
+          "name": "apiKeyThemeScript",
+          "kind": "value"
+        },
+        {
+          "name": "apiSessionScriptPath",
+          "kind": "value"
+        },
+        {
+          "name": "externalSubjectStatus",
+          "kind": "value"
+        },
+        {
+          "name": "identityCheckIsFresh",
+          "kind": "value"
+        },
+        {
+          "name": "IdentityChecks",
+          "kind": "value"
+        },
+        {
+          "name": "identityFreshnessMs",
+          "kind": "value"
+        },
+        {
+          "name": "IdentityStatusUnavailable",
+          "kind": "value"
+        },
+        {
+          "name": "KeyFormResult",
+          "kind": "type"
+        },
+        {
+          "name": "leaseExpiresAt",
+          "kind": "value"
+        },
+        {
+          "name": "oidcStatusUrl",
+          "kind": "value"
+        },
+        {
+          "name": "renderApiKeyManagement",
+          "kind": "value"
+        },
+        {
+          "name": "retryAvailableAt",
+          "kind": "value"
+        },
+        {
+          "name": "sessionDeviceLabel",
+          "kind": "value"
+        },
+        {
+          "name": "SessionIssuerUnavailable",
+          "kind": "value"
+        },
+        {
+          "name": "sessionOutageGraceMs",
+          "kind": "value"
+        },
+        {
+          "name": "SqlSessionOutages",
+          "kind": "value"
+        },
+        {
+          "name": "submitApiKeyForm",
+          "kind": "value"
+        },
+        {
+          "name": "time",
+          "kind": "value"
+        },
+        {
+          "name": "withBackupStage",
+          "kind": "value"
+        },
+        {
+          "name": "withSigningKeyRefresh",
+          "kind": "value"
+        },
+        {
+          "name": "yourSpaceSubjectStatus",
+          "kind": "value"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "ApiKeyChoiceGroup",
+            "kind": "type"
+          },
+          {
+            "name": "apiKeyCssPath",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyExpirySeconds",
+            "kind": "value"
+          },
+          {
+            "name": "ApiKeyManagementPage",
+            "kind": "type"
+          },
+          {
+            "name": "apiKeyPagePaths",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyRevokeRedirect",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyStyles",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyThemePath",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyThemeScript",
+            "kind": "value"
+          },
+          {
+            "name": "apiSessionScriptPath",
+            "kind": "value"
+          },
+          {
+            "name": "externalSubjectStatus",
+            "kind": "value"
+          },
+          {
+            "name": "identityCheckIsFresh",
+            "kind": "value"
+          },
+          {
+            "name": "IdentityChecks",
+            "kind": "value"
+          },
+          {
+            "name": "identityFreshnessMs",
+            "kind": "value"
+          },
+          {
+            "name": "IdentityStatusUnavailable",
+            "kind": "value"
+          },
+          {
+            "name": "KeyFormResult",
+            "kind": "type"
+          },
+          {
+            "name": "leaseExpiresAt",
+            "kind": "value"
+          },
+          {
+            "name": "oidcStatusUrl",
+            "kind": "value"
+          },
+          {
+            "name": "renderApiKeyManagement",
+            "kind": "value"
+          },
+          {
+            "name": "retryAvailableAt",
+            "kind": "value"
+          },
+          {
+            "name": "sessionDeviceLabel",
+            "kind": "value"
+          },
+          {
+            "name": "SessionIssuerUnavailable",
+            "kind": "value"
+          },
+          {
+            "name": "sessionOutageGraceMs",
+            "kind": "value"
+          },
+          {
+            "name": "SqlSessionOutages",
+            "kind": "value"
+          },
+          {
+            "name": "submitApiKeyForm",
+            "kind": "value"
+          },
+          {
+            "name": "time",
+            "kind": "value"
+          },
+          {
+            "name": "withBackupStage",
+            "kind": "value"
+          },
+          {
+            "name": "withSigningKeyRefresh",
+            "kind": "value"
+          },
+          {
+            "name": "yourSpaceSubjectStatus",
+            "kind": "value"
+          }
+        ],
+        "./identity-freshness": [
+          {
+            "name": "externalSubjectStatus",
+            "kind": "value"
+          },
+          {
+            "name": "identityCheckIsFresh",
+            "kind": "value"
+          },
+          {
+            "name": "IdentityChecks",
+            "kind": "value"
+          },
+          {
+            "name": "identityFreshnessMs",
+            "kind": "value"
+          },
+          {
+            "name": "IdentityStatusUnavailable",
+            "kind": "value"
+          },
+          {
+            "name": "oidcStatusUrl",
+            "kind": "value"
+          },
+          {
+            "name": "yourSpaceSubjectStatus",
+            "kind": "value"
+          }
+        ],
+        "./session-outage": [
+          {
+            "name": "SessionIssuerUnavailable",
+            "kind": "value"
+          },
+          {
+            "name": "sessionOutageGraceMs",
+            "kind": "value"
+          },
+          {
+            "name": "SqlSessionOutages",
+            "kind": "value"
+          }
+        ],
+        "./signing-keys": [
+          {
+            "name": "withSigningKeyRefresh",
+            "kind": "value"
+          }
+        ],
+        "./api-key-management": [
+          {
+            "name": "ApiKeyChoiceGroup",
+            "kind": "type"
+          },
+          {
+            "name": "apiKeyCssPath",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyExpirySeconds",
+            "kind": "value"
+          },
+          {
+            "name": "ApiKeyManagementPage",
+            "kind": "type"
+          },
+          {
+            "name": "apiKeyPagePaths",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyRevokeRedirect",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyStyles",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyThemePath",
+            "kind": "value"
+          },
+          {
+            "name": "apiKeyThemeScript",
+            "kind": "value"
+          },
+          {
+            "name": "apiSessionScriptPath",
+            "kind": "value"
+          },
+          {
+            "name": "KeyFormResult",
+            "kind": "type"
+          },
+          {
+            "name": "renderApiKeyManagement",
+            "kind": "value"
+          },
+          {
+            "name": "submitApiKeyForm",
+            "kind": "value"
+          }
+        ],
+        "./backup-stage": [
+          {
+            "name": "withBackupStage",
+            "kind": "value"
+          }
+        ],
+        "./queue-timing": [
+          {
+            "name": "leaseExpiresAt",
+            "kind": "value"
+          },
+          {
+            "name": "retryAvailableAt",
+            "kind": "value"
+          },
+          {
+            "name": "time",
+            "kind": "value"
+          }
+        ],
+        "./session-device": [
+          {
+            "name": "sessionDeviceLabel",
+            "kind": "value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "@yourworkspace/postgres",
+      "version": "1.0.0",
+      "entryPoints": [
+        ".",
+        "./async-transport",
+        "./migration-ledger",
+        "./libpq-options",
+        "./libpq-options.json"
+      ],
+      "exports": [
+        {
+          "name": "appliedPrefix",
+          "kind": "value"
+        },
+        {
+          "name": "applyLibpqOptions",
+          "kind": "value"
+        },
+        {
+          "name": "checkedMigrationVersion",
+          "kind": "value"
+        },
+        {
+          "name": "checksumMigrations",
+          "kind": "value"
+        },
+        {
+          "name": "historyError",
+          "kind": "value"
+        },
+        {
+          "name": "MigrationEntry",
+          "kind": "type"
+        },
+        {
+          "name": "postgresQueryTimeout",
+          "kind": "value"
+        },
+        {
+          "name": "PostgresResult",
+          "kind": "type"
+        },
+        {
+          "name": "PostgresTransport",
+          "kind": "value"
+        }
+      ],
+      "entryPointExports": {
+        ".": [
+          {
+            "name": "appliedPrefix",
+            "kind": "value"
+          },
+          {
+            "name": "applyLibpqOptions",
+            "kind": "value"
+          },
+          {
+            "name": "checkedMigrationVersion",
+            "kind": "value"
+          },
+          {
+            "name": "checksumMigrations",
+            "kind": "value"
+          },
+          {
+            "name": "historyError",
+            "kind": "value"
+          },
+          {
+            "name": "MigrationEntry",
+            "kind": "type"
+          },
+          {
+            "name": "postgresQueryTimeout",
+            "kind": "value"
+          },
+          {
+            "name": "PostgresResult",
+            "kind": "type"
+          },
+          {
+            "name": "PostgresTransport",
+            "kind": "value"
+          }
+        ],
+        "./async-transport": [
+          {
+            "name": "postgresQueryTimeout",
+            "kind": "value"
+          },
+          {
+            "name": "PostgresResult",
+            "kind": "type"
+          },
+          {
+            "name": "PostgresTransport",
+            "kind": "value"
+          }
+        ],
+        "./migration-ledger": [
+          {
+            "name": "appliedPrefix",
+            "kind": "value"
+          },
+          {
+            "name": "checkedMigrationVersion",
+            "kind": "value"
+          },
+          {
+            "name": "checksumMigrations",
+            "kind": "value"
+          },
+          {
+            "name": "historyError",
+            "kind": "value"
+          },
+          {
+            "name": "MigrationEntry",
+            "kind": "type"
+          }
+        ],
+        "./libpq-options": [
+          {
+            "name": "applyLibpqOptions",
+            "kind": "value"
+          }
+        ]
+      }
     }
   ],
   "examples": [
     "account-label.ts",
+    "activity-contract.mjs",
+    "api-error.mjs",
     "api-keys.ts",
     "breadcrumbs.tsx",
+    "client-transport.mjs",
     "confirm-action.tsx",
     "create-ticket.tsx",
+    "directory-search.mjs",
+    "installation-css.mjs",
     "installation-profile.ts",
     "list-page.tsx",
+    "manage-local-api-keys.mjs",
     "markdown-field.tsx",
     "object-heading.tsx",
+    "postgres-migrations.mjs",
     "provider-login.tsx",
     "public-metadata-cache.ts",
     "read-event.ts",
     "searchable-list.tsx",
-    "store-attachment.ts"
+    "session-warning.ts",
+    "store-attachment.ts",
+    "top-bar.ts"
   ],
   "recipes": [
     {
@@ -1232,6 +2207,20 @@
       "application": "Продукт выбирает integrated или redis при сборке, проверяет доступ до чтения, передаёт TTL и обрабатывает ошибки кэша через авторитетный источник."
     },
     {
+      "task": "Собрать верхнюю панель с переключением продуктов, аватаром, меню профиля и выходом",
+      "example": "top-bar.ts",
+      "package": "@yourworkspace/shell-ui",
+      "exports": [
+        "renderTopBar",
+        "renderProductSwitcher",
+        "renderProfileMenu",
+        "renderAvatar",
+        "renderLogout",
+        "bindShellMenu"
+      ],
+      "application": "Продукт передаёт доступные ссылки, перевод, бренд и обработчик выхода или форму с CSRF. Пример демонстрирует подключение и снятие обработчиков."
+    },
+    {
       "task": "Подключить страницу входа через YourSpace или провайдера организации",
       "example": "provider-login.tsx",
       "package": "@yourworkspace/ui",
@@ -1253,15 +2242,104 @@
       "application": "Сервер берёт пользователя из сессии, задаёт разрешённые сервисы, операции и срок действия. Адаптер продукта сохраняет хеш ключа и проверяет актуальные права владельца."
     },
     {
+      "task": "Добавить локальное управление API-ключами на /API и /api",
+      "example": "manage-local-api-keys.mjs",
+      "exports": [
+        "apiKeyPagePaths",
+        "renderApiKeyManagement",
+        "submitApiKeyForm",
+        "apiKeyRevokeRedirect"
+      ],
+      "application": "Сервис проверяет вход, роль и CSRF. Подключает локальные операции выдачи и отзыва и токены оформления установки.",
+      "package": "@yourworkspace/service",
+      "entryPoint": "./api-key-management"
+    },
+    {
+      "task": "Собрать CSS с выбранной темой установки",
+      "example": "installation-css.mjs",
+      "exports": [
+        "compileInstallationCss",
+        "apiKeyPaletteModule"
+      ],
+      "application": "Сначала материализуйте выбранную палитру токенов. Передайте CSS продукта и выбранный режим. Для серверной страницы ключей передайте CSS материализованных токенов в apiKeyPaletteModule.",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./compile-css"
+    },
+    {
+      "task": "Найти участника справочника по имени, нику или логину",
+      "example": "directory-search.mjs",
+      "exports": [
+        "directorySearch"
+      ],
+      "application": "Используйте разрешённую проекцию участника. Применяйте доступ, статус, город и гильдию отдельно от текстового совпадения.",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./directory-search"
+    },
+    {
       "task": "Настроить поведение модального окна и сообщений",
       "example": "confirm-action.tsx",
-      "template": "starter/ui/interactions.ts",
       "exports": [
         "mountDialog",
         "submissionGuard",
         "noticeRole"
       ],
-      "application": "Передайте элемент, начальный фокус и разрешённое действие закрытия. Пока запрос выполняется, обработчик закрытия игнорирует Escape и отмену. Вызовите функцию очистки при закрытии."
+      "application": "Передайте элемент, начальный фокус и разрешённое действие закрытия. Пока запрос выполняется, обработчик закрытия игнорирует Escape и отмену. Вызовите функцию очистки при закрытии.",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./interactions"
+    },
+    {
+      "task": "Прочитать ошибку API в общем формате клиента",
+      "example": "api-error.mjs",
+      "exports": [
+        "decodeApiError"
+      ],
+      "application": "Передайте статус HTTP и разобранное тело ответа. Используйте код исходного формата для текста и интерфейса продукта. Повтор записи определяется отдельным контрактом операции.",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./api-error"
+    },
+    {
+      "task": "Предупредить о сбое SSO и дать скопировать открытый черновик",
+      "example": "session-warning.ts",
+      "exports": [
+        "startSessionHeartbeat",
+        "freezeSessionDrafts"
+      ],
+      "application": "На сервере подключите маршрут heartbeat с проверкой срока сеанса. На клиенте укажите адрес входа, распознавание открытого редактора и остановку его автосохранения при завершении сеанса.",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./session-heartbeat"
+    },
+    {
+      "task": "Отправить запрос из веб-приложения или отдельного клиента",
+      "example": "client-transport.mjs",
+      "package": "@yourworkspace/client",
+      "exports": [
+        "createWorkspaceClient",
+        "RequestTransport"
+      ],
+      "application": "Подключите транспорт своего приложения. Адрес сервера и авторизация зависят от установки. Каждую операцию записи вызывайте один раз."
+    },
+    {
+      "task": "Прочитать категорию карточки для отчёта активности",
+      "example": "activity-contract.mjs",
+      "package": "@yourworkspace/client",
+      "entryPoint": "./activity",
+      "exports": [
+        "activityHeader",
+        "activityVersion",
+        "readActivityVersion",
+        "isWorkCategory"
+      ],
+      "application": "Запрашивайте отчёт от имени пользователя. Уважайте скрытые поля и отсутствие истории. Категорию нового типа задаёт YourTask."
+    },
+    {
+      "task": "Сверить историю миграций PostgreSQL с поставкой",
+      "example": "postgres-migrations.mjs",
+      "package": "@yourworkspace/postgres",
+      "exports": [
+        "checksumMigrations",
+        "appliedPrefix"
+      ],
+      "application": "Проверьте уже выполненные шаги под блокировкой миграций. Применяйте оставшиеся шаги в исходном порядке."
     }
   ]
 }

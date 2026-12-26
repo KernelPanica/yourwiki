@@ -39,12 +39,12 @@ test('saved Markdown source reloads unchanged and uses the same preview pipeline
  const {DocumentService}=await import('../../apps/server/src/documents.ts');
  const {createSession}=await import('../../apps/server/src/auth/sessions.ts');
  const root=await mkdtemp(join(tmpdir(),'wiki-markdown-features-'));
- const db=openDatabase(':memory:'),storage=await BlobStore.open(root),origin='https://wiki.example.test';
- const app=buildApp({database:db,storage,publicUrl:origin});
- t.after(async()=>{await app.close();db.close();await rm(root,{recursive:true,force:true});});
- db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','giga'); INSERT INTO groups(id,name) VALUES('team','Team'); INSERT INTO memberships VALUES('owner','team');");
+ const db=(await openDatabase(':memory:')),storage=await BlobStore.open(root),origin='https://wiki.example.test';
+ const app=(await buildApp({database:db,storage,publicUrl:origin}));
+ t.after(async()=>{await app.close();(await db.close());await rm(root,{recursive:true,force:true});});
+ (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','giga'); INSERT INTO groups(id,name) VALUES('team','Team'); INSERT INTO memberships VALUES('owner','team');"));
  const initial=await new DocumentService(db,storage).create({localOnly:true,userId:'owner',groupId:'team',parentId:null,title:'Features.md',format:'md'},(async function*(){yield Buffer.from('# Before');})());
- const session=createSession(db,'owner'),headers={origin,cookie:'yourwiki_v2_session='+session.token,'x-csrf-token':session.csrf};
+ const session=(await createSession(db,'owner')),headers={origin,cookie:'yourwiki_v2_session='+session.token,'x-csrf-token':session.csrf};
  const url='/api/documents/'+initial.documentId+'/text';
  const source='# Updated\n\n<u>underlined</u> (пример)[example.com]\n\n<details>\n<summary>Hidden</summary>\n\n**Secret**\n\n</details>';
  const save=await app.inject({method:'PUT',url,headers,payload:{baseRevision:1,mode:'source',source}});

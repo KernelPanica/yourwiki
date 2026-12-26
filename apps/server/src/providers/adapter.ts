@@ -1,5 +1,5 @@
 import type {BlobRef} from '../storage/blobs.ts';
-export type ProviderCheck={signal?:AbortSignal;check:()=>void|Promise<void>};
+export type ProviderCheck={signal?:AbortSignal;check:()=>void|Promise<unknown>};
 export type ProviderReceipt={fingerprint:string;digest:string;size:number;reference?:string};
 export type ReplaceSource=ProviderCheck&{operationId:string;reference:string;baseline:string;target:BlobRef;source:AsyncIterable<Uint8Array>};
 export type ProviderRead={fingerprint:string;bytes:AsyncIterable<Uint8Array>}&({size:number;maxSize?:never}|{size:null;maxSize:number});

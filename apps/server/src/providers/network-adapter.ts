@@ -21,8 +21,8 @@ function receipt(value:any):ProviderReceipt{
  return {fingerprint:value.fingerprint,digest:value.digest,size:value.size};
 }
 async function abortable<T>(promise:Promise<T>,signal:AbortSignal):Promise<T>{
- if(signal.aborted)throw new ProviderError('PROVIDER_CANCELLED');let abort!:()=>void;
- try{return await Promise.race([promise,new Promise<never>((_,reject)=>{abort=()=>reject(new ProviderError('PROVIDER_CANCELLED'));signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();})]);}finally{signal.removeEventListener('abort',abort);}
+ if(signal.aborted)throw new ProviderError('PROVIDER_CANCELLED');let abort!:()=>void|Promise<unknown>;
+ try{return await Promise.race([promise,new Promise<never>(async (_,reject)=>{abort=()=>reject(new ProviderError('PROVIDER_CANCELLED'));signal.addEventListener('abort',abort,{once:true});if(signal.aborted)(await abort());})]);}finally{signal.removeEventListener('abort',abort);}
 }
 
 /** Real network IO runs in a private, credential-isolated native process.
@@ -49,7 +49,7 @@ class NetworkStorage implements RemoteStorage {
  }
  private scope(scope:ProviderCheck):ProviderCheck{return {...scope,signal:scope.signal?AbortSignal.any([scope.signal,this.shutdown.signal]):this.shutdown.signal};}
  private async check(scope:ProviderCheck){if(this.shutdown.signal.aborted||scope.signal?.aborted)throw new ProviderError('PROVIDER_CANCELLED');await abortable(Promise.resolve().then(()=>scope.check()),scope.signal??this.shutdown.signal);if(this.shutdown.signal.aborted||scope.signal?.aborted)throw new ProviderError('PROVIDER_CANCELLED');}
- private track<T>(promise:Promise<T>):Promise<T>{this.pending.add(promise);return promise.finally(()=>this.pending.delete(promise));}
+ private async track<T>(promise:Promise<T>):Promise<T>{this.pending.add(promise);return promise.finally(()=>this.pending.delete(promise));}
  private async run(request:Record<string,unknown>,options:ProviderCheck):Promise<unknown>{
   const scope=this.scope(options);await this.check(scope);
   const frame=JSON.stringify({...request,provider:this.provider,config:this.config,limit:this.limit});
@@ -66,7 +66,7 @@ class NetworkStorage implements RemoteStorage {
    // Discard stderr rather than risk propagating transport diagnostics/secrets.
    child.stderr.resume();
    child.stdout.setEncoding('utf8');
-   child.stdout.on('data',(chunk:string)=>{
+   child.stdout.on('data',async (chunk:string)=>{
     total+=Buffer.byteLength(chunk);if(total>controlLimit){finish(new ProviderError('PROVIDER_EXPORT_LIMIT',writing?'unknown':'not_written'));return;}output+=chunk;
     while(!finished&&output.includes('\n')){
      const end=output.indexOf('\n'),line=output.slice(0,end);output=output.slice(end+1);let message:any;
@@ -83,40 +83,40 @@ class NetworkStorage implements RemoteStorage {
    child.stdin.write(frame+'\n');
   });
  }
- list(value:string,options:ProviderCheck):Promise<RemoteFile[]>{return this.track(this.listing(value,options));}
+ async list(value:string,options:ProviderCheck):Promise<RemoteFile[]>{return (await this.track((this.listing(value,options))));}
  private async listing(value:string,options:ProviderCheck){
   const scope=this.scope(options);reference(value,true);
   try{const result=await this.run({action:'list',reference:value},scope);await this.check(scope);if(!Array.isArray(result)||result.length>10000)throw new ProviderError('PROVIDER_EXPORT_LIMIT');
    return result.map((item:any)=>{if(!item||typeof item.name!=='string'||item.name.includes('/')||!['file','folder'].includes(item.kind)||item.reference!==[value,item.name].filter(Boolean).join('/'))throw new ProviderError('PROVIDER_INVALID_REFERENCE');reference(item.name);reference(item.reference);if(item.kind==='file'&&(!Number.isSafeInteger(item.size)||item.size<0))throw new ProviderError('PROVIDER_UNAVAILABLE');return {reference:item.reference,name:item.name,kind:item.kind,...(item.kind==='file'?{size:item.size}:{})} as RemoteFile;});
   }catch(error){throw safeProviderError(error);}
  }
- read(value:string,options:ProviderCheck){return this.track(this.readFile(value,options));}
+ async read(value:string,options:ProviderCheck){return (await this.track((this.readFile(value,options))));}
  private async readFile(value:string,options:ProviderCheck){
   const scope=this.scope(options);reference(value);const file=join(this.directory,randomUUID());
   try{const proof=receipt(await this.run({action:'read',reference:value,file},scope));await this.check(scope);const adapter=this;
-   const bytes=(async function*(){const stream=createReadStream(file,{highWaterMark:65536}),hash=createHash('sha256');let size=0;try{for await(const chunk of stream){await adapter.check(scope);size+=chunk.length;if(size>proof.size)throw new ProviderError('PROVIDER_SOURCE_CHANGED');hash.update(chunk);yield chunk as Buffer;}await adapter.check(scope);if(size!==proof.size||hash.digest('hex')!==proof.digest)throw new ProviderError('PROVIDER_SOURCE_CHANGED');}catch(error){throw safeProviderError(error);}finally{stream.destroy();await rm(file,{force:true});}})();
+   const bytes=(await (async function*(){const stream=createReadStream(file,{highWaterMark:65536}),hash=createHash('sha256');let size=0;try{for await(const chunk of stream){await adapter.check(scope);size+=chunk.length;if(size>proof.size)throw new ProviderError('PROVIDER_SOURCE_CHANGED');hash.update(chunk);yield chunk as Buffer;}await adapter.check(scope);if(size!==proof.size||hash.digest('hex')!==proof.digest)throw new ProviderError('PROVIDER_SOURCE_CHANGED');}catch(error){throw safeProviderError(error);}finally{stream.destroy();await rm(file,{force:true});}})());
    return {fingerprint:proof.fingerprint,size:proof.size,bytes};
   }catch(error){await rm(file,{force:true});throw safeProviderError(error);}
  }
- create(input:CreateSource):Promise<ProviderReceipt>{return this.track(this.write('create',input));}
- replace(input:ReplaceSource):Promise<ProviderReceipt>{return this.track(this.write('replace',input));}
+ async create(input:CreateSource):Promise<ProviderReceipt>{return (await this.track((this.write('create',input))));}
+ async replace(input:ReplaceSource):Promise<ProviderReceipt>{return (await this.track((this.write('replace',input))));}
  private async write(action:'create'|'replace',input:CreateSource|ReplaceSource):Promise<ProviderReceipt>{
   const scope=this.scope(input);reference(input.reference);operation(input.operationId);
   const target={...input.target};if(!Number.isSafeInteger(target.size)||target.size<0||target.size>this.limit||typeof target.digest!=='string'||!/^[a-f0-9]{64}$/.test(target.digest))throw new ProviderError('PROVIDER_SOURCE_CHANGED');
   const file=join(this.directory,randomUUID());let uncertain=false;
   try{
    await this.check(scope);const output=await open(file,'wx',0o600),hash=createHash('sha256');let size=0;
-   try{const iterator=input.source[Symbol.asyncIterator]();try{while(true){const next=await abortable(Promise.resolve().then(()=>iterator.next()),scope.signal!);if(next.done)break;const chunk=next.value;if(!(chunk instanceof Uint8Array)||chunk.byteLength>target.size-size)throw new ProviderError('PROVIDER_SOURCE_CHANGED');for(let offset=0;offset<chunk.byteLength;offset+=65536){await this.check(scope);const part=chunk.subarray(offset,Math.min(chunk.byteLength,offset+65536));await output.writeFile(part);hash.update(part);size+=part.byteLength;}}}finally{void Promise.resolve().then(()=>iterator.return?.()).catch(()=>{});}if(size!==target.size||hash.digest('hex')!==target.digest)throw new ProviderError('PROVIDER_SOURCE_CHANGED');await output.sync();}finally{await output.close();}
+   try{const iterator=input.source[Symbol.asyncIterator]();try{while(true){const next=await abortable(Promise.resolve().then(async ()=>(await iterator.next())),scope.signal!);if(next.done)break;const chunk=next.value;if(!(chunk instanceof Uint8Array)||chunk.byteLength>target.size-size)throw new ProviderError('PROVIDER_SOURCE_CHANGED');for(let offset=0;offset<chunk.byteLength;offset+=65536){await this.check(scope);const part=chunk.subarray(offset,Math.min(chunk.byteLength,offset+65536));await output.writeFile(part);hash.update(part);size+=part.byteLength;}}}finally{void Promise.resolve().then(()=>iterator.return?.()).catch(()=>{});}if(size!==target.size||hash.digest('hex')!==target.digest)throw new ProviderError('PROVIDER_SOURCE_CHANGED');await output.sync();}finally{await output.close();}
    const result=receipt(await this.run({action,reference:input.reference,operationId:input.operationId,file,target,...(action==='replace'?{baseline:(input as ReplaceSource).baseline}:{})},scope));uncertain=true;
    if(result.size!==target.size||result.digest!==target.digest)throw new ProviderError('PROVIDER_CONFLICT','unknown');await this.check(scope);return result;
   }catch(error){throw safeProviderError(error,uncertain);}finally{await rm(file,{force:true});}
  }
- retire(input:{operationId:string;reference:string;signal?:AbortSignal}):Promise<void>{return this.track(this.retireFile(input));}
+ async retire(input:{operationId:string;reference:string;signal?:AbortSignal}):Promise<void>{return (await this.track((this.retireFile(input))));}
  private async retireFile(input:{operationId:string;reference:string;signal?:AbortSignal}){reference(input.reference);operation(input.operationId);try{await this.run({action:'retire',reference:input.reference,operationId:input.operationId},{signal:input.signal,check:()=>{}});}catch(error){throw safeProviderError(error);}}
  async close(){this.shutdown.abort();for(const child of this.children)child.kill('SIGKILL');await Promise.allSettled([...this.pending]);await rm(this.directory,{recursive:true,force:true});this.config={};}
 }
 
 export async function openNetworkStorage(provider:NetworkProvider,config:Record<string,unknown>,maxBytes=maximum):Promise<RemoteStorage>{
  if(provider!=='sftp'&&provider!=='smb')throw new ProviderError('PROVIDER_INVALID_REFERENCE');
- return NetworkStorage.open(provider,config,maxBytes);
+ return (await NetworkStorage.open(provider,config,maxBytes));
 }

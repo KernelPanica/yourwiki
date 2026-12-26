@@ -66,12 +66,12 @@ export class GoogleMetadata{
  async root(root:string,options:ProviderCheck):Promise<GoogleFile>{googleFileId(root);const info=await this.file(root,options);if(info.mimeType!==folder)deny();return info;}
  /** Inventory metadata only; source admission must independently re-read and verify bytes. */
  async listed(raw:Record<string,unknown>,parentId:string,options:ProviderCheck):Promise<GoogleFile>{
-  googleFileId(parentId);const id=googleFileId(raw.id);if(id===parentId||!Array.isArray(raw.parents)||raw.parents.length!==1||raw.parents[0]!==parentId)invalid();return this.inspect(raw,id,options);
+  googleFileId(parentId);const id=googleFileId(raw.id);if(id===parentId||!Array.isArray(raw.parents)||raw.parents.length!==1||raw.parents[0]!==parentId)invalid();return (await this.inspect(raw,id,options));
  }
  /** A folder selected for discovery must remain beneath this configured root. */
  async folder(reference:string,root:string,options:ProviderCheck):Promise<GoogleFile>{
   googleFileId(reference);googleFileId(root);const rootInfo=await this.root(root,options);if(reference===root||reference===rootInfo.id)return rootInfo;if(reference==='root')invalid();
-  const source=await this.file(reference,options);if(source.kind!=='folder')invalid();return this.within(source,rootInfo,options);
+  const source=await this.file(reference,options);if(source.kind!=='folder')invalid();return (await this.within(source,rootInfo,options));
  }
  private async within(source:GoogleFile,rootInfo:GoogleFile,options:ProviderCheck):Promise<GoogleFile>{
   const seen=new Set<string>([source.id]);let cursor=source;
@@ -90,8 +90,8 @@ export class GoogleMetadata{
  }
  async verify(reference:string,root:string,options:ProviderCheck,requireEdit=false):Promise<GoogleFile>{
   googleFileId(reference);googleFileId(root);if(reference==='root')invalid();
-  const [rootInfo,source]=await Promise.all([this.root(root,options),this.file(reference,options,requireEdit)]);
+  const [rootInfo,source]=await Promise.all([(this.root(root,options)),(this.file(reference,options,requireEdit))]);
   if(reference===rootInfo.id||source.kind==='folder')invalid();
-  return this.within(source,rootInfo,options);
+  return (await this.within(source,rootInfo,options));
  }
 }

@@ -15,12 +15,12 @@ import {SecretConfigs} from '../../apps/server/src/providers/secret-config.ts';
 import {FernetCodec} from '../../apps/server/src/providers/fernet.ts';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 async function port(){const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const n=s.address().port;await new Promise(r=>s.close(r));return n;}
-const origin='http://127.0.0.1:'+await port(),directory=await mkdtemp(join(tmpdir(),'wiki-timeline-browser-')),db=openDatabase(':memory:'),store=await BlobStore.open(directory),codec=new FernetCodec(randomBytes(32).toString('base64url')),configs=new SecretConfigs(codec);
-db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','member'),('reader','reader','Reader','!','member');INSERT INTO groups(id,name) VALUES('g','Group');INSERT INTO memberships VALUES('owner','g');");
+const origin='http://127.0.0.1:'+await port(),directory=await mkdtemp(join(tmpdir(),'wiki-timeline-browser-')),db=(await openDatabase(':memory:')),store=await BlobStore.open(directory),codec=new FernetCodec(randomBytes(32).toString('base64url')),configs=new SecretConfigs(codec);
+(await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('owner','owner','Owner','!','member'),('reader','reader','Reader','!','member');INSERT INTO groups(id,name) VALUES('g','Group');INSERT INTO memberships VALUES('owner','g');"));
 const {documentId}=await new DocumentService(db,store).create({userId:'owner',groupId:'g',title:'Timeline.md',format:'md',parentId:null,localOnly:true},(async function*(){yield Buffer.from('# Timeline');})());
-db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(documentId);
-db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run(JSON.stringify({reader:{read:true,write:false,export:false}}),documentId);
-const session=createSession(db,'reader'),app=buildApp({database:db,storage:store,contentSecrets:configs,publicUrl:origin,webRoot:resolve('apps/web/dist'),siteProducts:{fetch:async()=>new Response('{}',{status:503})}});
+(await db.prepare('UPDATE documents SET published_revision=1 WHERE id=?').run(documentId));
+(await db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run(JSON.stringify({reader:{read:true,write:false,export:false}}),documentId));
+const session=(await createSession(db,'reader')),app=(await buildApp({database:db,storage:store,contentSecrets:configs,publicUrl:origin,webRoot:resolve('apps/web/dist'),siteProducts:{fetch:async()=>new Response('{}',{status:503})}}));
 let browser;
 try{
  await app.listen({host:'127.0.0.1',port:Number(new URL(origin).port)});
@@ -33,12 +33,12 @@ try{
  await page.goto(origin+'/documents/'+documentId);
  const info=page.getByRole('button',{name:'File information',exact:true});await info.first().waitFor();await page.evaluate(()=>{window.__operationEditor=document.querySelector('.document-editor');});
  await context.setOffline(true);
- const change=()=>db.prepare('UPDATE documents SET local_revision=local_revision+1 WHERE id=?').run(documentId);
- change();await delay(80);await info.first().click();await page.getByRole('heading',{name:'Activity since opening',exact:true}).waitFor();
+ const change=async ()=>(await db.prepare('UPDATE documents SET local_revision=local_revision+1 WHERE id=?').run(documentId));
+ (await change());await delay(80);await info.first().click();await page.getByRole('heading',{name:'Activity since opening',exact:true}).waitFor();
  await page.getByText('Connection interrupted. Catching up from the last received event…',{exact:true}).waitFor();assert.equal(opens.length,0);
- await delay(50);change();await delay(30);change();
+ await delay(50);(await change());await delay(30);(await change());
  const openResponse=page.waitForResponse(r=>r.url().endsWith('/operations/open')&&r.status()===200);await context.setOffline(false);await openResponse;
- const boundary=opens[0],scope=configs.decrypt(boundary.seed),expected=db.prepare('SELECT id,kind,server_time FROM provider_operation_events WHERE document_id=? AND id>? AND server_time>=? ORDER BY server_time,id').all(documentId,scope.baseline,boundary.since);
+ const boundary=opens[0],scope=configs.decrypt(boundary.seed),expected=(await db.prepare('SELECT id,kind,server_time FROM provider_operation_events WHERE document_id=? AND id>? AND server_time>=? ORDER BY server_time,id').all(documentId,scope.baseline,boundary.since));
  assert.equal(expected.length,4,'Two real document metadata changes must yield delivery and sync records.');
  const rows=page.locator('.provider-operation-timeline [data-operation-cursor]');await page.waitForFunction(count=>document.querySelectorAll('.provider-operation-timeline [data-operation-cursor]').length===count,expected.length);
  assert.deepEqual(await rows.evaluateAll(items=>items.map(item=>item.getAttribute('data-operation-cursor'))),expected.map(item=>String(item.id)));
@@ -48,22 +48,22 @@ try{
  assert.equal(await page.getByRole('log',{name:'Activity since opening',exact:true}).getAttribute('aria-live'),'polite');
  // Exercise explicit-action labels through the same real journal API without submitting a mutation.
  const actionTime=Date.now(),actionStatus={requestId:randomUUID(),documentId,action:'check',state:'done',errorCode:null};
- db.prepare('INSERT INTO provider_operation_events(document_id,kind,server_time,status) VALUES(?,?,?,?)').run(documentId,'action',actionTime,JSON.stringify(actionStatus));
+ (await db.prepare('INSERT INTO provider_operation_events(document_id,kind,server_time,status) VALUES(?,?,?,?)').run(documentId,'action',actionTime,JSON.stringify(actionStatus)));
  await page.getByText('Check external changes · Action completed.',{exact:true}).waitFor();
  assert.equal(await page.getByText('Check external changes · Action completed.',{exact:true}).locator('..').locator('time').getAttribute('datetime'),new Date(actionTime).toISOString());
- db.prepare('INSERT INTO provider_operation_events(document_id,kind,server_time,status) VALUES(?,?,?,?)').run(documentId,'action',Date.now(),'null');
+ (await db.prepare('INSERT INTO provider_operation_events(document_id,kind,server_time,status) VALUES(?,?,?,?)').run(documentId,'action',Date.now(),'null'));
  await page.getByText('Action · No action is queued.',{exact:true}).waitFor();
  // A later disconnect resumes the existing cursor rather than creating a new baseline.
- await context.setOffline(true);await delay(50);change();await context.setOffline(false);
+ await context.setOffline(true);await delay(50);(await change());await context.setOffline(false);
  await page.waitForFunction(()=>document.querySelectorAll('.provider-operation-timeline [data-operation-cursor]').length===8);
  assert.equal(opens.length,1);const ids=await rows.evaluateAll(items=>items.map(item=>item.getAttribute('data-operation-cursor')));assert.equal(new Set(ids).size,ids.length);
- await page.getByRole('button',{name:'Close file information',exact:true}).click();const closed=requests.length;change();await delay(1800);assert.equal(requests.length,closed);
+ await page.getByRole('button',{name:'Close file information',exact:true}).click();const closed=requests.length;(await change());await delay(1800);assert.equal(requests.length,closed);
  await info.first().click();try{await page.getByText('No operation changes since this panel opened.',{exact:true}).waitFor({timeout:5000});}catch(error){console.error({dialog:await page.locator('#file-information').allTextContents(),expanded:(await info.count())?await info.first().getAttribute('aria-expanded'):null,timeline:await page.locator('.provider-operation-timeline').allTextContents(),cutoffs:opens.map(open=>open.since),failures,pageErrors});throw error;}assert.equal(opens.length,2);assert.ok(opens[1].since>opens[0].since);assert.equal(await rows.count(),0);await page.locator('#file-information .office-recovery').waitFor({state:'visible',timeout:5000});await page.getByRole('button',{name:'Recovery copies',exact:true}).click();await page.getByText('No retained recovery copies.',{exact:true}).waitFor();
- await delay(30);change();await page.waitForFunction(()=>document.querySelectorAll('.provider-operation-timeline [data-operation-cursor]').length===2);
+ await delay(30);(await change());await page.waitForFunction(()=>document.querySelectorAll('.provider-operation-timeline [data-operation-cursor]').length===2);
  const reopenedIds=await rows.evaluateAll(items=>items.map(item=>item.getAttribute('data-operation-cursor')));assert.ok(reopenedIds.every(id=>!ids.includes(id)));
- db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run('{}',documentId);
+ (await db.prepare('UPDATE resources SET user_policies=? WHERE id=?').run('{}',documentId));
  await page.waitForFunction(()=>document.querySelectorAll('.provider-operation-timeline [data-operation-cursor]').length===0);
  assert.equal(mutations.length,0,'Timeline reconnection must not submit or replay delivery/sync mutations.');assert.equal(await page.evaluate(()=>window.__operationEditor===document.querySelector('.document-editor')&&window.__operationEditor.isConnected),true);assert.deepEqual(pageErrors,[]);
  console.log('Real Wiki browser + API journal: offline-first panel open, two durable changes, ordered original times/human labels, cursor reconnect without duplicates, close/reopen reset, ACL clearing, no mutation replay passed');
  await context.close();
-}finally{await browser?.close();await app.close();codec.close();db.close();await rm(directory,{recursive:true,force:true});}
+}finally{await browser?.close();await app.close();codec.close();(await db.close());await rm(directory,{recursive:true,force:true});}

@@ -23,34 +23,34 @@ export class LinkedDocuments{
   this.access=new AccessService(db);
   this.originals=new GoogleOriginals(db);
  }
- metadata(userId:string|null,id:string|null,memberOnly=false):LinkedDocument{
+ async metadata(userId:string|null,id:string|null,memberOnly=false):Promise<LinkedDocument>{
   if(!userId||!id||!validId(id))return hidden();
-  return readTransaction(this.db,()=>{
+  return (await readTransaction(this.db,async ()=>{
    // Keep the privilege check in the same snapshot as ACL evaluation. A concurrent
    // promotion cannot give an opaque token administrator rights without MFA.
-   if(memberOnly&&!this.db.prepare("SELECT 1 FROM users WHERE id=? AND admin_role='member'").get(userId))return hidden();
-   if(!this.access.allowsMetadata(userId,id))return hidden();
-   const document=this.db.prepare(`SELECT d.title,r.trashed,EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AS deleted
-    FROM documents d JOIN resources r ON r.id=d.id WHERE d.id=? AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)`).get(id) as {title:string;trashed:number;deleted:number}|undefined;
+   if(memberOnly&&!(await this.db.prepare("SELECT 1 FROM users WHERE id=? AND admin_role='member'").get(userId)))return hidden();
+   if(!(await this.access.allowsMetadata(userId,id)))return hidden();
+   const document=(await this.db.prepare(`SELECT d.title,r.trashed,EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AS deleted
+    FROM documents d JOIN resources r ON r.id=d.id WHERE d.id=? AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)`).get(id)) as {title:string;trashed:number;deleted:number}|undefined;
    if(!document)return hidden();
    // Trashing a containing folder also hides its documents from ordinary reads.
-   const ancestor=this.db.prepare(`WITH RECURSIVE chain(id,parent_id,trashed) AS (
+   const ancestor=(await this.db.prepare(`WITH RECURSIVE chain(id,parent_id,trashed) AS (
     SELECT id,parent_id,trashed FROM resources WHERE id=?
     UNION ALL SELECT r.id,r.parent_id,r.trashed FROM resources r JOIN chain c ON r.id=c.parent_id)
-    SELECT MAX(trashed) AS trashed FROM chain`).get(id) as {trashed:number};
+    SELECT MAX(trashed) AS trashed FROM chain`).get(id)) as {trashed:number};
    const state=document.deleted?'deleted':ancestor.trashed?'trashed':'available';
-   const source=this.db.prepare(`SELECT c.provider,c.label FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE b.document_id=?`).get(id) as {provider:string;label:string}|undefined;
+   const source=(await this.db.prepare(`SELECT c.provider,c.label FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE b.document_id=?`).get(id)) as {provider:string;label:string}|undefined;
    let original:LinkedDocument['original']={available:false,reason:'source_access_not_verified'};
    if(state==='available'&&source?.provider==='google'){
-    const described=this.originals.describe(userId,id);
+    const described=(await this.originals.describe(userId,id));
     original=described.available?{available:true,url:described.url}:{available:false,reason:described.reason};
    }
    return {id,url:this.origin+'/documents/'+encodeURIComponent(id),title:state==='deleted'?null:document.title,state,
-    access:state==='available'?(this.access.allows(userId,id,'write')?'write':'read'):'none',
+    access:state==='available'?((await this.access.allows(userId,id,'write'))?'write':'read'):'none',
     source:state==='deleted'?null:source?{type:source.provider,name:source.label}:{type:'local',name:'YourWiki'},original,canRequestAccess:false};
-  });
+  }));
  }
- resolve(userId:string|null,value:string,memberOnly=false):LinkedDocument{
+ async resolve(userId:string|null,value:string,memberOnly=false):Promise<LinkedDocument>{
   let url:URL;
   try{url=new URL(value);}catch{return hidden();}
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return hidden();
@@ -59,7 +59,7 @@ export class LinkedDocuments{
    if(!match)return hidden();
    let id:string;
    try{id=decodeURIComponent(match[1]);}catch{return hidden();}
-   return this.metadata(userId,id,memberOnly);
+   return (await this.metadata(userId,id,memberOnly));
   }
   let reference:string|undefined;
   if(url.protocol==='https:'&&['docs.google.com','drive.google.com'].includes(url.hostname)&&!url.port){
@@ -68,9 +68,9 @@ export class LinkedDocuments{
    if(reference&&!/^[A-Za-z0-9_-]{1,255}$/.test(reference))return hidden();
   }
   // Match stored source identities only. An arbitrary URL is never fetched.
-  const rows=(reference?this.db.prepare(`SELECT b.document_id FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE c.provider='google' AND b.reference=? ORDER BY b.document_id LIMIT 1000`).all(reference):
-   this.db.prepare(`SELECT document_id FROM provider_source_bindings WHERE reference=? ORDER BY document_id LIMIT 1000`).all(url.href)) as {document_id:string}[];
-  for(const row of rows){const metadata=this.metadata(userId,row.document_id,memberOnly);if(metadata.state!=='unavailable')return metadata;}
+  const rows=(reference?(await this.db.prepare(`SELECT b.document_id FROM provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE c.provider='google' AND b.reference=? ORDER BY b.document_id LIMIT 1000`).all(reference)):
+   (await this.db.prepare(`SELECT document_id FROM provider_source_bindings WHERE reference=? ORDER BY document_id LIMIT 1000`).all(url.href))) as {document_id:string}[];
+  for(const row of rows){const metadata=(await this.metadata(userId,row.document_id,memberOnly));if(metadata.state!=='unavailable')return metadata;}
   return hidden();
  }
 }

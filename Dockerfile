@@ -79,17 +79,20 @@ COPY tools/cache-redis ./tools/cache-redis
 RUN node tools/install-appearance.mjs --scope server --palette "$YWS_PALETTE" --color-mode "$YWS_COLOR_MODE"
 RUN node tools/install-cache.mjs --type "$YWS_CACHE_TYPE"
 RUN node tools/install-sessions.mjs --type "$YWS_SESSION_TYPE"
-RUN npm --prefix apps/server run typecheck \
-    && npm prune --prefix apps/server --omit=dev \
+# Check only the sources copied into this image; CI retains the complete product/tools check.
+RUN node -e "const fs=require('node:fs');const path='apps/server/tsconfig.json';const config=JSON.parse(fs.readFileSync(path,'utf8'));config.include=['src/**/*.ts'];config.exclude=['src/**/*.test.ts'];fs.writeFileSync(path,JSON.stringify(config))"
+RUN cd apps/server && ./node_modules/.bin/tsc --noEmit \
+    && npm prune --omit=dev \
     && npm cache clean --force
 
 RUN if [ "$YWS_CACHE_TYPE" = redis ] || [ "$YWS_SESSION_TYPE" = redis ]; then npm ci --prefix tools/cache-redis --omit=dev --ignore-scripts && cp -a tools/cache-redis/node_modules/* apps/server/node_modules/; fi \
     && node tools/install-cache.mjs --type "$YWS_CACHE_TYPE"
 
-COPY tools/install-storage.mjs tools/specialize-google.mjs tools/google-api-driver.ts ./tools/
+COPY tools/install-storage.mjs tools/specialize-google.mjs tools/google-api-driver.ts tools/select-postgres.mjs ./tools/
 COPY apps/web/storage-profile.mjs ./apps/web/storage-profile.mjs
 RUN node tools/install-storage.mjs apps/server/src /app/staged-storage-src "$YOURWIKI_STORAGE_PROVIDERS" "$YOURWIKI_DRIVE_TRANSPORT" \
-    && if [ "$YWS_DATABASE_TYPE" = integrated ]; then rm -rf /app/staged-storage-src/postgres; else rm -f /app/staged-storage-src/postgres/product-schema.generate.ts /app/staged-storage-src/postgres/*.test.ts; if [ "$YOURWIKI_DRIVE_TRANSPORT" = api ]; then rm -rf apps/server/node_modules/better-sqlite3; fi; fi \
+    && node tools/select-postgres.mjs /app/staged-storage-src "$YWS_DATABASE_TYPE" \
+    && if [ "$YWS_DATABASE_TYPE" = integrated ]; then rm -rf apps/server/node_modules/@yourworkspace/postgres apps/server/node_modules/pg; else rm -f /app/staged-storage-src/postgres/product-schema.generate.ts /app/staged-storage-src/postgres/*.test.ts; if [ "$YOURWIKI_DRIVE_TRANSPORT" = api ]; then rm -rf apps/server/node_modules/better-sqlite3; fi; fi \
     && node -e "require('fs').writeFileSync('/app/installation-database.json',JSON.stringify({type:process.argv[1]}))" "$YWS_DATABASE_TYPE"
 
 FROM node:24-bookworm-slim AS diagrams

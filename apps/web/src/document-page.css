@@ -45,7 +45,21 @@
   font: inherit;
   font-size: 13px;
 }
-.document-header-actions button[aria-expanded=true] { background: var(--surface-inset); }
+:root .document-header-actions button {
+  min-width: 36px;
+  min-height: 36px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+:root .document-header-actions button:is(:hover,[aria-expanded=true]) {
+  background: var(--yw-quiet,var(--surface-inset));
+  color: var(--yw-ink,var(--text));
+}
+@media (max-width: 1120px) {
+  .document-header-actions button > span:not(.ui-icon) { display: none; }
+}
 .document-breadcrumbs ol {
   display: flex;
   align-items: center;
@@ -71,7 +85,7 @@
   .document-masthead-row { gap: 4px; }
   .document-masthead:has(.document-rename-form) .document-header-actions { display: none; }
   .document-masthead:has(.document-rename-form) .document-masthead-row { grid-template-columns: minmax(0, 1fr); }
-  .document-masthead .document-header-actions span { display: none; }
+  .document-masthead .document-header-actions span:not(.ui-icon) { display: none; }
   :root .document-header-actions button { min-width: 38px; min-height: 38px; padding: 0; }
   :root .document-masthead .document-title-heading h1 { font-size: 16px; }
 }

@@ -6,7 +6,6 @@ import {registerLinkedDocuments} from './integrations/routes.ts';
 import {SiteProducts,type SiteProductsOptions} from './site-products.ts';
 import {registerYourspaceLogin} from './auth/yourspace-login.ts';
 import type {YourspaceLoginOptions} from './auth/yourspace-oidc.ts';
-import {registerPlugins} from './plugins/routes.ts';
 import {registerGoogleWatch} from './providers/google-watch.ts';
 import {registerStorageRoutes} from './providers/storage-routes.ts';
 import {registerBackupRoutes} from './backups/routes.ts';
@@ -78,7 +77,7 @@ export interface AppOptions {
   readiness?: () => Promise<boolean>;
 }
 
-export function buildApp(options: AppOptions = {}) {
+export async function buildApp(options: AppOptions = {}) {
   if(options.googleConnect&&(!options.database||!options.googleConnect.belongsToDatabase(options.database,options.publicUrl??'http://localhost:3100')))throw new Error('Google connect requires matching database and public origin');
   if(options.providerConnections&&(!options.database||!options.providerConnections.belongsToDatabase(options.database)))throw new Error('Provider connections require a matching workspace database');
   if(options.googleDiscovery&&(!options.database||!options.googleDiscovery.belongsToDatabase(options.database)))throw new Error('Discovery requires a matching workspace database');
@@ -101,8 +100,7 @@ export function buildApp(options: AppOptions = {}) {
     reply.header('x-content-type-options', 'nosniff');
   });
   if(options.database&&options.workspacePath)registerMaintenance(app,options.database,options.workspacePath,options.publicUrl??'http://localhost:3100');
-  const keyOwnerStatus=options.yourspaceLogin?registerYourspaceLogin(app,options.database!,options.contentSecrets!,new URL(options.publicUrl??'http://localhost:3100').origin,options.yourspaceLogin):undefined;
-  if(options.database){registerPlugins(app,options.database,options.contentSecrets,options.publicUrl??'http://localhost:3100');}
+  const keyOwnerStatus=options.yourspaceLogin?(await registerYourspaceLogin(app,options.database!,options.contentSecrets!,new URL(options.publicUrl??'http://localhost:3100').origin,options.yourspaceLogin)):undefined;
   app.setNotFoundHandler((request, reply) => {
     reply.code(404).send(errorEnvelope('NOT_FOUND', request.id));
   });
@@ -120,7 +118,7 @@ export function buildApp(options: AppOptions = {}) {
     }
     return reply.code(500).send(errorEnvelope('INTERNAL_ERROR', request.id));
   });
-  if(options.database&&options.storage&&options.contentSecrets&&options.providerConnections){registerStorageRoutes(app,options.database,options.storage,options.contentSecrets,options.publicUrl??'http://localhost:3100');if(options.workspacePath)registerBackupRoutes(app,options.database,options.contentSecrets,options.workspacePath,options.publicUrl??'http://localhost:3100');}
+  if(options.database&&options.storage&&options.contentSecrets&&options.providerConnections){registerStorageRoutes(app,options.database,options.storage,options.contentSecrets,options.publicUrl??'http://localhost:3100');if(options.workspacePath)(await registerBackupRoutes(app,options.database,options.contentSecrets,options.workspacePath,options.publicUrl??'http://localhost:3100'));}
   if(options.database&&options.providerConnections)registerProviderConnections(app,options.database,options.providerConnections);
   if(options.database&&options.googleConnect)registerGoogleConnect(app,options.database,options.googleConnect,options.publicUrl??'http://localhost:3100');
   if (options.database) registerAuth(app, options.database, options.publicUrl ?? 'http://localhost:3100', {providerStorage:!!(options.contentSecrets&&options.providerConnections&&options.storage),providerBackups:!!(options.contentSecrets&&options.providerConnections&&options.storage&&options.workspacePath),googleConnect:!!options.googleConnect,googleDiscovery:!!options.googleDiscovery,googleImport:!!options.googleImports,googleTrash:!!options.googleTrash,googleIdentity:!!options.googleIdentities,googleLifecycle:!!options.googleLifecycle,...(options.yourspaceLogin&&options.yourspaceLogin.mode!=='oidc'?{yourspace:options.yourspaceLogin.issuer}:{})});
@@ -129,7 +127,7 @@ export function buildApp(options: AppOptions = {}) {
   if(options.database&&options.storage)registerContentParity(app,options.database,options.storage,options.publicUrl??'http://localhost:3100',{secrets:options.contentSecrets,drawioRoot:options.drawioRoot});
   if(options.database)registerGoogleWatch(app,options.database);
   if(options.database)registerPresence(app,options.database,options.publicUrl??'http://localhost:3100');
-  if (options.database) registerAdministration(app,options.database,options.publicUrl??'http://localhost:3100',{fileDashboard:!!options.storage,googleTrash:options.googleTrash});
+  if (options.database) (await registerAdministration(app,options.database,options.publicUrl??'http://localhost:3100',{fileDashboard:!!options.storage,googleTrash:options.googleTrash}));
   if (options.database) registerHistorySettings(app,options.database,options.publicUrl??'http://localhost:3100');
   if (options.database) registerChanges(app, options.database, options.publicUrl ?? 'http://localhost:3100', options.changesPollMs);
   if(options.database)registerLinkedDocuments(app,options.database,options.publicUrl??'http://localhost:3100',options.yourspaceLogin);
@@ -151,11 +149,11 @@ export function buildApp(options: AppOptions = {}) {
   registerOfficeFonts(app,options.publicUrl??'http://localhost:3100',options.officeFontsRoot);
   const products=new SiteProducts(options.siteProductsOrigin??options.yourspaceLogin?.issuer??process.env.YOURWIKI_YOURSPACE_ISSUER??'https://space.ageofsilence.net',options.publicUrl??'http://localhost:3100',{...options.siteProducts,standalone:options.yourspaceLogin?.mode==='oidc'});
   app.get('/api/products',async(_request,reply)=>reply.header('cache-control','no-store').send({products:await products.get()}));
-  app.addHook('onClose',()=>products.close());
+  app.addHook('onClose',async ()=>(await products.close()));
   if (options.webRoot) registerWeb(app, options.webRoot, options.office?.publicUrl,products);
   if(options.database)app.get('/api/session/heartbeat',async(request,reply)=>{
     reply.header('cache-control','no-store');
-    const session=authenticateSession(options.database!,sessionCookie(request));
+    const session=(await authenticateSession(options.database!,sessionCookie(request)));
     if(session)return {state:'ok',sessionId:sessionHeartbeatId(session.tokenHash)};
     return reply.code(401).send({code:'SESSION_REQUIRED',requestId:request.id});
   });

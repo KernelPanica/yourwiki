@@ -1,3 +1,4 @@
+import { http } from '../http.ts';
 import {aiDiagnosticMessage} from './AIProviderList.tsx';
 import {useEffect,useRef,useState} from 'react';
 import {api,ApiError,assetUrl} from '../api.ts';
@@ -36,7 +37,7 @@ export function Reviews(props:Props){
   if(view.manifest.kind==='table'){
    // The prepared HTML already contains sheet names; never load an Office source just for this form.
    const artifact=view.manifest.artifacts.find(a=>a.name===view.manifest.primary&&a.mimeType.startsWith('text/html'));
-   if(artifact&&artifact.size<=1024*1024){const generation=sessionSnapshot().generation,response=await fetch(assetUrl(view,artifact.name),{credentials:'same-origin',cache:'force-cache'});if(!sessionIsCurrent(generation))throw new ApiError('SESSION_REQUIRED');if(response.ok){const html=await response.text();if(!sessionIsCurrent(generation))throw new ApiError('SESSION_REQUIRED');if(html.length<=1024*1024){const parsed=new DOMParser().parseFromString(html,'text/html');value.sheets=[...new Set(Array.from(parsed.querySelectorAll('a[href^="#table"],table caption')).map(a=>a.textContent?.trim()??'').filter(Boolean))].slice(0,500);}}}
+   if(artifact&&artifact.size<=1024*1024){const generation=sessionSnapshot().generation,response=await http.request(assetUrl(view,artifact.name),{credentials:'same-origin',cache:'force-cache'});if(!sessionIsCurrent(generation))throw new ApiError('SESSION_REQUIRED');if(response.ok){const html=await response.text();if(!sessionIsCurrent(generation))throw new ApiError('SESSION_REQUIRED');if(html.length<=1024*1024){const parsed=new DOMParser().parseFromString(html,'text/html');value.sheets=[...new Set(Array.from(parsed.querySelectorAll('a[href^="#table"],table caption')).map(a=>a.textContent?.trim()??'').filter(Boolean))].slice(0,500);}}}
   }
   const slides=view.presentation as {slides?:unknown[]}|null;if(Array.isArray(slides?.slides))value.slides=slides.slides.length;return value;
  }

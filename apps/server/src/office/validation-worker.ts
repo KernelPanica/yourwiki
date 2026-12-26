@@ -33,10 +33,10 @@ export class OfficeValidationWorker {
    catch{throw new OfficeError('OFFICE_VALIDATOR_UNAVAILABLE');}
    const token=randomUUID(),started=Date.now();let claimed=false;
    while(!claimed){
-    signal.throwIfAborted();claimed=transaction(this.db,()=>{
-     const now=Date.now();if(this.db.prepare("SELECT 1 FROM worker_slots WHERE name='office-validation' AND lease_until>?").get(now))return false;
-     this.db.prepare("INSERT INTO worker_slots(name,token,lease_until) VALUES('office-validation',?,?) ON CONFLICT(name) DO UPDATE SET token=excluded.token,lease_until=excluded.lease_until").run(token,now+30000);return true;
-    });
+    signal.throwIfAborted();claimed=(await transaction(this.db,async ()=>{
+     const now=Date.now();if((await this.db.prepare("SELECT 1 FROM worker_slots WHERE name='office-validation' AND lease_until>?").get(now)))return false;
+     (await this.db.prepare("INSERT INTO worker_slots(name,token,lease_until) VALUES('office-validation',?,?) ON CONFLICT(name) DO UPDATE SET token=excluded.token,lease_until=excluded.lease_until").run(token,now+30000));return true;
+    }));
     if(!claimed){if(Date.now()-started>=this.options.queueTimeoutMs)throw new OfficeError('OFFICE_VALIDATOR_BUSY');await delay(Math.min(10,this.options.queueTimeoutMs),undefined,{signal});}
    }
    try{
@@ -52,21 +52,21 @@ export class OfficeValidationWorker {
     const child=spawn('/usr/bin/nice',args,{env:{PATH:'/usr/bin:/bin'},stdio:['ignore','pipe','pipe'],detached:true});let output='',errors='',timedOut=false,lost=false,excess=false;
     const kill=()=>{if(child.pid){try{process.kill(-child.pid,'SIGKILL');}catch{child.kill('SIGKILL');}}};
     if(!target)child.stdout.on('data',chunk=>{if(output.length+chunk.length>512){excess=true;kill();}else output+=chunk.toString();});child.stderr.on('data',chunk=>{if(errors.length<4096)errors+=chunk.toString().slice(0,4096-errors.length);});
-    const writing=target?target.put(child.stdout,{maxBytes:outputLimit,signal}).then(value=>({value,error:null}),error=>{kill();return {value:undefined,error};}):Promise.resolve({value:undefined,error:null});
+    const writing=target?target.put(child.stdout,{maxBytes:outputLimit,signal}).then(value=>({value,error:null}),error=>{kill();return {value:undefined,error};}):(await Promise.resolve({value:undefined,error:null}));
     const exit=new Promise<{code:number|null;signal:NodeJS.Signals|null}>((resolve,reject)=>{child.once('error',reject);child.once('close',(code,signal)=>resolve({code,signal}));});
-    const owns=()=>!!this.db.prepare("SELECT 1 FROM worker_slots WHERE name='office-validation' AND token=? AND lease_until>?").get(token,Date.now());
-    const heartbeat=setInterval(()=>{try{if(this.db.prepare("UPDATE worker_slots SET lease_until=? WHERE name='office-validation' AND token=? AND lease_until>?").run(Date.now()+30000,token,Date.now()).changes!==1){lost=true;kill();}}catch{lost=true;kill();}},10000);
+    const owns=async ()=>!!(await this.db.prepare("SELECT 1 FROM worker_slots WHERE name='office-validation' AND token=? AND lease_until>?").get(token,Date.now()));
+    const heartbeat=setInterval(async ()=>{try{if((await this.db.prepare("UPDATE worker_slots SET lease_until=? WHERE name='office-validation' AND token=? AND lease_until>?").run(Date.now()+30000,token,Date.now())).changes!==1){lost=true;kill();}}catch{lost=true;kill();}},10000);
     const deadline=setTimeout(()=>{timedOut=true;kill();},this.options.timeoutMs);signal.addEventListener('abort',kill,{once:true});if(signal.aborted)kill();
     try{
      let ended;try{ended=await exit;}catch{await writing;throw new OfficeError('OFFICE_VALIDATOR_UNAVAILABLE');}const prepared=await writing;
-     signal.throwIfAborted();if(timedOut)throw new OfficeError('OFFICE_VALIDATION_TIMEOUT');if(lost||!owns())throw new OfficeError('OFFICE_VALIDATOR_LEASE_LOST');
+     signal.throwIfAborted();if(timedOut)throw new OfficeError('OFFICE_VALIDATION_TIMEOUT');if(lost||!(await owns()))throw new OfficeError('OFFICE_VALIDATOR_LEASE_LOST');
      if(prepared.error instanceof BlobTooLargeError)throw new OfficeError('OFFICE_FILE_BUDGET');
      if(ended.code===0&&!prepared.error&&(target?!!prepared.value:output==='OK\n'&&!excess))return prepared.value;
      const known=['INVALID_OFFICE_FILE','OFFICE_FILE_BUDGET','OFFICE_VALIDATION_TIMEOUT'];if(known.includes(errors))throw new OfficeError(errors);
      if(ended.signal==='SIGXCPU'||/heap out of memory|Allocation failed/i.test(errors))throw new OfficeError('OFFICE_FILE_BUDGET');
      throw new OfficeError('OFFICE_VALIDATOR_FAILED');
     }finally{clearInterval(heartbeat);clearTimeout(deadline);signal.removeEventListener('abort',kill);if(child.exitCode===null&&child.signalCode===null)kill();}
-   }finally{this.db.prepare("DELETE FROM worker_slots WHERE name='office-validation' AND token=?").run(token);}
+   }finally{(await this.db.prepare("DELETE FROM worker_slots WHERE name='office-validation' AND token=?").run(token));}
   }finally{this.pending--;}
  }
 }

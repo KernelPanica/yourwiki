@@ -11,14 +11,14 @@ async function* bytes(value:string){yield Buffer.from(value);}
 const quota=(error:unknown)=>error instanceof UploadError&&error.code==='UPLOAD_QUOTA_EXCEEDED';
 
 test('resumable uploads charge accepted bytes without letting one owner monopolize pending capacity',async t=>{
-  const root=await mkdtemp(join(tmpdir(),'wiki-upload-quota-')),db=openDatabase(':memory:'),store=await BlobStore.open(root);
-  t.after(async()=>{db.close();await rm(root,{recursive:true,force:true});});
-  db.exec("INSERT INTO users(id,username,display_name,password_hash) VALUES('attacker','attacker','Attacker','!'),('other','other','Other','!'),('third','third','Third','!');INSERT INTO groups(id,name) VALUES('g','Group');INSERT INTO memberships VALUES('attacker','g'),('other','g'),('third','g')");
+  const root=await mkdtemp(join(tmpdir(),'wiki-upload-quota-')),db=(await openDatabase(':memory:')),store=await BlobStore.open(root);
+  t.after(async()=>{(await db.close());await rm(root,{recursive:true,force:true});});
+  (await db.exec("INSERT INTO users(id,username,display_name,password_hash) VALUES('attacker','attacker','Attacker','!'),('other','other','Other','!'),('third','third','Third','!');INSERT INTO groups(id,name) VALUES('g','Group');INSERT INTO memberships VALUES('attacker','g'),('other','g'),('third','g')"));
   const uploads=new ResumableUploads(db,store,{maxFileBytes:8,maxPendingBytes:16,maxOwnerPendingBytes:8,chunkBytes:4});
-  const create=(user:string,title:string)=>uploads.create(user,{mode:'create',size:8,title,format:'md',parentId:null,groupId:'g'});
-  const first=create('attacker','First'),second=create('attacker','Second'),other=create('other','Other'),third=create('third','Third');
+  const create=async (user:string,title:string)=>(await uploads.create(user,{mode:'create',size:8,title,format:'md',parentId:null,groupId:'g'}));
+  const first=(await create('attacker','First')),second=(await create('attacker','Second')),other=(await create('other','Other')),third=(await create('third','Third'));
 
-  assert.deepEqual(db.prepare('SELECT COALESCE(SUM(offset),0) AS bytes,COUNT(*) AS records FROM uploads').get(),{bytes:0,records:4});
+  assert.deepEqual((await db.prepare('SELECT COALESCE(SUM(offset),0) AS bytes,COUNT(*) AS records FROM uploads').get()),{bytes:0,records:4});
   await uploads.append('attacker',first.id,0,bytes('aaaa'));
   await uploads.append('attacker',first.id,4,bytes('bbbb'));
   await assert.rejects(uploads.append('attacker',second.id,0,bytes('cccc')),quota);
@@ -28,7 +28,7 @@ test('resumable uploads charge accepted bytes without letting one owner monopoli
 
   const completed=await uploads.finish('attacker',first.id);
   assert.equal(completed.revision,1);
-  assert.equal(uploads.status('attacker',first.id).state,'completed');
+  assert.equal((await uploads.status('attacker',first.id)).state,'completed');
   await uploads.cleanupExpired();
   assert.equal((await uploads.append('third',third.id,0,bytes('gggg'))).offset,4);
 });

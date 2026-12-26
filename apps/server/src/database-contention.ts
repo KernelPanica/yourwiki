@@ -11,8 +11,7 @@ export class DatabaseBusyError extends Error{
 }
 
 /** Only for read-only work or database transactions whose failed attempts fully roll back.
- * An async callback must perform its database transaction before its first await.
- * The shared connection's timeout is restored before awaiting any callback result or retry.
+ * Await the full attempt before restoring its connection timeout or retrying.
  */
 export async function withDatabaseRetry<T>(db:Database,operation:()=>T|Promise<T>,options:{budgetMs?:number;attemptTimeoutMs?:number;retryDelayMs?:number}={}):Promise<T>{
  const {budgetMs=1000,attemptTimeoutMs=10,retryDelayMs=25}=options;
@@ -21,9 +20,9 @@ export async function withDatabaseRetry<T>(db:Database,operation:()=>T|Promise<T
  for(;;){
   try{
    let result:T|Promise<T>;
-   const previous=db.pragma('busy_timeout',{simple:true}) as number;
-   try{db.pragma('busy_timeout='+Math.min(attemptTimeoutMs,Math.max(0,Math.floor(deadline-performance.now()))));result=operation();}
-   finally{db.pragma('busy_timeout='+previous);}
+   const previous=(await db.pragma('busy_timeout',{simple:true})) as number;
+   try{(await db.pragma('busy_timeout='+Math.min(attemptTimeoutMs,Math.max(0,Math.floor(deadline-performance.now())))));result=await operation();}
+   finally{(await db.pragma('busy_timeout='+previous));}
    return await result;
   }catch(error){
    if(!isDatabaseContention(error))throw error;

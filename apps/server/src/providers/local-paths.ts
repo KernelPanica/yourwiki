@@ -19,5 +19,5 @@ export class LocalPaths {
  async release(handle:FileHandle){if(handle===this.root)return;if(this.handles.delete(handle))try{await handle.close();}catch(error){throw safeProviderError(error);}}
  async parent(reference:string){const parts=localReference(reference);let parent=this.root;if(this.closed)throw new ProviderError('PROVIDER_CANCELLED');try{for(const part of parts.slice(0,-1)){const next=await this.own(`/proc/self/fd/${parent.fd}/${part}`,directoryFlags);await this.release(parent);parent=next;}return {handle:parent,name:parts.at(-1)!,path:`/proc/self/fd/${parent.fd}`};}catch(error){await this.release(parent);throw error;}}
  assertOpen(){if(this.mountRoot)assertRcloneMounted(this.mountRoot,this.mountId);if(this.closed)throw new ProviderError('PROVIDER_CANCELLED');}
- async close(){this.closed=true;const handles=[...this.handles];this.handles.clear();try{await Promise.all(handles.map(h=>h.close()));}catch(error){throw safeProviderError(error);}}
+ async close(){this.closed=true;const handles=[...this.handles];this.handles.clear();try{await (async()=>{const out=[];for(const value of handles)out.push(await (async h=>(await h.close()))(value));return out;})();}catch(error){throw safeProviderError(error);}}
 }

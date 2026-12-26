@@ -25,6 +25,11 @@ function lock(dir:string,name:string,mode:'read'|'intent'|'exclusive') {
     throw error;
   }
 }
+/** Nonblocking per-operation claim. It holds no business data and the OS releases it on exit. */
+export function tryClaimLocalOperation(directory:string):(()=>void)|null {
+ try{return lock(directory,'direct-operation.sqlite','exclusive');}
+ catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT'||!existsSync(directory))return null;throw error;}
+}
 function backupActive(dir:string) {
   const release=lock(dir,'intent.sqlite','read');
   if(!release)return true;
@@ -42,7 +47,7 @@ export function setManualMaintenance(workspace:string,enabled:boolean) {
   if(enabled)closeSync(openSync(marker,'a',0o600));
   else rmSync(marker,{force:true});
 }
-export function tryEnterWorkspace(workspace:string):(()=>void)|null {
+export function tryEnterWorkspace(workspace:string):(()=>void|Promise<unknown>)|null {
   const dir=directory(workspace);
   if(existsSync(join(dir,'manual')))return null;
   const release=lock(dir,'operations.sqlite','read');
@@ -55,7 +60,7 @@ export function tryEnterWorkspace(workspace:string):(()=>void)|null {
 }
 // Allow the admin recovery UI to initialize in manual mode, but never mutate
 // the workspace as part of web startup during an automatic snapshot.
-export async function enterWorkspaceStartup(workspace:string):Promise<()=>void> {
+export async function enterWorkspaceStartup(workspace:string):Promise<()=>void|Promise<unknown>> {
   const dir=directory(workspace);
   for(;;){
     const release=lock(dir,'operations.sqlite','read');
@@ -68,7 +73,7 @@ export async function enterWorkspaceStartup(workspace:string):Promise<()=>void> 
 }
 export async function withBackupPause<T>(workspace:string,work:()=>Promise<T>,timeoutMs=30_000):Promise<T> {
   const key=resolve(workspace),parent=held.getStore();
-  if(parent?.active&&parent.workspace===key)return work();
+  if(parent?.active&&parent.workspace===key)return (await work());
   const dir=directory(key);
   const finish=lock(dir,'intent.sqlite','exclusive');
   if(!finish)throw Error('MAINTENANCE_BUSY');

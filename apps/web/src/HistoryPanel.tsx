@@ -1,4 +1,4 @@
-import {mountDialog} from './sdk/interactions';
+import {mountDialog} from '@yourworkspace/client/interactions';
 import {stylePreviewScrollbars} from './preview-scrollbars.ts';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {HistoryBrowser,historicalAssetUrl,type HistoricalView,type HistorySnapshot} from './history-browser.ts';

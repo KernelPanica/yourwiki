@@ -30,7 +30,7 @@ test('PG preview publication fences stale revisions and leases and restores orig
       INSERT INTO groups(id,name) VALUES('preview-group','Preview');
       INSERT INTO resources(id,kind,owner_id,group_id) VALUES('preview-doc','document','preview-owner','preview-group');
       INSERT INTO documents(id,title,format,created_at) VALUES('preview-doc','Fixture','md',100)`);
-    const put = (value: string) => store.put((async function*(){yield Buffer.from(value)})(), {maxBytes:100});
+    const put = async (value: string) => (await store.put((async function*(){yield Buffer.from(value)})(), {maxBytes:100}));
     const source = await put(bytes);
     const converted = await convert(store,source,'md',new AbortController().signal,{nativeMarkdown:true});
     const stage = async (base: number, rollback = false) => {
@@ -75,7 +75,10 @@ test('PG preview publication fences stale revisions and leases and restores orig
     assert.equal(await worker.runOnce(),'published');
     await assert.rejects(repo.saveLocalSource('preview-reader',documentId,1,source),fault('ACCESS_DENIED'));
     const edited=await put('# Edited by the owner');
-    const saves=await Promise.allSettled([repo.saveLocalSource(input.userId,documentId,1,edited),repo.saveLocalSource(input.userId,documentId,1,edited)]);
+    const saves=await Promise.allSettled([
+      repo.saveLocalSource(input.userId,documentId,1,edited),
+      repo.saveLocalSource(input.userId,documentId,1,edited),
+    ]);
     assert.equal(saves.filter(r=>r.status==='fulfilled').length,1);
     assert.ok(saves.some(r=>r.status==='rejected'&&r.reason.code==='CONFLICT'));
     assert.equal(await worker.runOnce(),'published');
@@ -94,8 +97,8 @@ test('PG preview publication fences stale revisions and leases and restores orig
   const actual = JSON.parse(await read(worked.rows[0].manifest_digest));
   assert.match(await read(actual.artifacts[0].digest),/Edited by the owner/);
   const repo=new PostgresDocumentMetadata(pool), sessions=new PostgresSessions(pool,sessionStore);
-  const app=Fastify();t.after(()=>app.close());
-  registerDocumentDownload(app,store,req=>sessions.authenticate(sessionCookie(req)),(user,id)=>repo.publishedSource(user,id));
+  const app=(await Fastify());t.after(async ()=>(await app.close()));
+  registerDocumentDownload(app,store,async req=>(await sessions.authenticate(sessionCookie(req))),async (user,id)=>(await repo.publishedSource(user,id)));
   const {rows:[doc]}=await pool.query("SELECT id FROM documents WHERE title='Worker document'");
   const url='/api/documents/'+doc.id+'/content';
   const reader=await sessions.create('preview-reader');

@@ -1,3 +1,4 @@
+import {consumeDocumentIntent} from './document-actions.ts';
 import {Button} from '@yourworkspace/ui';
 import '@yourworkspace/tokens/styles.css';
 import '@yourworkspace/ui/styles.css';
@@ -18,6 +19,7 @@ export default function DocumentTitle({documentId,title,canRename,csrf,ru,onRena
  useEffect(()=>()=>request.current?.abort(),[]);
  useEffect(()=>{if(editing){input.current?.focus();input.current?.select();}},[editing]);
  useEffect(()=>{if(!canRename){request.current?.abort();setEditing(false);setBusy(false);}},[canRename]);
+ useEffect(()=>{if(consumeDocumentIntent('rename')&&canRename)open();},[documentId,canRename]);
  function close(){
   setEditing(false);setError('');
   requestAnimationFrame(()=>button.current?.focus());

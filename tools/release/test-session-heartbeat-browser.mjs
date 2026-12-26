@@ -11,13 +11,13 @@ import {PreviewWorker} from '../../apps/server/src/worker/preview-worker.ts';
 
 const directory=await mkdtemp('/tmp/wiki-session-browser-');
 const origin='https://wiki.example.test';
-const db=openDatabase(':memory:');
+const db=(await openDatabase(':memory:'));
 const storage=await BlobStore.open(resolve(directory,'storage'));
-const app=buildApp({database:db,storage,publicUrl:origin,webRoot:process.env.WIKI_WEB_ROOT||resolve('apps/web/dist')});
+const app=(await buildApp({database:db,storage,publicUrl:origin,webRoot:process.env.WIKI_WEB_ROOT||resolve('apps/web/dist')}));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
 try{
-  db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('editor','editor','Editor','!','giga');INSERT INTO groups(id,name) VALUES('g','Editors');INSERT INTO memberships VALUES('editor','g')");
-  const cookie='yourwiki_v2_session='+createSession(db,'editor').token;
+  (await db.exec("INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES('editor','editor','Editor','!','giga');INSERT INTO groups(id,name) VALUES('g','Editors');INSERT INTO memberships VALUES('editor','g')"));
+  const cookie='yourwiki_v2_session='+(await createSession(db,'editor')).token;
   const created=await new DocumentService(db,storage).create({
     localOnly:true,userId:'editor',groupId:'g',parentId:null,title:'Browser heartbeat.md',format:'md',
   },(async function*(){yield Buffer.from('Initial stored Markdown.');})());
@@ -77,7 +77,7 @@ try{
   await expect(page).toHaveURL(url);
   await expect(banner.getByRole('link')).toHaveAttribute('target','_blank');
   await page.getByRole('button',{name:'Copy changes',exact:true}).click();
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'Unsaved text for copying');
+  assert.equal(await page.evaluate(async ()=>(await navigator.clipboard.readText())),'Unsaved text for copying');
   assert.equal(saves,1);
   console.log('PASS Wiki retries a busy account lookup, saves Markdown during grace, and retains a copyable draft after confirmed expiry');
-} finally {await browser.close();await app.close();db.close();await rm(directory,{recursive:true,force:true});}
+} finally {await browser.close();await app.close();(await db.close());await rm(directory,{recursive:true,force:true});}

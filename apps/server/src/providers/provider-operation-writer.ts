@@ -1,4 +1,5 @@
-import type {Database} from '../database.ts';
+import type Sqlite from 'better-sqlite3';
+type Database=Sqlite.Database;
 
 /** SQLite has no deferred triggers: flush queued projections just before the outer writer commits. */
 export function installProviderOperationWriter(db:Database):Database{

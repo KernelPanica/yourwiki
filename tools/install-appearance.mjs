@@ -12,7 +12,7 @@ const wiki=existsSync(join(root,'apps/server'))||JSON.parse(await readFile(join(
 const palette=option('--palette',process.env[prefix+'_PALETTE']??process.env.YWS_PALETTE??'olive');
 const colorMode=option('--color-mode',process.env[prefix+'_COLOR_MODE']??process.env.YWS_COLOR_MODE??'adaptive');
 const bases=wiki?(scope==='web'?['apps/web']:scope==='server'?['apps/server']:['apps/web','apps/server']):[''];
-const packages=[...new Set(await Promise.all(bases.map(async base=>realpath(join(root,base,'node_modules/@yourworkspace/tokens')))))];
+const packages=[...new Set(await (async()=>{const out=[];for(const value of bases)out.push(await (async base=>(await realpath(join(root,base,'node_modules/@yourworkspace/tokens'))))(value));return out;})())];
 let profile;
 for(const pkg of packages){
  const materializer=join(pkg,'dist/materialize.mjs');

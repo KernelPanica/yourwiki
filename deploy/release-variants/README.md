@@ -21,3 +21,9 @@ The operator chooses the identity provider at installation. The existing runtime
 The integrated identity service is a separate optional sidecar. Build or obtain the integrated-auth installation kit described in the product standalone installation guide and run its installer for a new installation. It creates its own identity database, registers the product callback and writes the issuer and client settings. Selecting an issuer does not start the sidecar or transfer accounts from another provider. Preserve existing identity data on upgrades.
 
 Merge deploy/standalone/compose.yaml with deploy/release-variants/standalone.compose.yaml, set YWS_IMAGE_REF to the immutable standalone image digest and pass --no-build. Load both the main .env and runtime.env with --env-file .env --env-file runtime.env so YOURWIKI_AUTH_MODE in runtime.env is used for Compose interpolation. Review the expanded configuration with docker compose config before starting the service. Secrets belong in the established environment or mounted secret files, not in this overlay.
+
+## Release permissions
+
+The default branch builds all three variants with read-only repository access. A separate runner downloads the exact artifact ID from that build and checks the bundle and Docker image IDs before registry login. SHA-256 detects changes during transfer. It does not independently attest to the build source.
+
+Configure the GitHub environment `production-release` to restrict publication to the default branch. For manual approval, add required reviewers and prevent self-review in repository settings. Referencing the environment in YAML alone does not require approval. Without a reviewer rule the automatic release continues after a successful build. If the artifact has expired after seven days, rerun the complete workflow.

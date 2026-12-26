@@ -1,4 +1,5 @@
-import { decodeApiError } from './sdk/api-error.ts';
+import { http } from './http.ts';
+import { decodeApiError } from '@yourworkspace/client';
 import { sessionSnapshot,sessionGenerationIsCurrent } from './session-fence.ts';
 export interface Account { onboardingProcess?:import("./Onboarding.tsx").ProcessNote[]; yourspace?:{issuer:string;profileUrl:string}; features?: {yourspace?:boolean;providerStorage?:boolean;providerBackups?:boolean;googleConnect?:boolean;googleDiscovery?:boolean;googleImport?:boolean;googleTrash?:boolean;googleIdentity?:boolean;googleLifecycle?:boolean}; user: { id: string; yourspaceSubject?: string; username: string; displayName: string; adminRole: string; groups: {id:string;name:string}[] }; csrf: string }
 export interface DocumentInfo { breadcrumbs?:{id:string;title:string}[]; previewState?:string;previewError?:string|null;storagePending?:boolean; id: string; title: string; format: string; revision: number; manifestDigest: string|null; capabilities: {write:boolean;export:boolean;office?:boolean;googleTrash?:boolean} }
@@ -19,7 +20,7 @@ export async function api<T>(url:string, init:RequestInit={}):Promise<T> {
   for(const signal of signals){if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});}
   const check=()=>{if(!sessionGenerationIsCurrent(fence.generation))throw new ApiError('SESSION_REQUIRED');controller.signal.throwIfAborted();};
   try{
-    const response=await fetch(url,{...init,signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{...init.headers}});check();
+    const response=await http.request(url,{...init,signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{...init.headers}});check();
     if(!response.ok){
       let value:unknown;
       try{value=await response.json();}catch{/* Proxy/non-JSON error. */}check();

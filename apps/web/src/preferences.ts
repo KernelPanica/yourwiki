@@ -1,4 +1,4 @@
-import {resolveTheme} from './sdk/theme.ts';
+import {resolveTheme} from '@yourworkspace/client/theme';
 import {selectedColorMode} from '@yourworkspace/tokens/palettes';
 export type Preferences={language:'auto'|'ru'|'en';theme:'auto'|'light'|'dark'|'terminal';animations:number;avatar:string|null;revision:number};
 export function installedTheme(theme:Preferences['theme']|undefined):Preferences['theme']{return String(selectedColorMode)==='adaptive'?theme??'auto':selectedColorMode as 'light'|'dark';}

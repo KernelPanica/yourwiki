@@ -27,7 +27,7 @@ export class GoogleSourceReader{
   const signal=options.signal?AbortSignal.any([this.shutdown.signal,options.signal]):this.shutdown.signal;
   return {signal,check:async()=>{
    if(signal.aborted)throw new ProviderError('PROVIDER_CANCELLED');const pending=Promise.resolve().then(()=>options.check());
-   await new Promise<void>((resolve,reject)=>{
+   await new Promise<void>(async (resolve,reject)=>{
     const abort=()=>{signal.removeEventListener('abort',abort);reject(new ProviderError('PROVIDER_CANCELLED'));};signal.addEventListener('abort',abort,{once:true});
     pending.then(()=>{signal.removeEventListener('abort',abort);resolve();},error=>{signal.removeEventListener('abort',abort);reject(error);});if(signal.aborted)abort();
    });
@@ -48,14 +48,14 @@ export class GoogleSourceReader{
    return (async function*(){
     await scope.check();if(before.kind==='binary'){
      const algorithm=before.sha256?'sha256':'md5',expected=before.sha256??before.md5!;let hash;try{hash=createHash(algorithm);}catch{throw new ProviderError('PROVIDER_UNAVAILABLE');}
-     for await(const chunk of self.content.binary(reference,before.size!,scope)){hash.update(chunk);yield chunk;}if(hash.digest('hex')!==expected)throw new ProviderError('PROVIDER_CONFLICT');
+     for await(const chunk of (await self.content.binary(reference,before.size!,scope))){hash.update(chunk);yield chunk;}if(hash.digest('hex')!==expected)throw new ProviderError('PROVIDER_CONFLICT');
     }else{
-     if(before.kind==='folder')throw new ProviderError('PROVIDER_SOURCE_CHANGED');for await(const chunk of zipBytes(self.content.export(reference,before.kind,scope)))yield chunk;
+     if(before.kind==='folder')throw new ProviderError('PROVIDER_SOURCE_CHANGED');for await(const chunk of zipBytes((await self.content.export(reference,before.kind,scope))))yield chunk;
     }
     await scope.check();const after=await self.metadata.verify(reference,self.root,scope);await scope.check();if(googleSourceFingerprint(after)!==pinned)throw new ProviderError('PROVIDER_CONFLICT');
    })();
   }};
   return before.kind==='binary'?{fingerprint:pinned,size:before.size!,bytes}:{fingerprint:pinned,size:null,maxSize:googleExportMaxBytes,bytes};
  }
- close():Promise<void>{if(this.draining)return this.draining;this.shutdown.abort();this.draining=Promise.all([this.content.close(),this.metadataHttp.close()]).then(()=>{});return this.draining;}
+ async close():Promise<void>{if(this.draining)return this.draining;this.shutdown.abort();this.draining=Promise.all([(this.content.close()),(this.metadataHttp.close())]).then(()=>{});return this.draining;}
 }

@@ -52,9 +52,12 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write
+    outputs:
+      checksum: ${{ steps.verify.outputs.checksum }}
+      image_id: ${{ steps.verify.outputs.image_id }}
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -98,15 +101,10 @@ jobs:
             ' >/dev/null
           echo "PROFILE=$PROFILE" >> "$GITHUB_ENV"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push selected profile
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build selected profile
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: false
@@ -121,8 +119,8 @@ jobs:
             YOURWIKI_DRIVE_TRANSPORT=${{ inputs.drive_transport }}
             YWS_DATABASE_TYPE=${{ env.DB_TYPE }}
             YWS_SESSION_TYPE=${{ env.SESSION_TYPE }}
-      - name: Verify image contract and publish
-        id: publish
+      - name: Verify image contract and export
+        id: verify
         env:
           VERSION: ${{ inputs.version }}
           RUN_ID: ${{ github.run_id }}
@@ -137,6 +135,102 @@ jobs:
           [[ "$actual_profile" = "$PROFILE" && "$actual_db" = "$DB_TYPE" && "$actual_sessions" = "$SESSION_TYPE" ]]
           [[ "$actual_profile" =~ ^[A-Za-z0-9._,-]{1,200}$ ]]
           echo "PROFILE=$actual_profile" >> "$GITHUB_ENV"
+          docker image save "$tag" | gzip -1n > "$RUNNER_TEMP/image.tar.gz"
+          echo "checksum=$(sha256sum "$RUNNER_TEMP/image.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "image_id=$(docker image inspect --format '{{.Id}}' "$tag")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: archive
+        with:
+          name: verified-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    environment: release-candidate
+    permissions:
+      packages: write
+    steps:
+      - name: Validate inputs
+        env:
+          VERSION: ${{ inputs.version }}
+          PALETTE: ${{ inputs.palette }}
+          COLOR: ${{ inputs.color_mode }}
+          CHANGES: ${{ inputs.changes }}
+          SETTINGS: ${{ inputs.settings }}
+          MIGRATIONS: ${{ inputs.migrations }}
+          OWNER: ${{ github.repository_owner }}
+          CACHE: ${{ inputs.cache }}
+          PROVIDERS: ${{ inputs.providers }}
+          TRANSPORT: ${{ inputs.drive_transport }}
+          STORAGE: ${{ inputs.storage }}
+        run: |
+          set -euo pipefail
+          jq -en --argjson m "$MIGRATIONS" '$m | type == "array" and all(.[]; type == "string" and length > 0)' >/dev/null
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          [[ "$PALETTE" =~ ^(olive|blue|orange|purple)$ ]]
+          [[ "$COLOR" =~ ^(adaptive|light|dark)$ ]]
+          [[ "$CACHE" =~ ^(integrated|redis)$ ]]
+          [[ "$PROVIDERS" =~ ^(local|google|onedrive|github|smb|sftp)(,(local|google|onedrive|github|smb|sftp))*$ ]]
+          IFS=, read -ra selected <<< "$PROVIDERS"
+          [[ $(printf '%s\n' "${selected[@]}" | sort -u | wc -l) -eq ${#selected[@]} ]]
+          [[ "$TRANSPORT" =~ ^(api|rclone)$ ]]
+          if [[ "$TRANSPORT" = rclone ]]; then [[ ",$PROVIDERS," = *,google,* ]]; fi
+          case "$STORAGE" in integrated.integrated|integrated.redis|postgres.integrated|postgres.redis) ;; *) exit 1 ;; esac
+          echo "DB_TYPE=${STORAGE%%.*}" >> "$GITHUB_ENV"
+          echo "SESSION_TYPE=${STORAGE#*.}" >> "$GITHUB_ENV"
+          suffix=""
+          if [[ "$STORAGE" != integrated.integrated ]]; then suffix=".$STORAGE"; fi
+          PROFILE="${PALETTE}.${COLOR}.${CACHE}.${PROVIDERS}.${TRANSPORT}${suffix}"
+          IMAGE="ghcr.io/${OWNER,,}/yourwiki"
+          jq -en --arg version "$VERSION" --arg profile "$PROFILE" --arg image "$IMAGE" \
+            --argjson changes "$CHANGES" --argjson settings "$SETTINGS" '
+            def text: type == "string" and (test("[^[:space:]]"));
+            ($changes | type == "array" and length > 0 and all(.[]; (keys == ["description", "needs_input"]) and (.description | text) and (.needs_input | type == "boolean"))) and
+            ($settings | type == "array" and all(.[]; ((keys - ["default_description"]) == ["description", "name", "needs_input"]) and ((has("default_description") | not) or (.default_description | text and length <= 500)) and (.description | text) and (.name | type == "string" and test("^[A-Z_][A-Z0-9_]*$")) and (.needs_input | type == "boolean")) and ([.[].name] | length == (unique | length)))
+            ' >/dev/null
+          echo "PROFILE=$PROFILE" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/verified
+      - name: Verify transferred image
+        env:
+          CHECKSUM: ${{ needs.candidate.outputs.checksum }}
+          IMAGE_ID: ${{ needs.candidate.outputs.image_id }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKSUM" =~ ^[0-9a-f]{64}$ && "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          cd "$RUNNER_TEMP/verified"
+          printf '%s  image.tar.gz\n' "$CHECKSUM" | sha256sum --strict -c -
+          docker image load -i image.tar.gz
+          docker image inspect "$IMAGE_ID" > "$RUNNER_TEMP/candidate-image.json"
+          actual_profile=$(jq -er '.[0].Config.Labels["io.ecosystem.build-profile"] | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          actual_db=$(jq -er '(.[0].Config.Labels["net.yws.database-type"] // ([.[0].Config.Env[] | select(startswith("YOURSPACE_DATABASE_TYPE=")) | ltrimstr("YOURSPACE_DATABASE_TYPE=")][0])) | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          actual_sessions=$(jq -er '(.[0].Config.Labels["net.yws.session-type"] // ([.[0].Config.Env[] | select(startswith("YOURSPACE_SESSION_TYPE=")) | ltrimstr("YOURSPACE_SESSION_TYPE=")][0])) | select(type == "string" and length > 0)' "$RUNNER_TEMP/candidate-image.json")
+          [[ "$actual_profile" = "$PROFILE" && "$actual_db" = "$DB_TYPE" && "$actual_sessions" = "$SESSION_TYPE" ]]
+          [[ "$actual_profile" =~ ^[A-Za-z0-9._,-]{1,200}$ ]]
+          echo "PROFILE=$actual_profile" >> "$GITHUB_ENV"
+      - name: Publish verified candidate
+        id: publish
+        env:
+          VERSION: ${{ inputs.version }}
+          IMAGE_ID: ${{ needs.candidate.outputs.image_id }}
+          ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${IMAGE}:candidate-${VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker tag "$IMAGE_ID" "$tag"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          unset GHCR_TOKEN
           docker push "$tag" | tee "$RUNNER_TEMP/candidate-push.log"
           digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/candidate-push.log" | tail -1)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -156,7 +250,7 @@ jobs:
             --argjson changes "$CHANGES" --argjson settings "$SETTINGS" --argjson migrations "$MIGRATIONS" \
             '{schema_version: 1, product: "yourwiki", version: $version, build_profile: $profile, image: $image, changes: $changes, settings: $settings, migrations: $migrations}' \
             > "candidate/releases/yourwiki/$PROFILE.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-candidate-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/

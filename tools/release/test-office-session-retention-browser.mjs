@@ -53,7 +53,7 @@ try {
   await draft.focus();
   await draft.press('Control+a');
   await draft.press('Control+c');
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'Local text retained');
+  assert.equal(await page.evaluate(async ()=>(await navigator.clipboard.readText())),'Local text retained');
   const previousRequests=requests;
   await page.clock.install();
   await page.clock.fastForward(10_000);

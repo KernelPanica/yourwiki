@@ -24,41 +24,41 @@ function metadata(row:Row):HistoryEntry{
 export class HistoryRead{
  private db:Database;private store:BlobStore;private docs:DocumentService;private access:AccessService;private integrity:HistoryIntegrity;private catalogue:HistoryCatalogue;private lifetime=new AbortController();
  constructor(db:Database,store:BlobStore){this.db=db;this.store=store;this.docs=new DocumentService(db,store);this.access=new AccessService(db);this.integrity=new HistoryIntegrity(db);this.catalogue=new HistoryCatalogue(db);}
- private context(userId:string,documentId:string){
-  this.lifetime.signal.throwIfAborted();const doc=this.docs.getPublished(userId,documentId);if(!doc)throw new DocumentError('NOT_FOUND');const policy=historyPolicy(this.db);return {schemaVersion:2 as const,enabled:policy.enabled===1,settingsRevision:policy.revision,document:{id:doc.id,localRevision:doc.localRevision,publishedRevision:doc.revision,write:this.access.allows(userId,documentId,'write'),export:this.access.allowsSourceDelivery(userId,documentId)}};
+ private async context(userId:string,documentId:string){
+  this.lifetime.signal.throwIfAborted();const doc=(await this.docs.getPublished(userId,documentId));if(!doc)throw new DocumentError('NOT_FOUND');const policy=(await historyPolicy(this.db));return {schemaVersion:2 as const,enabled:policy.enabled===1,settingsRevision:policy.revision,document:{id:doc.id,localRevision:doc.localRevision,publishedRevision:doc.revision,write:(await this.access.allows(userId,documentId,'write')),export:(await this.access.allowsSourceDelivery(userId,documentId))}};
  }
- private record(documentId:string,id:number){entryId(id);const row=this.catalogue.lookup(documentId,id);if(!row)throw new DocumentError('NOT_FOUND');return row;}
- private row(documentId:string,id:number){return metadata(this.record(documentId,id));}
- list(userId:string,documentId:string,options:{after?:string;limit?:number}={}){
+ private async record(documentId:string,id:number){entryId(id);const row=(await this.catalogue.lookup(documentId,id));if(!row)throw new DocumentError('NOT_FOUND');return row;}
+ private async row(documentId:string,id:number){return metadata((await this.record(documentId,id)));}
+ async list(userId:string,documentId:string,options:{after?:string;limit?:number}={}){
   const limit=options.limit??50;if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw new DocumentError('INVALID_REQUEST');let after:number|undefined;
   if(options.after!==undefined){if(typeof options.after!=='string'||!/^[1-9][0-9]{0,15}$/.test(options.after))throw new DocumentError('INVALID_REQUEST');after=Number(options.after);entryId(after);}
-  return readTransaction(this.db,()=>{const context=this.context(userId,documentId),page=this.catalogue.page(documentId,{after,limit});return {...context,items:page.items.map(metadata),nextCursor:page.nextCursor};});
+  return (await readTransaction(this.db,async ()=>{const context=(await this.context(userId,documentId)),page=(await this.catalogue.page(documentId,{after,limit}));return {...context,items:page.items.map(metadata),nextCursor:page.nextCursor};}));
  }
- entry(userId:string,documentId:string,id:number){return readTransaction(this.db,()=>({...this.context(userId,documentId),item:this.row(documentId,id)}));}
+ async entry(userId:string,documentId:string,id:number){return (await readTransaction(this.db,async ()=>({...(await this.context(userId,documentId)),item:(await this.row(documentId,id))})));}
  /** Internal reference only; never return this object from an HTTP metadata handler. */
- reference(userId:string,documentId:string,id:number){return readTransaction(this.db,()=>{this.context(userId,documentId);const row=this.record(documentId,id);metadata(row);return {documentId,publicId:row.publicId,storageId:row.storageId};});}
+ async reference(userId:string,documentId:string,id:number){return (await readTransaction(this.db,async ()=>{(await this.context(userId,documentId));const row=(await this.record(documentId,id));metadata(row);return {documentId,publicId:row.publicId,storageId:row.storageId};}));}
  /** Internal service boundary: the reference must not be spread into an HTTP DTO. */
- resolvedEntry(userId:string,documentId:string,id:number){return readTransaction(this.db,()=>{const context=this.context(userId,documentId),row=this.record(documentId,id);return {...context,item:metadata(row),reference:{documentId,publicId:row.publicId,storageId:row.storageId}};});}
+ async resolvedEntry(userId:string,documentId:string,id:number){return (await readTransaction(this.db,async ()=>{const context=(await this.context(userId,documentId)),row=(await this.record(documentId,id));return {...context,item:metadata(row),reference:{documentId,publicId:row.publicId,storageId:row.storageId}};}));}
  /** Resolve persisted foreign keys only through committed, currently readable history. */
- storageEntry(userId:string,documentId:string,storageId:number){return readTransaction(this.db,()=>{const context=this.context(userId,documentId);entryId(storageId);const row=this.catalogue.byStorageId(documentId,storageId);if(!row)throw new DocumentError('NOT_FOUND');return {...context,item:metadata(row),reference:{documentId,publicId:row.publicId,storageId:row.storageId}};});}
- authorizeExport(userId:string,documentId:string){return readTransaction(this.db,()=>{if(!this.context(userId,documentId).document.export)throw new DocumentError('ACCESS_DENIED');});}
- exportSnapshot(userId:string,documentId:string){return readTransaction(this.db,()=>{this.authorizeExport(userId,documentId);return this.catalogue.snapshot(documentId);});}
- exportIds(userId:string,documentId:string,after:number,high:number){return readTransaction(this.db,()=>{this.authorizeExport(userId,documentId);return this.catalogue.ascending(documentId,{after,high,limit:50});});}
- legacyMetadata(userId:string,documentId:string,id:number){return readTransaction(this.db,()=>{this.authorizeExport(userId,documentId);const row=this.record(documentId,id);metadata(row);return row.legacy_metadata===null?null:validateLegacyHistoryMetadata(JSON.parse(row.legacy_metadata),65536);});}
- async download(userId:string,documentId:string,id:number,options:{signal?:AbortSignal;authorize?:()=>void;range?:ByteRange}={}){
+ async storageEntry(userId:string,documentId:string,storageId:number){return (await readTransaction(this.db,async ()=>{const context=(await this.context(userId,documentId));entryId(storageId);const row=(await this.catalogue.byStorageId(documentId,storageId));if(!row)throw new DocumentError('NOT_FOUND');return {...context,item:metadata(row),reference:{documentId,publicId:row.publicId,storageId:row.storageId}};}));}
+ async authorizeExport(userId:string,documentId:string){return (await readTransaction(this.db,async ()=>{if(!(await this.context(userId,documentId)).document.export)throw new DocumentError('ACCESS_DENIED');}));}
+ async exportSnapshot(userId:string,documentId:string){return (await readTransaction(this.db,async ()=>{(await this.authorizeExport(userId,documentId));return (await this.catalogue.snapshot(documentId));}));}
+ async exportIds(userId:string,documentId:string,after:number,high:number){return (await readTransaction(this.db,async ()=>{(await this.authorizeExport(userId,documentId));return (await this.catalogue.ascending(documentId,{after,high,limit:50}));}));}
+ async legacyMetadata(userId:string,documentId:string,id:number){return (await readTransaction(this.db,async ()=>{(await this.authorizeExport(userId,documentId));const row=(await this.record(documentId,id));metadata(row);return row.legacy_metadata===null?null:validateLegacyHistoryMetadata(JSON.parse(row.legacy_metadata),65536);}));}
+ async download(userId:string,documentId:string,id:number,options:{signal?:AbortSignal;authorize?:()=>void|Promise<unknown>;range?:ByteRange}={}){
   const signal=options.signal?AbortSignal.any([this.lifetime.signal,options.signal]):this.lifetime.signal,authorize=options.authorize;
-  const authority=()=>readTransaction(this.db,()=>{signal.throwIfAborted();authorize?.();const context=this.context(userId,documentId),item=this.row(documentId,id);if(!context.document.export)throw new DocumentError('ACCESS_DENIED');return item;});
-  const item=authority(),range=options.range?{...options.range}:undefined;
+  const authority=async ()=>(await readTransaction(this.db,async ()=>{signal.throwIfAborted();(await authorize?.());const context=(await this.context(userId,documentId)),item=(await this.row(documentId,id));if(!context.document.export)throw new DocumentError('ACCESS_DENIED');return item;}));
+  const item=(await authority()),range=options.range?{...options.range}:undefined;
   if(range&&(!Number.isSafeInteger(range.start)||!Number.isSafeInteger(range.end)||range.start<0||range.end<range.start||range.end>=item.size))throw new DocumentError('INVALID_RANGE');
-  const guard=()=>{const current=authority();if(current.sha256!==item.sha256||current.size!==item.size)throw new DocumentError('HISTORY_CORRUPT');};
-  await this.integrity.verify(this.store,{digest:item.sha256,size:item.size},signal,guard);guard();const store=this.store;
+  const guard=async ()=>{const current=(await authority());if(current.sha256!==item.sha256||current.size!==item.size)throw new DocumentError('HISTORY_CORRUPT');};
+  await this.integrity.verify(this.store,{digest:item.sha256,size:item.size},signal,guard);(await guard());const store=this.store;
   async function* contents():AsyncGenerator<Uint8Array>{
    let source:Readable|undefined;const abort=()=>source?.destroy(signal.reason instanceof Error?signal.reason:new DocumentError('HISTORY_INTERRUPTED'));
-   try{guard();source=await store.read(item.sha256,range);source.on('error',()=>{});signal.addEventListener('abort',abort,{once:true});guard();for await(const chunk of source){guard();yield chunk as Uint8Array;}guard();}
+   try{(await guard());source=await store.read(item.sha256,range);source.on('error',()=>{});signal.addEventListener('abort',abort,{once:true});(await guard());for await(const chunk of source){(await guard());yield chunk as Uint8Array;}(await guard());}
    catch(error){signal.throwIfAborted();if(error instanceof DocumentError)throw error;throw new DocumentError('HISTORY_UNAVAILABLE');}
    finally{signal.removeEventListener('abort',abort);source?.destroy();}
   }
-  return {entry:item,bytes:contents()};
+  return {entry:item,bytes:(await contents())};
  }
  async close(){this.lifetime.abort(new DocumentError('HISTORY_CLOSED'));await this.integrity.close();}
 }

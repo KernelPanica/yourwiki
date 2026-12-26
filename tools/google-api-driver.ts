@@ -6,7 +6,7 @@ import type {Mount, GoogleOptions} from '../storage-driver.ts';
 import type {AdapterConnection, CredentialVault} from '../credential-vault.ts';
 
 export async function open({db,secrets,id,revision,config}:Mount) {
-  if (db.prepare('SELECT 1 FROM rclone_drive_mounts WHERE connection_id=?').get(id)) {
+  if ((await db.prepare('SELECT 1 FROM rclone_drive_mounts WHERE connection_id=?').get(id))) {
     throw new ProviderError('PROVIDER_UNAVAILABLE');
   }
   return openGoogleBackupStorage(db,secrets,id,revision,config);

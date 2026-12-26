@@ -1,9 +1,9 @@
-import {applyLibpqOptions} from './sdk-libpq.ts';
+import {applyLibpqOptions} from '@yourworkspace/postgres/libpq-options';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {readFile,lstat} from 'node:fs/promises';
 import {join} from 'node:path';
-import {openExistingDatabase} from '../database.ts';
+import {openExistingDatabase,readTransaction} from '../database.ts';
 import {verifyWorkspaceBinding} from '../workspace-binding.ts';
 import {loadSecretCodec} from '../providers/secret-key.ts';
 import {verifyStoredReferences} from './backup-references.ts';
@@ -30,22 +30,22 @@ async function command(binary:string,args:string[]){
 }
 export async function snapshotPostgres(workspace:string,destination:string){
  await toolEnvironment();
- const db=openExistingDatabase(join(workspace,'database.sqlite3'));
+ const db=(await openExistingDatabase(join(workspace,'database.sqlite3')));
  try{
-  verifyWorkspaceBinding(db,join(workspace,'database.sqlite3'));
+  (await verifyWorkspaceBinding(db,join(workspace,'database.sqlite3')));
   // Export one MVCC snapshot for both SQL and immutable payload references.
-  db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {snapshot,pid}=db.prepare('SELECT pg_export_snapshot() AS snapshot, pg_backend_pid() AS pid').get() as {snapshot:string;pid:number};
+  await readTransaction(db,async()=>{
+  const {snapshot,pid}=(await db.prepare('SELECT pg_export_snapshot() AS snapshot, pg_backend_pid() AS pid').get()) as {snapshot:string;pid:number};
   await command('pg_dump',['--format=custom','--no-owner','--no-privileges','--snapshot='+snapshot,'--file='+join(destination,'database.pgdump')]);
   const references=new Map<string,number>();
   await verifyStoredReferences(workspace,db,references);
   const codec=await loadSecretCodec(join(workspace,'encryption.key'));
-  try{for(const table of ['provider_connections','content_ai_settings','google_application_settings'])for(const row of db.prepare(`SELECT encrypted_config FROM ${table}`).all() as {encrypted_config:string}[])if(row.encrypted_config){const plain=codec.decrypt(row.encrypted_config);plain.fill(0);}}finally{codec.close();}
+  try{for(const table of ['provider_connections','content_ai_settings','google_application_settings'])for(const row of (await db.prepare(`SELECT encrypted_config FROM ${table}`).all()) as {encrypted_config:string}[])if(row.encrypted_config){const plain=codec.decrypt(row.encrypted_config);plain.fill(0);}}finally{codec.close();}
   await durableFile(join(destination,'backup-storage-references.json'),JSON.stringify([...references].map(([digest,size])=>({digest,size})))+'\n');
-  const check=db.prepare("SELECT pg_backend_pid() AS pid, current_setting('transaction_read_only') AS readonly").get() as {pid:number;readonly:string};
+  const check=(await db.prepare("SELECT pg_backend_pid() AS pid, current_setting('transaction_read_only') AS readonly").get()) as {pid:number;readonly:string};
   if(check.pid!==pid||check.readonly!=='on')throw Error('POSTGRES_SNAPSHOT_CONNECTION_CHANGED');
-  db.exec('COMMIT');
- }catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}finally{db.close();}
+  });
+ }finally{(await db.close());}
 }
 export async function verifyPostgresSnapshot(source:string){
  await command('pg_restore',['--list',join(source,'database.pgdump')]);

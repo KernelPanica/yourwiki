@@ -27,7 +27,7 @@ const sha = (data) => createHash("sha256").update(data).digest("hex");
 async function archive(entries) {
   const pack = tar.pack(),
     chunks = [];
-  const consume = pipeline(
+  const consume = (pipeline(
     pack,
     createGzip(),
     new Writable({
@@ -36,7 +36,7 @@ async function archive(entries) {
         next();
       },
     }),
-  );
+  ));
   for (const entry of entries)
     await new Promise((resolve, reject) =>
       pack.entry(
@@ -51,7 +51,7 @@ async function archive(entries) {
 }
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "google-fonts-test-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(async () => (await rm(root, { recursive: true, force: true })));
   return root;
 }
 const response = (body) => ({

@@ -1,4 +1,4 @@
-import {safeLoginReturn} from '../sdk/return-path.ts';
+import {safeLoginReturn} from '@yourworkspace/client/return-path';
 /** These are the browser view routes; resource ACLs are checked after authentication. */
 const viewPath=(pathname:string)=>/^\/(?:$|API\/?$|api\/?$|account$|settings$|recent$|main$|dashboard$|(?:documents|folders)\/[^/]+$)/.test(pathname);
 export function wikiLoginStart(location:{pathname:string;search:string;hash:string}){

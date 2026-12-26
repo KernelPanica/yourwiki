@@ -1,5 +1,5 @@
 import {avatarInitials} from '@yourworkspace/core';
-import {renderAvatar} from './sdk/shell-ui.js';
+import {renderAvatar} from '@yourworkspace/shell-ui';
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 type User={id:string;name:string;username?:string;avatar?:string|null};

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {encodeJob,jobKinds,failureCode,type JobInput} from '../job-contract.ts';
-import {time,leaseExpiresAt,retryAvailableAt} from '../sdk-queue-timing.ts';
+import {time,leaseExpiresAt,retryAvailableAt} from '@yourworkspace/service/queue-timing';
 import type {ClaimedJob} from '../jobs.ts';
 
 interface Queryable {query(sql:string,params:unknown[]):Promise<{rows:Record<string,unknown>[];rowCount:number|null}>}

@@ -1,6 +1,7 @@
+import {consumeDocumentIntent} from './document-actions.ts';
 import {ProductTour} from './ProductTour.tsx';
 import {setAccentAccount} from '@yourworkspace/tokens/accent';
-import {startSessionHeartbeat} from './sdk/session-heartbeat';
+import {startSessionHeartbeat} from '@yourworkspace/client/session-heartbeat';
 import {wikiLoginStart} from './auth/login-return';
 import {applyThemePreference} from './preferences.ts';
 import {stylePreviewScrollbars} from './preview-scrollbars.ts';
@@ -58,7 +59,7 @@ const authChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('you
 function preferredLanguage(){try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');if(p.language==='ru'||p.language==='en')return p.language as 'ru'|'en';}catch{}return languageFor(navigator.language);}
 const t=labels[preferredLanguage()];
 document.documentElement.lang=preferredLanguage();
-try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');applyThemePreference(p.theme==='terminal'?'auto':p.theme);document.documentElement.dataset.animations=p.animations?'on':'off';}catch{applyThemePreference('auto');}
+try{const p=JSON.parse(localStorage.getItem('yourwiki.preferences')??'{}');applyThemePreference(p.theme);document.documentElement.dataset.animations=p.theme!=='terminal'&&p.animations?'on':'off';}catch{applyThemePreference('auto');}
 function navigate(path:string) {if(location.pathname!==path)window.dispatchEvent(new CustomEvent('yourwiki:navigate',{detail:path}));}
 function Link({href,children,...props}:{href:string;children:ReactNode;className?:string;'aria-current'?:'page'}) {
   return <a href={href} {...props} onClick={event=>{if(!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();navigate(href);}}}>{children}</a>;
@@ -102,12 +103,13 @@ function Library({onSessionLost,active,recent=false,account}:{onSessionLost:()=>
     catch(error){if(signal.aborted||isAborted(error))return;setItems([]);setCursor(null);if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){if(!sessionSnapshot().blocked)onSessionLost();}else setError(error);}
     finally{if(!signal.aborted&&request.current===controller)setPending(false);}
   }
+  useEffect(()=>{const update=(event:Event)=>setFilter((event as CustomEvent<string>).detail);window.addEventListener('yourwiki:search',update);return()=>window.removeEventListener('yourwiki:search',update);},[]);
   const searchLabel=recent?t.searchRecent:t.search;
   const treeShown=!recent&&!filter.trim();
   const shown=recent?items.filter(item=>item.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())):items;
   return <main id={active?"content":undefined} className="library" aria-busy={pending}><div className="page-heading"><div><p className="eyebrow">Yourwiki</p><h1>{recent?t.recent:t.files}</h1></div><label className="search"><UiIcon name="search"/><span className="sr-only">{searchLabel}</span><input type="search" placeholder={searchLabel} value={filter} onChange={e=>setFilter(e.target.value)}/></label></div>
     {!treeShown&&error?<ErrorBox error={error} retry={()=>void load()}/>:null}
-    {!recent&&<Suspense fallback={null}><Files inline active={active} showTree={treeShown} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={onSessionLost}/></Suspense>}
+    {!recent&&<Suspense fallback={null}><Files userId={account.user.id} inline active={active} showTree={treeShown} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={onSessionLost}/></Suspense>}
     {!treeShown&&<><ul className="file-list">{shown.map(item=><li key={item.id}><Link href={'/documents/'+encodeURIComponent(item.id)}><span className="file-format" title={item.format.toUpperCase()}><UiIcon name={fileIcon(item.format,item.title)}/></span><span className="file-title">{item.title}{recent&&item.openedAt!==undefined&&<time className="file-opened" dateTime={new Date(item.openedAt).toISOString()}>{new Date(item.openedAt).toLocaleString(document.documentElement.lang,{dateStyle:"medium",timeStyle:"short"})}</time>}</span><span className="file-open" aria-hidden="true"><UiIcon name="chevron"/></span></Link></li>)}</ul>
     {pending?<p role="status">{t.loading}</p>:shown.length===0&&!error?<p className="empty">{filter?t.noMatches:recent?t.recentEmpty:t.empty}</p>:null}
     {cursor&&<button type="button" disabled={pending} onClick={()=>void load(cursor)}>{t.more}</button>}</>}
@@ -119,6 +121,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
   const openFileInfo=useCallback((recovery=false)=>{setRecoveryAutoOpen(recovery);setFileInfoOpen(true);},[]);
   useEffect(()=>{setFileInfoOpen(false);setRecoveryAutoOpen(false);},[id]);
   const [view,setView]=useState<DocumentView|null>(null),[error,setError]=useState<unknown>(null),[attempt,setAttempt]=useState(0);
+  useEffect(()=>{if(view&&consumeDocumentIntent('info')){document.querySelector<HTMLElement>('.document-header-actions .file-info-trigger')?.focus();openFileInfo();}},[view,id,openFileInfo]);
   const operationAnchor=useRef<OperationTimelineAnchor|null>(null);
   const currentView=useRef<DocumentView|null>(null),refreshView=useRef<()=>void>(()=>{}),officeMounted=useRef(false),visit=useRef<DocumentVisit|null>(null);
   const [visitFailed,setVisitFailed]=useState(false),[historyOpen,setHistoryOpen]=useState(false);
@@ -162,7 +165,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
     <div className="document-identity">
       {view && <span className="document-format-mark"><UiIcon name={fileIcon(view.document.format,view.document.title)} size={18}/></span>}
       <div className="document-name">{view?<DocumentTitle key={id} documentId={id} title={view.document.title} canRename={view.document.capabilities.write&&!restoreLocked} csrf={csrf} ru={preferredLanguage()==='ru'} onSessionLost={onSessionLost} onRenamed={renamed=>{const current=currentView.current;if(current?.document.id===renamed.id){const updated={...current,document:{...current.document,title:renamed.title}};currentView.current=updated;setView(updated);document.title=renamed.title+' · Yourwiki';}}}/>:<h1>{t.preview}</h1>}</div></div>
-      {view && <div className="document-header-actions">
+      {view && <div className="document-header-actions" role="group" aria-label={preferredLanguage()==='ru'?'Действия с файлом':'File actions'}>
         {chrome.settings}
         <FileInfoToggle/>
         <FilePanelToggle inHeader/>
@@ -190,11 +193,6 @@ export default function App() {
   const [libraryVisited,setLibraryVisited]=useState(location.pathname==='/'),[recentVisited,setRecentVisited]=useState(location.pathname==='/recent');
   useEffect(()=>{const update=()=>{if(location.pathname==='/')setLibraryVisited(true);};window.addEventListener('popstate',update);return()=>window.removeEventListener('popstate',update);},[]);
   const [account,setAccount]=useState<Account|null|undefined>(undefined),[path,setPath]=useState(location.pathname==='/dashboard'?'/main':location.pathname),[error,setError]=useState<unknown>(null);
-  useEffect(()=>{
-    if(!account&&document.documentElement.dataset.theme==='terminal'){
-      applyThemePreference('auto');
-    }
-  },[account]);
   useEffect(()=>{
     const generation=sessionSnapshot().generation,controller=new AbortController();
     void api<Account>('/api/account',{signal:controller.signal}).then(value=>{
@@ -259,5 +257,5 @@ export default function App() {
     : <LoadingSkeleton label={t.loading}/>}</main>;
   if(!account)return <YourSpaceSignIn/>;
   let id='';try{if(path.startsWith('/documents/'))id=decodeURIComponent(path.slice('/documents/'.length));}catch{/* invalid URL handled below */}
-  return <OnboardingProvider key={account.user.id} userId={account.user.id} ru={preferredLanguage()==='ru'} notes={account.onboardingProcess??[]}><SiteHeader account={account} path={path} paused={authPaused} onSignOut={()=>authPaused?recoverSession():void signOut()}/><div ref={heartbeatHost}/><ProductTour account={account} paused={authPaused}/>{error?<ErrorBox error={error}/>:null}{libraryVisited&&<div className="library-route" hidden={path!=='/'}><Library key={account.user.id+account.csrf} onSessionLost={sessionLost} account={account} active={path==='/'}/></div>}{recentVisited&&<div className="library-route" hidden={path!=='/recent'}><Library key={account.user.id+account.csrf} recent onSessionLost={sessionLost} account={account} active={path==='/recent'}/></div>}{path==='/main'?<Suspense fallback={<p role="status">{t.loading}</p>}><Dashboard key={account.user.id+account.csrf} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost} renderDocument={id=><DocumentPage pageMode key={id} id={id} accountId={account.user.id} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/>}/></Suspense>:path.startsWith('/folders/')?<Suspense fallback={<p role="status">{t.loading}</p>}><Files key={path} parentId={decodeURIComponent(path.slice('/folders/'.length))} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/></Suspense>:id?<DocumentPage key={id} id={id} accountId={account.user.id} onSessionLost={sessionLost} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)}/>:path==='/account'?<Suspense fallback={<main id="content" className="loading" role="status">{t.loading}</main>}><AccountPage account={account} onSessionLost={sessionLost}/></Suspense>:path==='/settings'?['giga','simple'].includes(account.user.adminRole)?<Suspense fallback={<main id="content" className="loading"><LoadingSkeleton label={t.loading}/></main>}><SettingsPage key={account.user.id+account.csrf} account={account} onSessionLost={sessionLost}/></Suspense>:<main id="content" className="account-page"><h1>{t.settings}</h1><p role="alert">{t.settingsDenied}</p></main>:null}</OnboardingProvider>;
+  return <OnboardingProvider key={account.user.id} userId={account.user.id} ru={preferredLanguage()==='ru'} notes={account.onboardingProcess??[]}><SiteHeader account={account} path={path} paused={authPaused} onSignOut={()=>authPaused?recoverSession():void signOut()}/><div ref={heartbeatHost}/><ProductTour account={account} paused={authPaused}/>{error?<ErrorBox error={error}/>:null}{libraryVisited&&<div className="library-route" hidden={path!=='/'}><Library key={account.user.id+account.csrf} onSessionLost={sessionLost} account={account} active={path==='/'}/></div>}{recentVisited&&<div className="library-route" hidden={path!=='/recent'}><Library key={account.user.id+account.csrf} recent onSessionLost={sessionLost} account={account} active={path==='/recent'}/></div>}{path==='/main'?<Suspense fallback={<p role="status">{t.loading}</p>}><Dashboard key={account.user.id+account.csrf} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost} renderDocument={id=><DocumentPage pageMode key={id} id={id} accountId={account.user.id} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/>}/></Suspense>:path.startsWith('/folders/')?<Suspense fallback={<p role="status">{t.loading}</p>}><Files userId={account.user.id} key={path} parentId={decodeURIComponent(path.slice('/folders/'.length))} csrf={account.csrf} groups={account.user.groups} admin={['giga','simple'].includes(account.user.adminRole)} onSessionLost={sessionLost}/></Suspense>:id?<DocumentPage key={id} id={id} accountId={account.user.id} onSessionLost={sessionLost} csrf={account.csrf} admin={['giga','simple'].includes(account.user.adminRole)}/>:path==='/account'?<Suspense fallback={<main id="content" className="loading" role="status">{t.loading}</main>}><AccountPage account={account} onSessionLost={sessionLost}/></Suspense>:path==='/settings'?['giga','simple'].includes(account.user.adminRole)?<Suspense fallback={<main id="content" className="loading"><LoadingSkeleton label={t.loading}/></main>}><SettingsPage key={account.user.id+account.csrf} account={account} onSessionLost={sessionLost}/></Suspense>:<main id="content" className="account-page"><h1>{t.settings}</h1><p role="alert">{t.settingsDenied}</p></main>:null}</OnboardingProvider>;
 }

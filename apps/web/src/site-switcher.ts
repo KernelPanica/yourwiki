@@ -1,4 +1,4 @@
-import {bindProductFavicon,bindShellMenu} from './sdk/shell-ui.js';
+import {bindProductFavicon,bindShellMenu} from '@yourworkspace/shell-ui';
 import {motionEnabled} from './motion.ts';
 
 /** Animate only the trusted inline Wiki book; external product images stay untouched. */

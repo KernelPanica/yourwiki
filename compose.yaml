@@ -9,7 +9,6 @@ x-yourworkspace:
     volume: &database-volume ${YOURWIKI_WORKSPACE_VOLUME:-${COMPOSE_PROJECT_NAME}_workspace}
   sessions:
     type: &session-type ${YOURWIKI_SESSION_TYPE:-integrated}
-    max_hours: &session-max-hours ${YOURWIKI_SESSION_MAX_HOURS:-720}
 x-runtime: &runtime
   environment: &persistence
     YOURWIKI_DATABASE_TYPE: *database-type
@@ -17,7 +16,8 @@ x-runtime: &runtime
     YOURWIKI_DATABASE_URL: ${YOURWIKI_DATABASE_URL:-}
     YOURWIKI_DATABASE_URL_FILE: ${YOURWIKI_DATABASE_URL_FILE:-}
     YOURWIKI_SESSION_TYPE: *session-type
-    YOURWIKI_SESSION_MAX_HOURS: *session-max-hours
+    # Standalone OIDC only. YourSpace supplies its own session deadline.
+    YOURWIKI_SESSION_MAX_HOURS: ${YOURWIKI_SESSION_MAX_HOURS:-720}
     YOURWIKI_SESSION_URL: ${YOURWIKI_SESSION_URL:-}
     YOURWIKI_SESSION_URL_FILE: ${YOURWIKI_SESSION_URL_FILE:-}
     YOURWIKI_SESSION_NAMESPACE: ${YOURWIKI_SESSION_NAMESPACE:-}

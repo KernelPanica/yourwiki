@@ -1,4 +1,4 @@
-import './sdk/session-heartbeat.css';
+import '@yourworkspace/client/session-heartbeat.css';
 import '@yourworkspace/tokens/styles.css';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
@@ -9,6 +9,7 @@ import './workspace-motion.css';
 import './terminal-theme.css';
 import './site-switcher.css';
 import './scrollbars.css';
+import './studio-wiki.css';
 import {installSiteSwitcher} from './site-switcher.ts';
 import {restoreAccent} from '@yourworkspace/tokens/accent';
 restoreAccent('yourwiki');

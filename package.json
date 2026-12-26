@@ -10,7 +10,9 @@
     "release": "node apps/server/src/release/cli.ts",
     "setup": "npm run release -- setup",
     "start": "npm --prefix apps/server run start --",
-    "build:v2": "npm run build --prefix apps/web"
+    "build:v2": "npm run build --prefix apps/web",
+    "sdk:check": "node vendor/contracts/check-sdk-sources.mjs",
+    "prebuild": "npm run sdk:check"
   },
   "dependencies": {
     "@tiptap/core": "3.31.3",

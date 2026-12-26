@@ -24,7 +24,7 @@ export async function storeVerifiedManifest(store: BlobStore, source: BlobRef | 
   if (!source || source.digest !== manifest.sourceDigest || !await store.verify(source)) throw new DocumentError('INVALID_PREVIEW');
   for (const asset of manifest.artifacts) if (!await store.verify(asset)) throw new DocumentError('INVALID_PREVIEW');
   const encoded = Buffer.from(JSON.stringify(manifest));
-  return store.put((async function* () { yield encoded; })(), { maxBytes: 1024 * 1024 });
+  return (await store.put((async function* () { yield encoded; })(), { maxBytes: 1024 * 1024 }));
 }
 
 function validateManifest(value: PreviewManifest): void {

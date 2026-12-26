@@ -16,23 +16,23 @@ import {LinkedDocuments} from '../../apps/server/src/integrations/documents.ts';
 
 async function fixture(t){
  const directory=await mkdtemp(join(tmpdir(),'wiki-linked-'));
- const db=openDatabase(':memory:'),storage=await BlobStore.open(directory),origin='https://wiki.example.test';
- db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES
+ const db=(await openDatabase(':memory:')),storage=await BlobStore.open(directory),origin='https://wiki.example.test';
+ (await db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES
  ('admin','admin','Admin','!','giga'),('reader','reader','Reader','!','member'),('other','other','Other','!','member');
  INSERT INTO groups(id,name) VALUES('private','Private');
  INSERT INTO memberships VALUES('reader','private');
  INSERT INTO resources(id,kind,owner_id,group_id,inherit_permissions,policy) VALUES
  ('folder','folder','admin','private',0,'{"owner":{"read":true,"write":true},"group":{"read":true,"write":false}}');
- INSERT INTO folder_names VALUES('folder','General');`);
+ INSERT INTO folder_names VALUES('folder','General');`));
  const doc=await new DocumentService(db,storage).create({localOnly:true,userId:'admin',groupId:'private',parentId:'folder',title:'Original.md',format:'md'},(async function*(){yield Buffer.from('Synthetic confidential text');})());
- db.prepare('UPDATE documents SET published_revision=local_revision WHERE id=?').run(doc.documentId);
+ (await db.prepare('UPDATE documents SET published_revision=local_revision WHERE id=?').run(doc.documentId));
  const issuer='https://space.example.test',transport='http://yourspace:3200';
  const codec=new FernetCodec(randomBytes(32).toString('base64url'));
  const apiTokens=new Map();
  for(const actor of ['admin','reader','other']){
   const token='yse_'+randomBytes(32).toString('base64url');
   apiTokens.set(actor,token);
-  db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)').run(issuer,actor,actor);
+  (await db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)').run(issuer,actor,actor));
  }
  const authFetch=async(url,request)=>{
   assert.equal(String(url),transport+'/oauth/external-token/introspect');
@@ -42,17 +42,17 @@ async function fixture(t){
   return Response.json(subject?{active:true,iss:issuer,aud:'yourwiki',sub:subject,operation:body.get('operation'),
    exp:Math.floor(Date.now()/1000)+60,token_type:'Bearer'}:{active:false});
  };
- const app=buildApp({database:db,storage,publicUrl:origin,contentSecrets:new SecretConfigs(codec),
-  yourspaceLogin:{issuer,clientId:'yourwiki',clientSecret:'fixture',integrationOrigin:transport,integrationExternalBearer:true,fetch:authFetch}});
- const sessions=Object.fromEntries(['admin','reader','other'].map(id=>{
-  const session=createSession(db,id);
-  db.prepare('INSERT INTO yourspace_sessions VALUES(?,?,?,?,?)').run(tokenHash(session.token),issuer,id,'fixture',Date.now());
+ const app=(await buildApp({database:db,storage,publicUrl:origin,contentSecrets:new SecretConfigs(codec),
+  yourspaceLogin:{issuer,clientId:'yourwiki',clientSecret:'fixture',integrationOrigin:transport,integrationExternalBearer:true,fetch:authFetch}}));
+ const sessions=Object.fromEntries((await (async()=>{const out=[];for(const value of ['admin','reader','other'])out.push(await (async id=>{
+  const session=(await createSession(db,id));
+  (await db.prepare('INSERT INTO yourspace_sessions VALUES(?,?,?,?,?)').run(tokenHash(session.token),issuer,id,'fixture',Date.now()));
   return [id,session];
- }));
- t.after(async()=>{await app.close();if(db.open)db.close();codec.close();await rm(directory,{recursive:true,force:true});});
+ })(value));return out;})()));
+ t.after(async()=>{await app.close();if(db.open)(await db.close());codec.close();await rm(directory,{recursive:true,force:true});});
  const headers=id=>({cookie:'yourwiki_v2_session='+sessions[id].token,origin,'x-csrf-token':sessions[id].csrf});
  const apiHeaders=id=>({authorization:'Bearer '+apiTokens.get(id)});
- const metadata=(actor='reader',id=doc.documentId)=>app.inject({url:'/api/integrations/documents/'+id,headers:apiHeaders(actor)});
+ const metadata=async (actor='reader',id=doc.documentId)=>(await app.inject({url:'/api/integrations/documents/'+id,headers:apiHeaders(actor)}));
  return {db,app,doc,origin,headers,apiHeaders,metadata};
 }
 
@@ -78,14 +78,14 @@ test('linked metadata preserves ID, follows names and reports authorized trash, 
  const deleted=(await f.metadata()).json();assert.equal(deleted.id,id);assert.equal(deleted.state,'deleted');assert.equal(deleted.title,null);assert.equal(deleted.source,null);
  assert.equal((await f.metadata('other')).json().state,'unavailable');
  assert.equal((await f.app.inject({url:'/api/documents/'+id+'/text',headers:f.headers('reader')})).statusCode,404);
- f.db.prepare("DELETE FROM memberships WHERE user_id='reader'").run();
+ (await f.db.prepare("DELETE FROM memberships WHERE user_id='reader'").run());
  assert.equal((await f.metadata()).json().state,'unavailable','revoked ACL cannot reveal tombstone');
 });
 
 test('resolver supports stable Wiki and Google URLs and never resolves or exposes inaccessible sources',async t=>{
  const f=await fixture(t),id=f.doc.documentId;
- f.db.prepare("INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES('drive','google','Team Drive','synthetic',1,1)").run();
- bindExistingSource(f.db,{documentId:id,connectionId:'drive',reference:'source-file',fingerprint:'verified-fixture',confirmedRevision:1,confirmedDigest:f.doc.blob.digest,confirmedSize:f.doc.blob.size,now:Date.now()});
+ (await f.db.prepare("INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES('drive','google','Team Drive','synthetic',1,1)").run());
+ (await bindExistingSource(f.db,{documentId:id,connectionId:'drive',reference:'source-file',fingerprint:'verified-fixture',confirmedRevision:1,confirmedDigest:f.doc.blob.digest,confirmedSize:f.doc.blob.size,now:Date.now()}));
  for(const source of [f.origin+'/documents/'+id,'https://docs.google.com/document/d/source-file/edit','https://drive.google.com/file/d/source-file/view','https://drive.google.com/open?id=source-file']){
   const response=await f.app.inject({url:'/api/integrations/documents/resolve?'+new URLSearchParams({url:source}),headers:f.apiHeaders('reader')});
   assert.equal(response.statusCode,200,response.body);assert.equal(response.json().id,id);assert.equal(response.json().source.type,'google');assert.equal(response.json().original.available,false);
@@ -117,16 +117,16 @@ test('metadata warm local response remains below the 500ms status budget without
 
 test('original link requires the existing verified recipient and export receipts',async t=>{
  const f=await fixture(t),id=f.doc.documentId;
- f.db.prepare("INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES('drive','google','Team Drive','synthetic',1,1)").run();
- bindExistingSource(f.db,{documentId:id,connectionId:'drive',reference:'source-file',fingerprint:'verified-fixture',confirmedRevision:1,confirmedDigest:f.doc.blob.digest,confirmedSize:f.doc.blob.size,now:Date.now()});
+ (await f.db.prepare("INSERT INTO provider_connections(id,provider,label,encrypted_config,created_at,updated_at) VALUES('drive','google','Team Drive','synthetic',1,1)").run());
+ (await bindExistingSource(f.db,{documentId:id,connectionId:'drive',reference:'source-file',fingerprint:'verified-fixture',confirmedRevision:1,confirmedDigest:f.doc.blob.digest,confirmedSize:f.doc.blob.size,now:Date.now()}));
  assert.equal((await f.metadata()).json().original.available,false);
- f.db.exec(`INSERT INTO provider_google_identities(user_id,subject,email,verified_at) VALUES('reader','google-reader','reader@example.test',1);
+ (await f.db.exec(`INSERT INTO provider_google_identities(user_id,subject,email,verified_at) VALUES('reader','google-reader','reader@example.test',1);
  INSERT INTO provider_google_grants(reference,recipient,connection_id,connection_revision,desired_role,applied_role,permission_id,state,checked_at)
  VALUES('source-file','reader@example.test','drive',1,'reader','reader','grant','synced',1);
  INSERT INTO provider_google_export_rules(reference,connection_id,connection_revision,desired,applied,state,checked_at) VALUES('source-file','drive',1,0,0,'synced',1);
- INSERT INTO provider_google_object_metadata VALUES('source-file','drive',1,'binary','Source','application/octet-stream','1','[]',1);`);
+ INSERT INTO provider_google_object_metadata VALUES('source-file','drive',1,'binary','Source','application/octet-stream','1','[]',1);`));
  assert.deepEqual((await f.metadata()).json().original,{available:true,url:'https://drive.google.com/file/d/source-file/view'});
- f.db.prepare("UPDATE provider_google_grants SET state='pending'").run();
+ (await f.db.prepare("UPDATE provider_google_grants SET state='pending'").run());
  const fenced=(await f.metadata()).json();assert.equal(fenced.original.available,false);assert.equal('url' in fenced.original,false);
  const invalid=await f.app.inject({url:'/api/integrations/documents/'+id,headers:{...f.headers('reader'),authorization:'Bearer '+ 'x'.repeat(43)}});
  assert.equal(invalid.statusCode,401,'invalid Bearer never falls back to a valid Wiki cookie');
@@ -136,11 +136,11 @@ test('original link requires the existing verified recipient and export receipts
 
 test('shared token ACL snapshot cannot inherit a concurrent promotion and malformed Wiki URLs stay hidden',async t=>{
  const f=await fixture(t),documents=new LinkedDocuments(f.db,f.origin),id=f.doc.documentId;
- assert.equal(documents.metadata('reader',id,true).access,'read');
- f.db.prepare("UPDATE users SET admin_role='simple' WHERE id='reader'").run();
- assert.equal(documents.metadata('reader',id,true).state,'unavailable');
- assert.equal(documents.resolve('reader',f.origin+'/documents/'+id,true).state,'unavailable');
- assert.equal(documents.resolve('reader',f.origin+'/documents/%E0%A4%A').state,'unavailable');
- f.db.close();
- assert.throws(()=>documents.resolve('reader',f.origin+'/documents/'+id),/not open|closed/,'database failure must propagate, not masquerade as unavailable');
+ assert.equal((await documents.metadata('reader',id,true)).access,'read');
+ (await f.db.prepare("UPDATE users SET admin_role='simple' WHERE id='reader'").run());
+ assert.equal((await documents.metadata('reader',id,true)).state,'unavailable');
+ assert.equal((await documents.resolve('reader',f.origin+'/documents/'+id,true)).state,'unavailable');
+ assert.equal((await documents.resolve('reader',f.origin+'/documents/%E0%A4%A')).state,'unavailable');
+ (await f.db.close());
+ await assert.rejects(async ()=>(await documents.resolve('reader',f.origin+'/documents/'+id)),/not open|closed/,'database failure must propagate, not masquerade as unavailable');
 });

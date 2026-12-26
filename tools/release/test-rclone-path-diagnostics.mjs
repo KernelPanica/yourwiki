@@ -57,3 +57,13 @@ test('unambiguous catalogue keeps directory mappings and emits no ambiguity warn
  assert.deepEqual([...result.client.directories],[['Folder','folder-id']]);
  assert.deepEqual(result.warnings,[]);
 });
+
+test('binary duplicates select newest by time, then stable ID, and keep path writes blocked',async()=>{
+ const old=entry('81.gif','A'),recent={...old,ID:'C',ModTime:'2026-12-17T00:00:00Z'},tie={...recent,ID:'B'};
+ for(const rows of [[old,recent,tie],[tie,recent,old]]){
+  const result=await scan(rows);
+  assert.deepEqual(result.safe,[{...tie,ShadowedIds:['C','A']}]);
+  assert.deepEqual(result.warnings,[]);
+  await assert.rejects(RcloneClient.prototype.upload.call(result.client,'/tmp/unused','81.gif',scope),{code:'PROVIDER_CONFLICT'});
+ }
+});

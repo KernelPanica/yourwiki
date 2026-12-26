@@ -36,14 +36,14 @@ export class PostgresPreviewWorker {
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, {once: true});
-    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let heartbeat: Awaited<ReturnType<typeof setInterval>> | undefined;
     let renewing: Promise<void> | undefined;
     const leaseMs = this.options.leaseMs ?? 30_000;
     try {
       const claim = await this.queue.claim(Date.now(), leaseMs, 'preview.prepare');
       if (!claim) return 'idle';
       if (signal?.aborted) abort();
-      heartbeat = setInterval(() => {
+      heartbeat = setInterval(async () => {
         // Never overlap database renewals or leave rejected promises unobserved.
         if (renewing || controller.signal.aborted) return;
         renewing = this.queue.renew(claim, Date.now(), leaseMs)

@@ -44,7 +44,7 @@ export function sanitizeOfficeHtml(html: string, images: Map<string, string>): s
 export async function readOfficeArchive(store: BlobStore, source: Readable, signal: AbortSignal, limit: number): Promise<PreviewArtifact[]> {
   const extract = tar.extract(), artifacts: PreviewArtifact[] = [];
   let total = 0, entries = 0;
-  extract.on('entry', (header, stream, next) => {
+  extract.on('entry', async (header, stream, next) => {
     // extract.destroy() also destroys its active entry stream. Observe that
     // error even when a rejected header never reaches the blob reader.
     stream.on('error', () => {});

@@ -45,15 +45,15 @@ export class SiteProducts{
   }catch{/* Cache failures must not hide the upstream or last good list. */}
  }
  private async refresh(skipCacheRead:boolean){
-  let timer:ReturnType<typeof setTimeout>|undefined;
+  let timer:Awaited<ReturnType<typeof setTimeout>>|undefined;
   try{
    if(!skipCacheRead){await this.readCache();if(this.closed)return this.cached??this.fallback;if(this.cached&&this.fresh())return this.cached;}
    const controller=new AbortController();this.controller=controller;
-   const upstream=(async()=>{
+   const upstream=((async()=>{
     const response=await(this.options.fetch??fetch)(this.origin+'/api/products',{signal:controller.signal,redirect:'error',headers:{accept:'application/json'}});if(!response.ok||!response.body)throw Error('Unavailable');
     const reader=response.body.getReader();let text='',size=0;const decoder=new TextDecoder();try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>65536)throw Error('Oversized');text+=decoder.decode(part.value,{stream:true});}text+=decoder.decode();}finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
     return this.normalize(JSON.parse(text));
-   })();
+   })());
    const timeout=new Promise<never>((_resolve,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Product directory timeout'));},this.options.timeoutMs??1200);});
    const items=await Promise.race([upstream,timeout]);
    if(!this.closed){this.cached=items;this.fetchedAt=this.checkedAt=this.now();await this.cache?.set(this.key,JSON.stringify({version:1,scope:this.scope,at:this.fetchedAt,products:items}),STALE_TTL_SECONDS).catch(()=>{});}

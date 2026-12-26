@@ -12,7 +12,7 @@ export const isCapability = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value)
 
 export function issueSession(userId: string, version: number, now: number, lifetime: number) {
   const expiresAt = now + lifetime;
-  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(expiresAt) || !Number.isSafeInteger(lifetime) || lifetime < 1 || lifetime > 720 * 3600_000) throw new Error('Invalid session lifetime');
+  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(expiresAt) || !Number.isSafeInteger(lifetime) || lifetime < 1 || !Number.isFinite(new Date(expiresAt).getTime())) throw new Error('Invalid session lifetime');
   const token = capability();
   const csrf = csrfForToken(token);
   const record = {token_hash:tokenHash(token), csrf_hash:tokenHash(csrf), user_id:userId, auth_version:version, expires_at:expiresAt};

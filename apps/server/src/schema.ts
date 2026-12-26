@@ -1,3 +1,4 @@
+import {sessionPolicyMigration} from './auth/session-policy-schema.ts';
 import {productTourMigration} from './auth/product-tour-schema.ts';
 import {sessionDeviceMigration} from './auth/session-device-schema.ts';
 import {apiKeySchema} from './auth/api-key-schema.ts';
@@ -8,7 +9,6 @@ import {yourspaceProvisioningMigration} from './auth/yourspace-provisioning-sche
 import {retireLocalAuthMigration} from './auth/retire-local-auth-schema.ts';
 import {yourspaceLoginMigration} from './auth/yourspace-schema.ts';
 import {userPurgeMigration} from './administration/user-purge-schema.ts';
-import {pluginsMigration} from './plugins/schema.ts';
 import {passwordResetMigration} from './auth/password-reset-schema.ts';
 import {monitoringMigration} from './legacy-monitoring-schema.ts';
 import {googleWatchMigration} from './providers/google-watch-schema.ts';
@@ -1237,5 +1237,16 @@ INSERT INTO user_preferences_with_terminal(user_id,language,theme,animations,ava
 DROP TABLE user_preferences;
 ALTER TABLE user_preferences_with_terminal RENAME TO user_preferences;
 `;
-export const migrations = [core + epochTriggers, authInvalidation, authSettings, jobs, documents, workerSlots, uploads, pdfLayers, saveJournal, officeSessions, officeIngress, officeCleanup, officeRecovery, officePrepared, officePreparedBindings, officeSaveIntents, officeOpenings, officeHandoff, documentVisits, versionHistory, historyPreviews, historyRestores, legacyHistory, historyImports, historyCatalogue, providerConnections, providerSourceRequests, providerDeliveryAttempts, providerDeliveryRecoveryIndex, providerDeliveryRequestJob, providerVersionOrigins, providerIngressInbox, providerIngressScheduling, providerSyncActions, providerAcceptedJobIndex, providerOAuthRefreshes, providerGoogleGrantImports, providerIngressBounded, providerGoogleUploads, providerGoogleConnectStates, providerGoogleConnectResults, providerGoogleNativeCommands, providerGoogleDiscovery, providerGoogleImports, providerGoogleTrash, providerGoogleAccess, providerGoogleLifecycle, administrationMigration, contentParityMigration, presenceMigration, invitationPermissionsMigration, googleStorageMigration, googleStorageExportsMigration, textWorkspaceMigration, resourcePurgeCleanupMigration, backupMigration, googleFolderTrashMigration, googleReconciliationMigration, markdownEditorMigration, googleMarkdownRepairMigration, googleIngressPriorityMigration, googleWatchMigration, googleRegistrationMigration, monitoringMigration, localDashboardMigration, passwordResetMigration, pluginsMigration, userPurgeMigration, rcloneDriveMigration, rcloneFolderJournalMigration, rcloneNativeMigration, rcloneOriginalsMigration, rcloneOriginalReceiptsMigration, rcloneExternalPayloadsMigration, yourspaceLoginMigration, onboardingProcessMigration, terminalThemeMigration, retireLocalAuthMigration, yourspaceProvisioningMigration, rcloneCutoverMigration, jobClaimIndexesMigration, providerOperationTimelineSchema(), apiKeySchema(), sessionDeviceMigration, productTourMigration] as const;
+// Historical migration 67. Keep its exact SQL and slot for existing installations.
+const legacyServiceTable=`
+CREATE TABLE service_plugins (
+ id TEXT PRIMARY KEY,source TEXT NOT NULL,manifest TEXT NOT NULL,
+ encrypted_config TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+ revision INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,
+ last_run_at INTEGER,last_duration_ms INTEGER,last_error TEXT,
+ created_by TEXT NOT NULL REFERENCES users(id)
+);
+`;
+
+export const migrations = [core + epochTriggers, authInvalidation, authSettings, jobs, documents, workerSlots, uploads, pdfLayers, saveJournal, officeSessions, officeIngress, officeCleanup, officeRecovery, officePrepared, officePreparedBindings, officeSaveIntents, officeOpenings, officeHandoff, documentVisits, versionHistory, historyPreviews, historyRestores, legacyHistory, historyImports, historyCatalogue, providerConnections, providerSourceRequests, providerDeliveryAttempts, providerDeliveryRecoveryIndex, providerDeliveryRequestJob, providerVersionOrigins, providerIngressInbox, providerIngressScheduling, providerSyncActions, providerAcceptedJobIndex, providerOAuthRefreshes, providerGoogleGrantImports, providerIngressBounded, providerGoogleUploads, providerGoogleConnectStates, providerGoogleConnectResults, providerGoogleNativeCommands, providerGoogleDiscovery, providerGoogleImports, providerGoogleTrash, providerGoogleAccess, providerGoogleLifecycle, administrationMigration, contentParityMigration, presenceMigration, invitationPermissionsMigration, googleStorageMigration, googleStorageExportsMigration, textWorkspaceMigration, resourcePurgeCleanupMigration, backupMigration, googleFolderTrashMigration, googleReconciliationMigration, markdownEditorMigration, googleMarkdownRepairMigration, googleIngressPriorityMigration, googleWatchMigration, googleRegistrationMigration, monitoringMigration, localDashboardMigration, passwordResetMigration, legacyServiceTable, userPurgeMigration, rcloneDriveMigration, rcloneFolderJournalMigration, rcloneNativeMigration, rcloneOriginalsMigration, rcloneOriginalReceiptsMigration, rcloneExternalPayloadsMigration, yourspaceLoginMigration, onboardingProcessMigration, terminalThemeMigration, retireLocalAuthMigration, yourspaceProvisioningMigration, rcloneCutoverMigration, jobClaimIndexesMigration, providerOperationTimelineSchema(), apiKeySchema(), sessionDeviceMigration, productTourMigration, sessionPolicyMigration] as const;
 export const applicationId = 0x5957494b; // YWIK; legacy Django uses no marker.

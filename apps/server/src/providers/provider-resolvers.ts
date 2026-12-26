@@ -12,7 +12,7 @@ export function createProviderResolvers(vault:CredentialVault,options:{google?:G
     return driver;
   }
   return {
-    incoming: connection => driver(connection).incoming(connection, vault, options.google ?? {}),
-    outgoing: connection => driver(connection).outgoing(connection, vault, options.google ?? {}),
+    incoming: async connection => (await driver(connection).incoming(connection, vault, options.google ?? {})),
+    outgoing: async connection => (await driver(connection).outgoing(connection, vault, options.google ?? {})),
   };
 }

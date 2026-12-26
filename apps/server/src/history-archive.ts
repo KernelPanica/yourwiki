@@ -14,8 +14,8 @@ class Cursor{
  private options:Limits;private iterator:AsyncIterator<string>;private text='';private position=0;size=0;hash=createHash('sha256');
  constructor(source:AsyncIterable<Uint8Array>,options:Limits,maximum:number){this.options=options;const self=this;this.iterator=(async function*(){const decoder=new TextDecoder('utf-8',{fatal:true});try{for await(const chunk of source){options.signal?.throwIfAborted();if(!(chunk instanceof Uint8Array))invalid();self.size+=chunk.byteLength;if(self.size>maximum)limit();self.hash.update(chunk);for(let i=0;i<chunk.length;i+=65536){options.signal?.throwIfAborted();const text=decoder.decode(chunk.subarray(i,i+65536),{stream:true});if(text)yield text;}}const tail=decoder.decode();if(tail)yield tail;}catch(error){if(error instanceof TypeError)invalid();throw error;}})()[Symbol.asyncIterator]();}
  private async next(){
-  const signal=this.options.signal;signal?.throwIfAborted();const next=this.iterator.next();if(!signal)return next;let abort:(()=>void)|undefined;
-  try{return await Promise.race([next,new Promise<never>((_,reject)=>{abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();})]);}finally{if(abort)signal.removeEventListener('abort',abort);}
+  const signal=this.options.signal;signal?.throwIfAborted();const next=(this.iterator.next());if(!signal)return next;let abort:(()=>void|Promise<unknown>)|undefined;
+  try{return await Promise.race([next,new Promise<never>(async (_,reject)=>{abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)(await abort());})]);}finally{if(abort)signal.removeEventListener('abort',abort);}
  }
  async ensure(){this.options.signal?.throwIfAborted();while(this.position>=this.text.length){const next=await this.next();if(next.done)return false;this.text=next.value;this.position=0;}return true;}
  async peek(){return await this.ensure()?this.text[this.position]! : '';}
@@ -31,9 +31,9 @@ class Cursor{
    else{const escapes:Record<string,string>={'"':'"','\\':'\\','/':'/','b':'\b','f':'\f','n':'\n','r':'\r','t':'\t'};if(!Object.hasOwn(escapes,escape))invalid();yield escapes[escape]!;}
   }invalid();
  }
- async string(budget:Budget){let result='';for await(const chunk of this.stringChunks(budget))result+=chunk;return result;}
+ async string(budget:Budget){let result='';for await(const chunk of (await this.stringChunks(budget)))result+=chunk;return result;}
  async value(budget:Budget,depth=0):Promise<unknown>{
-  if(depth>16)limit();await this.whitespace(budget);const char=await this.peek();if(char==='"')return this.string(budget);
+  if(depth>16)limit();await this.whitespace(budget);const char=await this.peek();if(char==='"')return (await this.string(budget));
   if(char==='{'||char==='['){await this.take(budget);const object=char==='{',result:any=object?Object.create(null):[],seen=new Set<string>();await this.whitespace(budget);const end=object?'}':']';if(await this.peek()===end){await this.take(budget);return object?{...result}:result;}
    for(;;){let key='';if(object){key=await this.string(budget);if(seen.has(key))invalid();seen.add(key);await this.whitespace(budget);await this.expect(':',budget);}const value=await this.value(budget,depth+1);if(object)result[key]=value;else result.push(value);await this.whitespace(budget);const delimiter=await this.take(budget);if(delimiter===end)return object?{...result}:result;if(delimiter!==',')invalid();await this.whitespace(budget);}
   }
@@ -48,10 +48,10 @@ export async function decodeHistoryArchive<T>(source:AsyncIterable<Uint8Array>,o
   await cursor.expect('{');await cursor.whitespace();if(await cursor.peek()==='}')invalid();
   for(;;){const key=await cursor.string(budget);if(seen.has(key))invalid();seen.add(key);await cursor.whitespace();await cursor.expect(':');await cursor.whitespace();
    if(key==='content_base64'){
-    async function* contents(){let pending='',padded=false,size=0;const hash=createHash('sha256');for await(const chunk of cursor.stringChunks()){
+    async function* contents(){let pending='',padded=false,size=0;const hash=createHash('sha256');for await(const chunk of (await cursor.stringChunks())){
      options.signal?.throwIfAborted();if(!/^[A-Za-z0-9+/=]*$/.test(chunk)||padded&&chunk.length)invalid();pending+=chunk;const length=pending.length-pending.length%4;if(!length)continue;const encoded=pending.slice(0,length);pending=pending.slice(length);const decoded=Buffer.from(encoded,'base64');if(decoded.toString('base64')!==encoded)invalid();if(encoded.includes('=')){if(pending.length)invalid();padded=true;}size+=decoded.length;total+=decoded.length;if(size>bounds.file||total>bounds.total)limit();hash.update(decoded);if(decoded.length)yield decoded;
     }if(pending)invalid();contentDigest=hash.digest('hex');finished=true;}
-    token=await options.consume(contents(),index);if(!finished)throw new HistoryArchiveError('HISTORY_ARCHIVE_UNCONSUMED');
+    token=await options.consume((await contents()),index);if(!finished)throw new HistoryArchiveError('HISTORY_ARCHIVE_UNCONSUMED');
    }else value[key]=await cursor.value(budget);
    await cursor.whitespace();const delimiter=await cursor.take();if(delimiter==='}')break;if(delimiter!==',')invalid();await cursor.whitespace();
   }

@@ -24,22 +24,22 @@ test('idle backoff is bounded and work resets the next empty poll',()=>{
  const idle=new IdlePoll();assert.deepEqual(Array.from({length:8},()=>idle.next(true)),[250,500,1000,1000,1000,1000,1000,1000]);
  assert.equal(idle.next(false),0);assert.equal(idle.next(true),250);
 });
-test('empty and future-only claims plus dedupe reads need no write transaction',t=>{
- const db=openDatabase(':memory:');t.after(()=>db.close());const queue=new JobQueue(db),key=randomUUID();
- const id=queue.enqueue({kind:'provider.pull',key,payload:{documentId:'one'}},5000);
+test('empty and future-only claims plus dedupe reads need no write transaction',async t=>{
+ const db=(await openDatabase(':memory:'));t.after(async ()=>(await db.close()));const queue=new JobQueue(db),key=randomUUID();
+ const id=(await queue.enqueue({kind:'provider.pull',key,payload:{documentId:'one'}},5000));
  const transaction=db.transaction;db.transaction=(()=>{throw Error('unexpected writer reservation');}) as typeof db.transaction;
- assert.equal(queue.claim(100,30000,'provider.pull'),null);
- assert.equal(queue.hasPending(4999,'provider.pull'),false);assert.equal(queue.hasPending(5000,'provider.pull'),true);
- assert.equal(queue.enqueue({kind:'provider.pull',key,payload:{documentId:'one'}},5001),id);
- assert.throws(()=>queue.enqueue({kind:'provider.pull',key,payload:{documentId:'changed'}},5001),/Different payload/);
+ assert.equal((await queue.claim(100,30000,'provider.pull')),null);
+ assert.equal((await queue.hasPending(4999,'provider.pull')),false);assert.equal((await queue.hasPending(5000,'provider.pull')),true);
+ assert.equal((await queue.enqueue({kind:'provider.pull',key,payload:{documentId:'one'}},5001)),id);
+ await assert.rejects(async ()=>(await queue.enqueue({kind:'provider.pull',key,payload:{documentId:'changed'}},5001)),/Different payload/);
  db.transaction=transaction;
  // Even a future-dated exhausted row must be retired; an unexpired lease must not.
- db.prepare('UPDATE jobs SET attempts=max_attempts WHERE id=?').run(id);
- assert.equal(queue.hasPending(100,'provider.pull'),true);assert.equal(queue.claim(100,30000,'provider.pull'),null);
- assert.equal(queue.status(id)?.state,'failed');
+ (await db.prepare('UPDATE jobs SET attempts=max_attempts WHERE id=?').run(id));
+ assert.equal((await queue.hasPending(100,'provider.pull')),true);assert.equal((await queue.claim(100,30000,'provider.pull')),null);
+ assert.equal((await queue.status(id))?.state,'failed');
 });
 test('idle provider and preview workers reserve no writer lock after initial grant scan',async t=>{
- const db=openDatabase(':memory:');t.after(()=>db.close());
+ const db=(await openDatabase(':memory:'));t.after(async ()=>(await db.close()));
  const secrets={} as SecretConfigs,store={} as BlobStore;
  const vault=new CredentialVault(db,secrets),resolve=async()=>{throw Error('Unexpected provider IO');};
  const workers=[new PreviewWorker(db,store),new DeliveryWorker(db,store,vault,resolve),new IngressWorker(db,store,vault,resolve),new GoogleDiscoveryWorker(db,secrets),new GoogleImportWorker(db,store,secrets),new GoogleTrashWorker(db,secrets),new GoogleLifecycleWorker(db,secrets),new GoogleGrantsWorker(db,secrets),new GoogleStorageWorker(db,secrets),new GoogleWatchWorker(db,secrets,'https://wiki.example')];
@@ -52,30 +52,30 @@ test('idle provider and preview workers reserve no writer lock after initial gra
 });
 test('provider backoff preserves the 250ms catalogue scan cadence and aborts sleep',async t=>{
  const controller=new AbortController(),idle={async runOnce(){return 'idle';}},times:number[]=[];
- const loop=new ProviderLoop({tick(){times.push(performance.now());if(times.length===4)controller.abort();return {scanned:50};}},idle,idle);
+ const loop=new ProviderLoop({async tick(){await Promise.resolve();times.push(performance.now());if(times.length===4)controller.abort();return {scanned:50};}},idle,idle);
  await loop.run(controller.signal);
  for(let n=1;n<times.length;n++)assert.ok(times[n]-times[n-1]<480,'catalogue scan unexpectedly backed off');
  const stop=new AbortController();let calls=0;
- const empty=new ProviderLoop({tick(){calls++;return {scanned:0};}},idle,idle);
- const run=empty.run(stop.signal);await new Promise(resolve=>setTimeout(resolve,30));stop.abort();await run;assert.equal(calls,1);
+ const empty=new ProviderLoop({async tick(){calls++;return {scanned:0};}},idle,idle);
+ const run=(empty.run(stop.signal));await new Promise(resolve=>setTimeout(resolve,30));stop.abort();await run;assert.equal(calls,1);
 });
 
 test('new preview work is published after idle preflight and leases remain fenced',async t=>{
  const {mkdtemp,rm}=await import('node:fs/promises');
  const {BlobStore}=await import('../../apps/server/src/storage/blobs.ts');
  const {DocumentService}=await import('../../apps/server/src/documents.ts');
- const directory=await mkdtemp('/tmp/wiki-queue-preview-'),store=await BlobStore.open(directory),db=openDatabase(':memory:');
- t.after(async()=>{db.close();await rm(directory,{recursive:true,force:true});});
+ const directory=await mkdtemp('/tmp/wiki-queue-preview-'),store=await BlobStore.open(directory),db=(await openDatabase(':memory:'));
+ t.after(async()=>{(await db.close());await rm(directory,{recursive:true,force:true});});
  const worker=new PreviewWorker(db,store);assert.equal(await worker.runOnce(),'idle');
  const user=randomUUID(),group=randomUUID();
- db.prepare("INSERT INTO users(id,username,display_name,password_hash) VALUES(?,?,?,'!')").run(user,user,'Queue fixture');
- db.prepare('INSERT INTO groups(id,name) VALUES(?,?)').run(group,'Queue fixture');
- db.prepare('INSERT INTO memberships(user_id,group_id) VALUES(?,?)').run(user,group);
+ (await db.prepare("INSERT INTO users(id,username,display_name,password_hash) VALUES(?,?,?,'!')").run(user,user,'Queue fixture'));
+ (await db.prepare('INSERT INTO groups(id,name) VALUES(?,?)').run(group,'Queue fixture'));
+ (await db.prepare('INSERT INTO memberships(user_id,group_id) VALUES(?,?)').run(user,group));
  const source=await store.put((async function*(){yield Buffer.from('%PDF-1.7\nSynthetic queue fixture\n%%EOF');})(),{maxBytes:100});
- const created=new DocumentService(db,store).commitPreparedCreate({localOnly:true,userId:user,groupId:group,parentId:null,title:'Queue.pdf',format:'pdf'},source);
+ const created=(await new DocumentService(db,store).commitPreparedCreate({localOnly:true,userId:user,groupId:group,parentId:null,title:'Queue.pdf',format:'pdf'},source));
  assert.equal(await worker.runOnce(),'published');
- assert.equal((db.prepare('SELECT j.state FROM documents d JOIN jobs j ON j.id=d.preview_job_id WHERE d.id=?').get(created.documentId) as {state:string}).state,'succeeded');
- const queue=new JobQueue(db),id=queue.enqueue({kind:'provider.pull',key:randomUUID(),payload:{}},100);
- const first=queue.claim(100,30,'provider.pull')!;assert.equal(first.id,id);assert.equal(queue.hasPending(129,'provider.pull'),false);assert.equal(queue.hasPending(130,'provider.pull'),true);
- const second=queue.claim(130,30,'provider.pull')!;assert.equal(second.reclaimed,true);assert.equal(queue.complete(first,131),false);assert.equal(queue.complete(second,131),true);
+ assert.equal(((await db.prepare('SELECT j.state FROM documents d JOIN jobs j ON j.id=d.preview_job_id WHERE d.id=?').get(created.documentId)) as {state:string}).state,'succeeded');
+ const queue=new JobQueue(db),id=(await queue.enqueue({kind:'provider.pull',key:randomUUID(),payload:{}},100));
+ const first=(await queue.claim(100,30,'provider.pull'))!;assert.equal(first.id,id);assert.equal((await queue.hasPending(129,'provider.pull')),false);assert.equal((await queue.hasPending(130,'provider.pull')),true);
+ const second=(await queue.claim(130,30,'provider.pull'))!;assert.equal(second.reclaimed,true);assert.equal((await queue.complete(first,131)),false);assert.equal((await queue.complete(second,131)),true);
 });

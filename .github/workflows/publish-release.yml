@@ -8,15 +8,18 @@ concurrency:
   group: product-release-${{ github.repository }}
   cancel-in-progress: false
 jobs:
-  publish:
+  build:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
-      contents: write
-      packages: write
+      contents: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      checksums: ${{ steps.bundle.outputs.checksums }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Set image and release identifiers
@@ -29,35 +32,16 @@ jobs:
           set -euo pipefail
           printf 'IMAGE=ghcr.io/%s/yourwiki\n' "${OWNER,,}" >> "$GITHUB_ENV"
           printf 'RELEASE_TAG=build-%s-%s-%s\n' "${SHA:0:12}" "$RUN_ID" "$ATTEMPT" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build product image once
         run: docker build --tag local/product-base:release .
       - name: Build the PostgreSQL and Redis workspace base
         run: docker build --build-arg YWS_DATABASE_TYPE=postgres --build-arg YWS_SESSION_TYPE=redis --build-arg YWS_CACHE_TYPE=redis --build-arg YOURWIKI_STORAGE_PROVIDERS=local,google --build-arg YOURWIKI_DRIVE_TRANSPORT=rclone --tag local/product-workspace:release .
-      - name: Build and publish three product variants
+      - name: Build and verify three product variants
         env:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # Retry the same local layers if GHCR has not indexed a blob yet.
-          push_image() {
-            local delay
-            for delay in 0 10 30 60; do
-              sleep "$delay"
-              if docker push --platform linux/amd64 "$1" > "$2" 2>&1; then
-                cat "$2"
-                return 0
-              fi
-              tail -n 8 "$2" >&2
-              grep -Eqi 'unknown blob|blob unknown|temporarily unavailable|timeout|unexpected EOF|502|503|504' "$2" || return 1
-            done
-            return 1
-          }
           mkdir -p release-assets
           echo '[]' > release-assets/images.json
           for variant in standalone space-dependant full-workspace; do
@@ -76,38 +60,30 @@ jobs:
               test "$(jq -r '.[0].Config.Labels["net.yws.storage-providers"]' "$RUNNER_TEMP/image.json")" = local,google
               test "$(jq -r '.[0].Config.Labels["net.yws.drive-transport"]' "$RUNNER_TEMP/image.json")" = rclone
             fi
-            push_image "$image" "$RUNNER_TEMP/push-$variant.log"
-            digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push-$variant.log" | tail -1)
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            jq --arg variant "$variant" --arg image "$IMAGE@$digest" --arg tag "$image" --arg commit "$SHA" '. + [{variant:$variant,image:$image,tag:$tag,commit:$commit}]' release-assets/images.json > release-assets/images.new.json
+            image_id=$(docker image inspect --format '{{.Id}}' "$image")
+            jq --arg variant "$variant" --arg tag "$image" --arg id "$image_id" --arg commit "$SHA" '. + [{variant:$variant,tag:$tag,id:$id,commit:$commit}]' release-assets/images.json > release-assets/images.new.json
             mv release-assets/images.new.json release-assets/images.json
             cp "deploy/release-variants/$variant.compose.yaml" "release-assets/$variant.compose.yaml"
             cp "deploy/release-variants/$variant.json" "release-assets/$variant.json"
           done
-          for variant in standalone space-dependant full-workspace; do
-            docker tag "$IMAGE:$RELEASE_TAG-$variant" "$IMAGE:$variant"
-            push_image "$IMAGE:$variant" "$RUNNER_TEMP/alias-$variant.log"
-          done
       - name: Fetch the shared installation kit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: KernelPanica/YourWorkspace
           ref: 50bc1c0d868d5cb98e5ea241daa3cd3b88f53f82
           sparse-checkout: deploy
           path: workspace-kit
           persist-credentials: false
-      - name: Pin this product in the ecosystem Compose kit
+      - name: Prepare and validate the ecosystem Compose kit
         run: |
           set -euo pipefail
-          ref=$(jq -er '.[] | select(.variant=="full-workspace") | .image' release-assets/images.json)
-          [[ "$ref" =~ ^ghcr.io/[a-z0-9._-]+/yourwiki@sha256:[a-f0-9]{64}$ ]]
           mv release-assets/full-workspace.compose.yaml release-assets/full-workspace.product.compose.yaml
           cp workspace-kit/deploy/full-workspace.{compose.yaml,env.example} release-assets/
           cp workspace-kit/deploy/README.md release-assets/INSTALL.md
           cp deploy/release-variants/README.md release-assets/VARIANTS.md
           cd release-assets
-          sed -i "s|ghcr.io/kernelpanica/yourwiki:full-workspace|$ref|g" full-workspace.compose.yaml full-workspace.env.example
-          grep -Fq "$ref" full-workspace.compose.yaml
+          grep -Fq 'ghcr.io/kernelpanica/yourwiki:full-workspace' full-workspace.compose.yaml
+          grep -Fq 'ghcr.io/kernelpanica/yourwiki:full-workspace' full-workspace.env.example
           docker compose -f full-workspace.compose.yaml config --no-interpolate --quiet
       - name: Export and reload all three Docker images
         run: |
@@ -120,7 +96,6 @@ jobs:
             expected=$(docker image inspect -f '{{.Id}}' "$tag")
             docker image save "$tag" | gzip -1n > "$archive"
             test "$(stat -c %s "$archive")" -lt 2147483648
-            # The moving variant tag keeps the layers available on the runner.
             docker image rm "$tag"
             docker image load -i "$archive"
             test "$(docker image inspect -f '{{.Id}}' "$tag")" = "$expected"
@@ -132,9 +107,153 @@ jobs:
           echo 'Use the exported value with Compose. See VARIANTS.md for the base file or INSTALL.md for the full stack. Each archive contains one application only. Use --pull never --no-build when all required images are local.' >> DOCKER.md
           sha256sum *.tar.gz > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checksum the complete release bundle
+        id: bundle
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" release-assets/* --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes --latest
+          cd release-assets
+          sha256sum -- *.tar.gz *.yaml *.json *.md *.example > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          printf 'checksums=%s\n' "$(sha256sum SHA256SUMS | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Transfer the verified release bundle
+        id: transfer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: yourwiki-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: build
+    environment: production-release
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Require an immutable artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
+      - name: Download this run's verified release bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: release-assets
+      - name: Verify the transferred release bundle
+        env:
+          EXPECTED_CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_CHECKSUMS" =~ ^[a-f0-9]{64}$ ]]
+          cd release-assets
+          test -z "$(find . -mindepth 1 ! -type f -print -quit)"
+          printf '%s  SHA256SUMS\n' "$EXPECTED_CHECKSUMS" | sha256sum --check --strict
+          # Accept only known flat asset names before interpreting checksum paths.
+          for file in *; do
+            case "$file" in
+              SHA256SUMS|images.json|DOCKER.md|INSTALL.md|VARIANTS.md|full-workspace.env.example|full-workspace.product.compose.yaml) ;;
+              standalone.compose.yaml|space-dependant.compose.yaml|full-workspace.compose.yaml) ;;
+              standalone.json|space-dependant.json|full-workspace.json) ;;
+              yourwiki-standalone.tar.gz|yourwiki-space-dependant.tar.gz|yourwiki-full-workspace.tar.gz) ;;
+              *) echo "Unexpected release asset" >&2; exit 1 ;;
+            esac
+          done
+          test "$(find . -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 16
+          test "$(wc -l < SHA256SUMS)" -eq 15
+          while IFS= read -r line; do
+            [[ "$line" =~ ^[a-f0-9]{64}\ \ [a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          done < SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          diff -u <(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort) <(cut -c 67- SHA256SUMS | sort)
+      - name: Check all image IDs before registry login
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ needs.build.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${OWNER,,}/yourwiki"
+          RELEASE_TAG="build-${SHA:0:12}-$RUN_ID-$ATTEMPT"
+          # Recompute destinations from trusted context, never artifact metadata.
+          jq -e --arg image "$IMAGE" --arg tag "$RELEASE_TAG" --arg sha "$SHA" '
+            type == "array" and length == 3 and
+            (map(.variant) | sort) == ["full-workspace", "space-dependant", "standalone"] and
+            all(.[]; .commit == $sha and .tag == ($image + ":" + $tag + "-" + .variant) and
+              (.id | test("^sha256:[a-f0-9]{64}$")))' release-assets/images.json
+          for variant in standalone space-dependant full-workspace; do
+            docker image load -i "release-assets/yourwiki-$variant.tar.gz"
+          done
+          for variant in standalone space-dependant full-workspace; do
+            tag="$IMAGE:$RELEASE_TAG-$variant"
+            expected=$(jq -er --arg v "$variant" '.[] | select(.variant == $v) | .id' release-assets/images.json)
+            test "$(docker image inspect --format '{{.Id}}' "$tag")" = "$expected"
+          done
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+      - name: Publish verified images and GitHub release
+        env:
+          SHA: ${{ github.sha }}
+          GH_REPO: ${{ github.repository }}
+          REGISTRY_USER: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+          DOCKER_CONFIG: ${{ runner.temp }}/release-docker-config
+        run: |
+          set -euo pipefail
+          mkdir -p "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          push_image() {
+            local delay
+            for delay in 0 10 30 60; do
+              sleep "$delay"
+              if docker push --platform linux/amd64 "$1" > "$2" 2>&1; then
+                cat "$2"
+                return 0
+              fi
+              tail -n 8 "$2" >&2
+              grep -Eqi 'unknown blob|blob unknown|temporarily unavailable|timeout|unexpected EOF|502|503|504' "$2" || return 1
+            done
+            return 1
+          }
+          echo '[]' > "$RUNNER_TEMP/images.json"
+          for variant in standalone space-dependant full-workspace; do
+            tag="$IMAGE:$RELEASE_TAG-$variant"
+            push_image "$tag" "$RUNNER_TEMP/push-$variant.log"
+            digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push-$variant.log" | tail -1)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            jq --arg variant "$variant" --arg image "$IMAGE@$digest" --arg tag "$tag" --arg commit "$SHA" '. + [{variant:$variant,image:$image,tag:$tag,commit:$commit}]' "$RUNNER_TEMP/images.json" > "$RUNNER_TEMP/images.new.json"
+            mv "$RUNNER_TEMP/images.new.json" "$RUNNER_TEMP/images.json"
+          done
+          cp "$RUNNER_TEMP/images.json" release-assets/images.json
+          ref=$(jq -er '.[] | select(.variant == "full-workspace") | .image' release-assets/images.json)
+          [[ "$ref" =~ ^ghcr.io/[a-z0-9._-]+/yourwiki@sha256:[a-f0-9]{64}$ ]]
+          cd release-assets
+          for file in full-workspace.compose.yaml full-workspace.env.example; do
+            grep -Fq 'ghcr.io/kernelpanica/yourwiki:full-workspace' "$file"
+            sed -i "s|ghcr.io/kernelpanica/yourwiki:full-workspace|$ref|g" "$file"
+            grep -Fq "$ref" "$file"
+            ! grep -Fq 'ghcr.io/kernelpanica/yourwiki:full-workspace' "$file"
+          done
+          for variant in standalone space-dependant full-workspace; do
+            docker tag "$IMAGE:$RELEASE_TAG-$variant" "$IMAGE:$variant"
+            push_image "$IMAGE:$variant" "$RUNNER_TEMP/alias-$variant.log"
+          done
+          sha256sum -- *.tar.gz *.yaml *.json *.md *.example > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          notes=(--generate-notes)
+          # Only read data pinned to the released commit. No checkout or product code in this job.
+          gh api "repos/$GH_REPO/commits/$SHA" --jq '.files[].filename' > "$RUNNER_TEMP/changed-files"
+          if grep -Fxq CHANGELOG.md "$RUNNER_TEMP/changed-files"; then
+            gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$SHA" --jq .content | base64 --decode > "$RUNNER_TEMP/changelog.md"
+            awk '/^## / { if (section) exit; section=1 } section' "$RUNNER_TEMP/changelog.md" > "$RUNNER_TEMP/patch.md"
+            test -s "$RUNNER_TEMP/patch.md"
+            notes=(--notes-file "$RUNNER_TEMP/patch.md")
+          fi
+          gh release create "$RELEASE_TAG" ./* --repo "$GH_REPO" --target "$SHA" --title "$RELEASE_TAG" "${notes[@]}" --latest

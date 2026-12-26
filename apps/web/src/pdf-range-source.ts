@@ -1,3 +1,4 @@
+import { http } from './http.ts';
 import {sessionIsCurrent,sessionSnapshot} from './session-fence.ts';
 /** Owns only network IO: cancelling it leaves the PDF worker and local annotations intact. */
 export class PdfRangeSource {
@@ -12,7 +13,7 @@ export class PdfRangeSource {
  async request(begin:number,end:number){
   if(this.controller.signal.aborted||!sessionIsCurrent(this.session.generation))return;
   try{
-   const response=await fetch(this.url,{credentials:'same-origin',cache:'no-store',signal:this.controller.signal,headers:{Range:`bytes=${begin}-${end-1}`}});
+   const response=await http.request(this.url,{credentials:'same-origin',cache:'no-store',signal:this.controller.signal,headers:{Range:`bytes=${begin}-${end-1}`}});
    if(response.status!==206||response.headers.get('content-range')!==`bytes ${begin}-${end-1}/${this.length}`)throw new Error('INVALID_PDF_RANGE');
    const data=new Uint8Array(await response.arrayBuffer());
    if(this.controller.signal.aborted||!sessionIsCurrent(this.session.generation))return;

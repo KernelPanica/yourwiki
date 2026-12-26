@@ -1,3 +1,4 @@
+import {documentSourceAdmissionSql} from './document-visibility.ts';
 import {derivedViewer} from './derived-viewer.ts';
 import type {DocumentOperationTimeline} from './providers/provider-operation-routes.ts';
 import {registerDocumentDownload} from './http/document-download.ts';
@@ -40,8 +41,8 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
   const originals=googleAccessConfigured?new GoogleOriginals(db):null;
   const pdfLayers = new PdfLayerService(db, store, { maxBytes });
   const origin = new URL(publicUrl).origin;
-  function identity(request: FastifyRequest, reply: FastifyReply, mutation = false) {
-    const session = authenticateSession(db, sessionCookie(request));
+  async function identity(request: FastifyRequest, reply: FastifyReply, mutation = false) {
+    const session = (await authenticateSession(db, sessionCookie(request)));
     if (!session) { reply.code(401).send(errorEnvelope('SESSION_REQUIRED', request.id)); return null; }
     if (mutation && (request.headers.origin !== origin || typeof request.headers['x-csrf-token'] !== 'string' || !validCsrf(session, request.headers['x-csrf-token']))) {
       reply.code(403).send(errorEnvelope('CSRF_REJECTED', request.id)); return null;
@@ -61,47 +62,112 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     return reply.code(status).send(body);
   };
 
-  function visible(userId: string, id: string) {
-    const document = service.getAvailable(userId, id);
-    const storagePending=!!db.prepare("SELECT 1 FROM google_storage_exports WHERE document_id=? AND state!='confirmed'").get(id);
-    return document ? { ...document,breadcrumbs:documentBreadcrumbs(db,userId,id,access),...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format) && access.allowsSourceDelivery(userId,id), ...(googleTrashConfigured&&db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id)?{googleTrash:true}:{}),write: !storagePending && access.allows(userId, id, 'write'), export: access.allowsSourceDelivery(userId, id) } } : null;
+  async function visible(userId: string, id: string) {
+    const document = (await service.getAvailable(userId, id));
+    const storagePending=!!(await db.prepare("SELECT 1 FROM google_storage_exports WHERE document_id=? AND state!='confirmed'").get(id));
+    return document ? { ...document,breadcrumbs:(await documentBreadcrumbs(db,userId,id,access)),...(storagePending?{storagePending:true}:{}), capabilities: { office: !storagePending && officeConfigured && officeFormats.has(document.format) && (await access.allowsSourceDelivery(userId,id)), ...(googleTrashConfigured&&(await db.prepare("SELECT 1 FROM users u,provider_source_bindings b JOIN provider_connections c ON c.id=b.connection_id WHERE u.id=? AND u.active=1 AND u.admin_role IN ('giga','simple') AND b.document_id=? AND c.provider='google' AND c.enabled=1").get(userId,id))?{googleTrash:true}:{}),write: !storagePending && (await access.allows(userId, id, 'write')), export: (await access.allowsSourceDelivery(userId, id)) } } : null;
   }
-  app.get<{Querystring:{after?:string;limit?:string}}>('/api/recent', (request,reply)=>{
-    const actor=identity(request,reply);if(!actor)return;
+  app.get<{Querystring:{after?:string;limit?:string}}>('/api/recent', async (request,reply)=>{
+    const actor=(await identity(request,reply));if(!actor)return;
     const query=request.query;
     if(Object.keys(query).some(key=>!['after','limit'].includes(key))||query.after!==undefined&&typeof query.after!=='string'||query.limit!==undefined&&(typeof query.limit!=='string'||!/^[1-9][0-9]{0,2}$/.test(query.limit)))return reply.code(400).send(errorEnvelope('INVALID_REQUEST',request.id));
-    try{const page=recent.list(actor.userId,{after:query.after,limit:query.limit===undefined?undefined:Number(query.limit)});return {...page,items:page.items.map(document=>({...document,capabilities:{office:officeConfigured&&officeFormats.has(document.format)&&access.allowsSourceDelivery(actor.userId,document.id),write:access.allows(actor.userId,document.id,'write'),export:access.allowsSourceDelivery(actor.userId,document.id)}}))};}catch(error){return fail(error,request,reply);}
+    try{const page=(await recent.list(actor.userId,{after:query.after,limit:query.limit===undefined?undefined:Number(query.limit)}));return {...page,items:(await (async()=>{const out=[];for(const value of page.items)out.push(await (async document=>({...document,capabilities:{office:officeConfigured&&officeFormats.has(document.format)&&(await access.allowsSourceDelivery(actor.userId,document.id)),write:(await access.allows(actor.userId,document.id,'write')),export:(await access.allowsSourceDelivery(actor.userId,document.id))}}))(value));return out;})())};}catch(error){return fail(error,request,reply);}
   });
-  app.post<{Params:{id:string}}>('/api/documents/:id/visit',{schema:{params:idSchema}},(request,reply)=>{
-    const actor=identity(request,reply,true);if(!actor)return;
-    try{recent.record(actor.userId,request.params.id);return reply.code(204).send();}catch(error){return fail(error,request,reply);}
+  app.post<{Params:{id:string}}>('/api/documents/:id/visit',{schema:{params:idSchema}},async (request,reply)=>{
+    const actor=(await identity(request,reply,true));if(!actor)return;
+    try{(await recent.record(actor.userId,request.params.id));return reply.code(204).send();}catch(error){return fail(error,request,reply);}
   });
+  // Navigation needs only these safe fields, not source delivery or editor capabilities.
+  app.get<{ Querystring: { ids: string } }>(
+    "/api/document-metadata",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          required: ["ids"],
+          properties: { ids: { type: "string", maxLength: 6000 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = await identity(request, reply);
+      if (!actor) return;
+      let ids: string[];
+      try {
+        const value: unknown = JSON.parse(request.query.ids);
+        if (
+          encodeURIComponent(request.query.ids).length > 6000 ||
+          !Array.isArray(value) ||
+          value.length > 100 ||
+          value.some(
+            (id) => typeof id !== "string" || !id.length || id.length > 128,
+          )
+        ) {
+          return reply
+            .code(400)
+            .send(errorEnvelope("INVALID_REQUEST", request.id));
+        }
+        ids = [...new Set(value)];
+      } catch {
+        return reply.code(400).send(errorEnvelope("INVALID_REQUEST", request.id));
+      }
+      if (!ids.length) return { items: [] };
+      const rows = (await db
+        .prepare(
+          `SELECT d.id,d.title,d.format FROM documents d
+        JOIN resources r ON r.id=d.id JOIN users u ON u.id=? AND u.active=1
+        WHERE d.id IN (${ids.map(() => "?").join(",")}) AND d.local_revision>0 AND r.trashed=0
+        AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id)
+        AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)
+        AND (d.published_revision IS NOT NULL OR (${documentSourceAdmissionSql}))
+      `,
+        )
+        .all(actor.userId, ...ids)) as {
+        id: string;
+        title: string;
+        format: string;
+      }[];
+      const visible = new Map<
+        string,
+        { id: string; title: string; format: string }
+      >();
+      for (const row of rows) {
+        if (await access.allows(actor.userId, row.id, "read"))
+          visible.set(row.id, row);
+      }
+      return {
+        items: ids.flatMap((id) => (visible.has(id) ? [visible.get(id)!] : [])),
+      };
+    },
+  );
+
   app.get<{ Querystring: { after?: string; limit?: number; q?:string } }>('/api/documents', { schema: { querystring: {
     type: 'object', additionalProperties: false, properties: { q:{type:'string',maxLength:200}, after: { type: 'string', maxLength: 128 }, limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 } },
   } } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
-    const candidates=db.prepare(`SELECT d.id FROM documents d JOIN resources r ON r.id=d.id WHERE d.local_revision>0 AND r.trashed=0 AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id) AND d.id>? AND yourwiki_title_matches(d.title,?) ORDER BY d.id`).iterate(request.query.after??'',request.query.q?.trim()??'') as Iterable<{id:string}>;
+    const actor = (await identity(request, reply)); if (!actor) return;
+    const candidates=(await db.prepare(`SELECT d.id FROM documents d JOIN resources r ON r.id=d.id WHERE d.local_revision>0 AND r.trashed=0 AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id) AND d.id>? AND yourwiki_title_matches(d.title,?) ORDER BY d.id`).iterate(request.query.after??'',request.query.q?.trim()??'')) as Iterable<{id:string}>;
     const items=[];let nextCursor:string|null=null;
-    for(const row of candidates){const document=visible(actor.userId,row.id);if(!document)continue;if(items.length>=(request.query.limit??50)){nextCursor=items.at(-1)!.id;break;}items.push(document);}
+    for(const row of candidates){const document=(await visible(actor.userId,row.id));if(!document)continue;if(items.length>=(request.query.limit??50)){nextCursor=items.at(-1)!.id;break;}items.push(document);}
     return {items,nextCursor};
   });
 
   app.get<{ Params: { id: string } }>('/api/documents/:id', { schema: { params: idSchema } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
-    return visible(actor.userId, request.params.id) ?? notFound(request, reply);
+    const actor = (await identity(request, reply)); if (!actor) return;
+    return (await visible(actor.userId, request.params.id)) ?? notFound(request, reply);
   });
   app.patch<{ Params: { id: string }; Body: {title?: unknown; baseTitle?: unknown} | null }>('/api/documents/:id', {
     bodyLimit: 32768,
     schema: {params: idSchema},
-  }, (request, reply) => {
-    const actor = identity(request, reply, true);
+  }, async (request, reply) => {
+    const actor = (await identity(request, reply, true));
     if (!actor) return;
     try {
       const {title, baseTitle} = request.body ?? {};
       if (typeof title !== 'string' || typeof baseTitle !== 'string' || baseTitle.length > 4096) {
         throw new DocumentError('INVALID_REQUEST');
       }
-      return service.rename(actor.userId, request.params.id, title, baseTitle);
+      return (await service.rename(actor.userId, request.params.id, title, baseTitle));
     } catch (error) {
       if (error instanceof DocumentError && error.code === 'CONFLICT') {
         return reply.code(409).send(errorEnvelope('CONFLICT', request.id));
@@ -110,15 +176,15 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     }
   });
   app.get<{ Params: { id: string } }>('/api/documents/:id/processing', { schema: { params: idSchema } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
-    return service.processingStatus(actor.userId, request.params.id) ?? notFound(request, reply);
+    const actor = (await identity(request, reply)); if (!actor) return;
+    return (await service.processingStatus(actor.userId, request.params.id)) ?? notFound(request, reply);
   });
 
   // A manifest receipt, not a caller-supplied digest, authorizes asset lookup.
   async function manifest(request: FastifyRequest, reply: FastifyReply, id: string, digest: string) {
-    const actor = identity(request, reply); if (!actor) return null;
-    const source=/^[a-f0-9]{64}$/.test(digest)&&service.getPublished(actor.userId,id)
-      ? db.prepare('SELECT v.digest,v.size FROM preview_manifests p JOIN document_versions v ON v.document_id=p.document_id AND v.revision=p.revision WHERE p.document_id=? AND p.manifest_digest=?').get(id,digest) as {digest:string;size:number}|undefined
+    const actor = (await identity(request, reply)); if (!actor) return null;
+    const source=/^[a-f0-9]{64}$/.test(digest)&&(await service.getPublished(actor.userId,id))
+      ? (await db.prepare('SELECT v.digest,v.size FROM preview_manifests p JOIN document_versions v ON v.document_id=p.document_id AND v.revision=p.revision WHERE p.document_id=? AND p.manifest_digest=?').get(id,digest)) as {digest:string;size:number}|undefined
       : undefined;
     if (!source) {
       notFound(request, reply); return null;
@@ -129,25 +195,25 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     return {actor,source,value};
   }
   app.get<{ Params: { id: string } }>('/api/documents/:id/view', { schema: { params: idSchema } }, async (request, reply) => {
-    try{const actor = identity(request, reply); if (!actor) return;
-    const document = visible(actor.userId, request.params.id);
+    try{const actor = (await identity(request, reply)); if (!actor) return;
+    const document = (await visible(actor.userId, request.params.id));
     if (!document) return notFound(request, reply);
-    const timelineCursor=operationTimeline?.baseline(document.id);
+    const timelineCursor=await operationTimeline?.baseline(document.id);
     const timelineSeed=()=>operationTimeline&&timelineCursor!==undefined?{operationTimeline:operationTimeline.seed(actor,document.id,timelineCursor)}:{};
     if(!document.manifestDigest)return {...timelineSeed(),document,manifest:{kind:'pending',primary:'',artifacts:[]},presentation:null,
-      googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),
-      sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id)};
+      googleActivity:(await googleActivity.status(actor.userId,document.id)),...(originals?{googleOriginal:(await originals.describe(actor.userId,document.id))}:{}),
+      sourceDelivery:(await sourceDelivery.status(actor.userId,document.id)),sourceSync:(await sourceSync.status(actor.userId,document.id)),sourceSyncAction:(await sourceSyncActions.active(actor.userId,document.id))};
     const receipt = await manifest(request, reply, document.id, document.manifestDigest);
     if (!receipt) return;
-    const value=derivedViewer(receipt.value,receipt.source.digest,access.allowsSourceDelivery(actor.userId,document.id));
+    const value=derivedViewer(receipt.value,receipt.source.digest,(await access.allowsSourceDelivery(actor.userId,document.id)));
     let presentation = null;
     if (value.kind === 'presentation') {
       const primary = value.artifacts.find(item => item.name === value.primary);
       if (!primary || primary.mimeType !== 'application/json' || primary.size > 1024 * 1024) throw new Error('Invalid presentation index');
       presentation = JSON.parse((await buffer(await store.read(primary.digest))).toString());
     }
-    if(!identity(request,reply))return;
-    return {...timelineSeed(), googleActivity:googleActivity.status(actor.userId,document.id),...(originals?{googleOriginal:originals.describe(actor.userId,document.id)}:{}),document, manifest: value, presentation,sourceDelivery:sourceDelivery.status(actor.userId,document.id),sourceSync:sourceSync.status(actor.userId,document.id),sourceSyncAction:sourceSyncActions.active(actor.userId,document.id) };}catch(error){return fail(error,request,reply);}
+    if(!(await identity(request,reply)))return;
+    return {...timelineSeed(), googleActivity:(await googleActivity.status(actor.userId,document.id)),...(originals?{googleOriginal:(await originals.describe(actor.userId,document.id))}:{}),document, manifest: value, presentation,sourceDelivery:(await sourceDelivery.status(actor.userId,document.id)),sourceSync:(await sourceSync.status(actor.userId,document.id)),sourceSyncAction:(await sourceSyncActions.active(actor.userId,document.id)) };}catch(error){return fail(error,request,reply);}
   });
   app.get<{ Params: { id: string; digest: string } }>('/api/documents/:id/previews/:digest', async (request, reply) => {
     const receipt = await manifest(request, reply, request.params.id, request.params.digest);
@@ -160,7 +226,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     const value=receipt.value;
     const asset = value.artifacts.find(item => item.name === request.params.name);
     if (!asset) return notFound(request, reply);
-    if(asset.digest===receipt.source.digest&&!access.allowsSourceDelivery(receipt.actor.userId,request.params.id))
+    if(asset.digest===receipt.source.digest&&!(await access.allowsSourceDelivery(receipt.actor.userId,request.params.id)))
       return reply.code(403).send(errorEnvelope('ACCESS_DENIED',request.id));
     reply.header('content-security-policy', previewCsp);
     reply.header('cross-origin-resource-policy', 'same-origin');
@@ -171,33 +237,33 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${asset.size}`);
     const source=await store.read(asset.digest,range);
     let nextCheck=0;
-    const allowed=(force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=authenticateSession(db,sessionCookie(request));const ok=current?.userId===receipt.actor.userId&&!!service.getPublished(current.userId,request.params.id)&&(asset.digest!==receipt.source.digest||access.allowsSourceDelivery(current.userId,request.params.id));if(ok)nextCheck=now+1000;return ok;};
-    if(!allowed(true)){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
-    return reply.send(Readable.from((async function*(){try{let first=true;for await(const chunk of source){if(!allowed(first))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})()));
+    const allowed=async (force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=(await authenticateSession(db,sessionCookie(request)));const ok=current?.userId===receipt.actor.userId&&!!(await service.getPublished(current.userId,request.params.id))&&(asset.digest!==receipt.source.digest||(await access.allowsSourceDelivery(current.userId,request.params.id)));if(ok)nextCheck=now+1000;return ok;};
+    if(!(await allowed(true))){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((await (async function*(){try{let first=true;for await(const chunk of source){if(!(await allowed(first)))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})())));
   });
-  registerDocumentDownload(app,store,request=>authenticateSession(db,sessionCookie(request)),(userId,id)=>{
-    const published=service.getPublished(userId,id);
+  registerDocumentDownload(app,store,async request=>(await authenticateSession(db,sessionCookie(request))),async (userId,id)=>{
+    const published=(await service.getPublished(userId,id));
     if (!published) return null;
-    if (!access.allowsSourceDelivery(userId,id)) return 'denied';
-    const source=db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?')
-      .get(id,published.revision) as {digest:string;size:number};
+    if (!(await access.allowsSourceDelivery(userId,id))) return 'denied';
+    const source=(await db.prepare('SELECT digest,size FROM document_versions WHERE document_id=? AND revision=?')
+      .get(id,published.revision)) as {digest:string;size:number};
     return {...source,format:published.format};
   });
 
   // Layer revisions and recovery IDs authorize lookup; raw blob digests never do.
   app.get<{ Params: { id: string } }>('/api/documents/:id/pdf', { schema: { params: idSchema } }, async (request, reply) => {
-    const actor = identity(request, reply); if (!actor) return;
-    return pdfLayers.state(actor.userId, request.params.id) ?? notFound(request, reply);
+    const actor = (await identity(request, reply)); if (!actor) return;
+    return (await pdfLayers.state(actor.userId, request.params.id)) ?? notFound(request, reply);
   });
   async function pdfBytes(request: FastifyRequest, reply: FastifyReply, recovery: boolean) {
-    const actor = identity(request, reply); if (!actor) return;
+    const actor = (await identity(request, reply)); if (!actor) return;
     const params = request.params as { id: string; revision?: number; recoveryId?: string };
-    if (!pdfLayers.state(actor.userId, params.id)) return notFound(request, reply);
+    if (!(await pdfLayers.state(actor.userId, params.id))) return notFound(request, reply);
     const blob = (recovery
-      ? db.prepare('SELECT digest,size FROM recovery_copies WHERE id=? AND document_id=? AND author_id=?').get(params.recoveryId, params.id, actor.userId)
-      : db.prepare('SELECT digest,size FROM pdf_layer_versions WHERE document_id=? AND revision=?').get(params.id, params.revision)) as { digest: string; size: number } | undefined;
+      ? (await db.prepare('SELECT digest,size FROM recovery_copies WHERE id=? AND document_id=? AND author_id=?').get(params.recoveryId, params.id, actor.userId))
+      : (await db.prepare('SELECT digest,size FROM pdf_layer_versions WHERE document_id=? AND revision=?').get(params.id, params.revision))) as { digest: string; size: number } | undefined;
     if (!blob) return notFound(request, reply);
-    if (!access.allowsSourceDelivery(actor.userId, params.id)) return reply.code(403).send(errorEnvelope('ACCESS_DENIED', request.id));
+    if (!(await access.allowsSourceDelivery(actor.userId, params.id))) return reply.code(403).send(errorEnvelope('ACCESS_DENIED', request.id));
     const range = byteRange(request.headers.range, blob.size);
     reply.header('accept-ranges', 'bytes').header('cross-origin-resource-policy', 'same-origin');
     reply.header('content-security-policy', previewCsp);
@@ -207,27 +273,27 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
     if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${blob.size}`);
     const source=await store.read(blob.digest,range);
     let nextCheck=0;
-    const allowed=(force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=authenticateSession(db,sessionCookie(request));const ok=current?.userId===actor.userId&&access.allowsSourceDelivery(current.userId,params.id);if(ok)nextCheck=now+1000;return ok;};
-    if(!allowed(true)){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
-    return reply.send(Readable.from((async function*(){try{let first=true;for await(const chunk of source){if(!allowed(first))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})()));
+    const allowed=async (force=false)=>{const now=Date.now();if(!force&&now<nextCheck)return true;const current=(await authenticateSession(db,sessionCookie(request)));const ok=current?.userId===actor.userId&&(await access.allowsSourceDelivery(current.userId,params.id));if(ok)nextCheck=now+1000;return ok;};
+    if(!(await allowed(true))){source.destroy();return reply.code(403).type('application/json').removeHeader('content-length').send(errorEnvelope('ACCESS_DENIED',request.id));}
+    return reply.send(Readable.from((await (async function*(){try{let first=true;for await(const chunk of source){if(!(await allowed(first)))throw new DocumentError('ACCESS_DENIED');first=false;yield chunk;}}finally{source.destroy();}})())));
   }
   app.get('/api/documents/:id/pdf/layers/:revision', { schema: { params: {
     type: 'object', required: ['id','revision'], properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, revision: { type: 'integer', minimum: 1 } },
-  } } }, (request, reply) => pdfBytes(request, reply, false));
+  } } }, async (request, reply) => (await pdfBytes(request, reply, false)));
   app.get('/api/documents/:id/pdf/recovery/:recoveryId', { schema: { params: {
     type: 'object', required: ['id','recoveryId'], properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, recoveryId: { type: 'string', format: 'uuid' } },
-  } } }, (request, reply) => pdfBytes(request, reply, true));
+  } } }, async (request, reply) => (await pdfBytes(request, reply, true)));
 
   // Encapsulation limits the unbuffered parser to file mutation routes.
   app.register(async upload => {
     upload.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
-    upload.addHook('onRequest', async (request, reply) => { identity(request, reply, true); });
+    upload.addHook('onRequest', async (request, reply) => { (await identity(request, reply, true)); });
     const query = { type: 'object', additionalProperties: false, required: ['title', 'format'], properties: {
       title: { type: 'string', minLength: 1, maxLength: 200 }, format: { type: 'string', pattern: '^[a-z0-9][a-z0-9.-]{0,31}$' },
       parentId: { type: 'string', minLength: 1, maxLength: 128 }, groupId: { type: 'string', minLength: 1, maxLength: 128 },
     } };
     async function receive(request: FastifyRequest, reply: FastifyReply, save: boolean) {
-      const actor = identity(request, reply, true); if (!actor) return;
+      const actor = (await identity(request, reply, true)); if (!actor) return;
       if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream') return reply.code(415).send(errorEnvelope('UNSUPPORTED_MEDIA_TYPE', request.id));
       const controller = new AbortController();
       const abort = () => controller.abort();
@@ -247,7 +313,7 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
         baseRevision: { type: 'integer', minimum: 1 }, layerRevision: { type: 'integer', minimum: 0 }, replaceStaleLayer: { type: 'boolean', default: false },
       },
     } } }, async (request, reply) => {
-      const actor = identity(request, reply, true); if (!actor) return;
+      const actor = (await identity(request, reply, true)); if (!actor) return;
       if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream') return reply.code(415).send(errorEnvelope('UNSUPPORTED_MEDIA_TYPE', request.id));
       const controller = new AbortController(), abort = () => controller.abort();
       request.raw.once('aborted', abort);
@@ -257,9 +323,9 @@ export function registerDocuments(app: FastifyInstance, db: Database, store: Blo
       } catch (error) { return fail(error, request, reply); }
       finally { request.raw.removeListener('aborted', abort); }
     });
-    upload.post('/api/documents', { schema: { querystring: query } }, (request, reply) => receive(request, reply, false));
+    upload.post('/api/documents', { schema: { querystring: query } }, async (request, reply) => (await receive(request, reply, false)));
     upload.put('/api/documents/:id/content', { schema: { params: idSchema, querystring: {
       type: 'object', additionalProperties: false, required: ['baseRevision'], properties: { baseRevision: { type: 'integer', minimum: 0 } },
-    } } }, (request, reply) => receive(request, reply, true));
+    } } }, async (request, reply) => (await receive(request, reply, true)));
   });
 }

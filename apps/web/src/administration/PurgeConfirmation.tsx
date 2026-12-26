@@ -1,5 +1,5 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
-import {mountDialog,noticeRole,submissionGuard} from '../sdk/interactions';
+import {mountDialog,noticeRole,submissionGuard} from '@yourworkspace/client/interactions';
 import {Notice,tr} from './shared.tsx';
 import './purge-confirmation.css';
 

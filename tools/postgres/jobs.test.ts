@@ -8,10 +8,10 @@ test('workers share dedupe, claim exactly once, fence expired owners, retry and 
  const queue=new PostgresJobQueue(pool);
  const job={kind:'preview.build',key:'example',payload:{id:'fixture'},maxAttempts:3};
  try{
-  const ids=await Promise.all(Array.from({length:8},()=>queue.enqueue(job,100)));
+  const ids=await Promise.all(Array.from({length:8},async ()=>(await queue.enqueue(job,100))));
   assert.equal(new Set(ids).size,1);
   await assert.rejects(queue.enqueue({...job,payload:{id:'different'}},101),/Different payload/);
-  const claims=await Promise.all(Array.from({length:8},()=>queue.claim(102,10,['preview.build'])));
+  const claims=await Promise.all(Array.from({length:8},async ()=>(await queue.claim(102,10,['preview.build']))));
   const valid=claims.filter(c=>c!==null);
   assert.equal(valid.length,1);const first=valid[0]!;
   assert.equal(first.reclaimed,false);
