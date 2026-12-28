@@ -33,7 +33,7 @@
     "@yourworkspace/api-keys": "file:../../vendor/sdk/yourworkspace-api-keys-1.3.0.tgz",
     "@yourworkspace/client": "file:../../vendor/sdk/yourworkspace-client-1.2.0.tgz",
     "@yourworkspace/service": "file:../../vendor/sdk/yourworkspace-service-1.2.0.tgz",
-    "@yourworkspace/shell-ui": "file:../../vendor/sdk/yourworkspace-shell-ui-1.1.0.tgz",
+    "@yourworkspace/shell-ui": "file:../../vendor/sdk/yourworkspace-shell-ui-1.1.1.tgz",
     "@yourworkspace/postgres": "file:../../vendor/sdk/yourworkspace-postgres-1.0.0.tgz"
   },
   "devDependencies": {

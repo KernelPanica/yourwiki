@@ -34,7 +34,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@yourworkspace/client": "file:../../vendor/sdk/yourworkspace-client-1.2.0.tgz",
-    "@yourworkspace/shell-ui": "file:../../vendor/sdk/yourworkspace-shell-ui-1.1.0.tgz"
+    "@yourworkspace/shell-ui": "file:../../vendor/sdk/yourworkspace-shell-ui-1.1.1.tgz"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

@@ -39,6 +39,8 @@ RUN sh build.sh "$YOURWIKI_STORAGE_PROVIDERS" /out
 
 FROM node:24-bookworm-slim AS web-build
 ARG YOURWIKI_STORAGE_PROVIDERS
+ARG YOURWIKI_PREVIOUS_TASK_ORIGIN=""
+ARG YOURWIKI_CURRENT_TASK_ORIGIN=""
 ARG YWS_PALETTE
 ARG YWS_COLOR_MODE
 RUN apt-get update && apt-get install -y --no-install-recommends librsvg2-bin imagemagick && rm -rf /var/lib/apt/lists/*

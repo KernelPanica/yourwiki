@@ -1,6 +1,6 @@
 37488651d91200a3238df89fa79a9c3ce2959fd2cd6734110e70b6a5bb5d0e71  docs/admin-api-access.md
 9764749a34c15d6b070e6aaee817519b503fb31fa793786930a14aa8900b88c5  tools/sdk-compile-css.mjs
-df9d67a643125b55ae9b740282221fc4523390073d54735aee9ae1385d6f2365  vendor/contracts/SDK-source.sha256
+f39e415bd2e6075ccf0adbfc7ec8b0ca0bded5991c35f5d4c56dde6bf8362180  vendor/contracts/SDK-source.sha256
 b2a8f473a7f72228195f4062405d48ad2c2e97c574f1cf3c331cc14abc86cc29  vendor/contracts/check-sdk-sources.mjs
 74ee4d121463989183f9a9b848577eb2434f3f5d095de2a4b197bf29ffa2399b  vendor/contracts/sdk-version.txt
 d138de758d51f593c2954b418fcb3b13c5953631cca17416c496b35095a267b9  vendor/sdk/yourworkspace-api-keys-1.3.0.tgz
@@ -10,7 +10,7 @@ db32311d24882da9692e65b6b36bb565b435a87e877a858217b243365de37a96  vendor/sdk/you
 563c3441f29c0d6d0251bab2fd0b03f563240beb8f73b020e23b9478951f8a0a  vendor/sdk/yourworkspace-markdown-editor-1.2.0.tgz
 23c716a892c01c2d51d865d90c8db0b67adc79dee57b60c64dc969218ba5d577  vendor/sdk/yourworkspace-postgres-1.0.0.tgz
 8be2d54c4c6dd75c4285e19d7c3eb6a8afb7c2ce3bb7497ee5e0e7b08af123cf  vendor/sdk/yourworkspace-service-1.2.0.tgz
-818404fac6c86bb5900c6dfbd313506737d892f4bd36ec31aa7bd189ef2886b0  vendor/sdk/yourworkspace-shell-ui-1.1.0.tgz
+12df8869b7644b0e75e02aaf6aefc6435e5a3a862aa1fa883a4e5964e264f5d0  vendor/sdk/yourworkspace-shell-ui-1.1.1.tgz
 0132f5c957d4a6c82e3a02ba60fad50a785fd43409defd37b7bc64e7cb72f7e3  vendor/sdk/yourworkspace-storage-core-1.0.0.tgz
 ddb1fc5395848c00f0f785bb0bc4b77e424b2ffaba9f323f50cc60866ba734f0  vendor/sdk/yourworkspace-storage-local-1.0.0.tgz
 4037c765e9d4a2864f5e29ab42650c18770e1b94309987c92f6570b273b89855  vendor/sdk/yourworkspace-tokens-1.6.1.tgz

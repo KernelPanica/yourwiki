@@ -112,6 +112,8 @@ jobs:
           tags: ${{ env.IMAGE }}:candidate-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           labels: org.opencontainers.image.version=${{ inputs.version }}
           build-args: |
+            YOURWIKI_PREVIOUS_TASK_ORIGIN=${{ vars.YOURWIKI_PREVIOUS_TASK_ORIGIN }}
+            YOURWIKI_CURRENT_TASK_ORIGIN=${{ vars.YOURWIKI_CURRENT_TASK_ORIGIN }}
             YWS_PALETTE=${{ inputs.palette }}
             YWS_COLOR_MODE=${{ inputs.color_mode }}
             YWS_CACHE_TYPE=${{ inputs.cache }}

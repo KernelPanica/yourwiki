@@ -45,14 +45,30 @@ export function configuredTaskDocumentHref(id: string) {
   return taskDocumentHref(item.href, location.origin, id);
 }
 
-/** Only the configured Task origin and a plain immutable ticket route are valid. */
-export function taskReturnHref(base:string,query:string) {
- try {
-  const configured=new URL(base),raw=new URLSearchParams(query).get("task-return");
-  if(!raw)return null;const target=new URL(raw);
-  if(!taskDocumentHref(base,"https://wiki.invalid","validation")||target.origin!==configured.origin||target.username||target.password||target.search||target.hash||!/^\/tickets\/[A-Za-z0-9_-]{1,100}$/.test(target.pathname))return null;
-  return target.href;
- }catch{return null;}
+declare const __YOURWIKI_PREVIOUS_TASK_ORIGIN__: string;
+declare const __YOURWIKI_CURRENT_TASK_ORIGIN__: string;
+const previousTaskOrigin =
+  typeof __YOURWIKI_PREVIOUS_TASK_ORIGIN__ === "string" ? __YOURWIKI_PREVIOUS_TASK_ORIGIN__ : "";
+const currentTaskOrigin =
+  typeof __YOURWIKI_CURRENT_TASK_ORIGIN__ === "string" ? __YOURWIKI_CURRENT_TASK_ORIGIN__ : "";
+
+/** A saved link can name the old installation. Navigation always uses the current directory origin. */
+export function taskReturnHref(base: string, query: string, previous = previousTaskOrigin, current = currentTaskOrigin) {
+  try {
+    const raw = new URLSearchParams(query).get("task-return");
+    if (!raw || !taskDocumentHref(base, "https://wiki.invalid", "validation")) return null;
+    const configured = new URL(base);
+    const target = new URL(raw);
+    const moved = previous && configured.origin === current && target.protocol === "https:" && target.origin === previous;
+    if (
+      (target.origin !== configured.origin && !moved) ||
+      target.username || target.password || target.search || target.hash ||
+      !/^\/tickets\/[A-Za-z0-9_-]{1,100}$/.test(target.pathname)
+    ) return null;
+    return new URL(target.pathname, configured.origin).href;
+  } catch {
+    return null;
+  }
 }
 export function configuredTaskReturnHref(query=location.search) {
  const item=document.querySelector<HTMLAnchorElement>('.appswitch-item[data-shell-product-id="yourtask"][href]');

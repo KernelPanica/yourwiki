@@ -26,7 +26,19 @@ if(!pdfStyle)throw new Error('Missing PDF styles');
 const archiveWorker=await build({absWorkingDir:root,entryPoints:['src/archive-hash-worker.ts'],outdir,bundle:true,minify:true,format:'esm',target:'es2022',metafile:true,entryNames:'archive-hash-[hash]'});
 const archiveWorkerPath=Object.keys(archiveWorker.metafile.outputs).find(name=>name.endsWith('.js'));
 if(!archiveWorkerPath)throw new Error('Missing archive hash worker');
-const result=await build({absWorkingDir:root,entryPoints:['src/main.tsx'],plugins:[mermaidCsp,storageUI(installedStorage)],outdir,bundle:true,minify:true,splitting:true,format:'esm',target:'es2022',jsx:'automatic',metafile:true,entryNames:'[name]-[hash]',chunkNames:'chunk-[hash]',assetNames:'[name]-[hash]',publicPath:'/assets',loader:{'.woff2':'file','.woff':'file','.ttf':'file','.svg':'dataurl','.gif':'dataurl','.png':'file'},define:{'process.env.NODE_ENV':'"production"',__GOOGLE_STORAGE__:String(installedStorage.includes('google')),__PDF_ASSET_BASE__:JSON.stringify('/assets/'+pdfDirectory+'/'),__PDF_STYLESHEET__:JSON.stringify('/assets/'+basename(pdfStyle)),__ARCHIVE_HASH_WORKER__:JSON.stringify('/assets/'+basename(archiveWorkerPath))}});
+function taskOrigin(name) {
+ const origin=process.env[name]?.trim() || '';
+ if(origin && (!origin.startsWith('https://') || new URL(origin).origin!==origin)) {
+  throw new Error(name+' must be an exact HTTPS origin without a trailing slash');
+ }
+ return origin;
+}
+const previousTaskOrigin=taskOrigin('YOURWIKI_PREVIOUS_TASK_ORIGIN');
+const currentTaskOrigin=taskOrigin('YOURWIKI_CURRENT_TASK_ORIGIN');
+if(Boolean(previousTaskOrigin)!==Boolean(currentTaskOrigin)) {
+ throw new Error('Configure both Task migration origins or leave both empty');
+}
+const result=await build({absWorkingDir:root,entryPoints:['src/main.tsx'],plugins:[mermaidCsp,storageUI(installedStorage)],outdir,bundle:true,minify:true,splitting:true,format:'esm',target:'es2022',jsx:'automatic',metafile:true,entryNames:'[name]-[hash]',chunkNames:'chunk-[hash]',assetNames:'[name]-[hash]',publicPath:'/assets',loader:{'.woff2':'file','.woff':'file','.ttf':'file','.svg':'dataurl','.gif':'dataurl','.png':'file'},define:{'process.env.NODE_ENV':'"production"',__YOURWIKI_PREVIOUS_TASK_ORIGIN__:JSON.stringify(previousTaskOrigin),__YOURWIKI_CURRENT_TASK_ORIGIN__:JSON.stringify(currentTaskOrigin),__GOOGLE_STORAGE__:String(installedStorage.includes('google')),__PDF_ASSET_BASE__:JSON.stringify('/assets/'+pdfDirectory+'/'),__PDF_STYLESHEET__:JSON.stringify('/assets/'+basename(pdfStyle)),__ARCHIVE_HASH_WORKER__:JSON.stringify('/assets/'+basename(archiveWorkerPath))}});
 Object.assign(result.metafile.outputs,pdfCss.metafile.outputs,archiveWorker.metafile.outputs);
 const assets={};
 let script='',css='',font='';

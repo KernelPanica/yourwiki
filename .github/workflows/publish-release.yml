@@ -34,9 +34,15 @@ jobs:
           printf 'RELEASE_TAG=build-%s-%s-%s\n' "${SHA:0:12}" "$RUN_ID" "$ATTEMPT" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build product image once
-        run: docker build --tag local/product-base:release .
+        env:
+          YOURWIKI_PREVIOUS_TASK_ORIGIN: ${{ vars.YOURWIKI_PREVIOUS_TASK_ORIGIN }}
+          YOURWIKI_CURRENT_TASK_ORIGIN: ${{ vars.YOURWIKI_CURRENT_TASK_ORIGIN }}
+        run: docker build --build-arg YOURWIKI_PREVIOUS_TASK_ORIGIN --build-arg YOURWIKI_CURRENT_TASK_ORIGIN --tag local/product-base:release .
       - name: Build the PostgreSQL and Redis workspace base
-        run: docker build --build-arg YWS_DATABASE_TYPE=postgres --build-arg YWS_SESSION_TYPE=redis --build-arg YWS_CACHE_TYPE=redis --build-arg YOURWIKI_STORAGE_PROVIDERS=local,google --build-arg YOURWIKI_DRIVE_TRANSPORT=rclone --tag local/product-workspace:release .
+        env:
+          YOURWIKI_PREVIOUS_TASK_ORIGIN: ${{ vars.YOURWIKI_PREVIOUS_TASK_ORIGIN }}
+          YOURWIKI_CURRENT_TASK_ORIGIN: ${{ vars.YOURWIKI_CURRENT_TASK_ORIGIN }}
+        run: docker build --build-arg YOURWIKI_PREVIOUS_TASK_ORIGIN --build-arg YOURWIKI_CURRENT_TASK_ORIGIN --build-arg YWS_DATABASE_TYPE=postgres --build-arg YWS_SESSION_TYPE=redis --build-arg YWS_CACHE_TYPE=redis --build-arg YOURWIKI_STORAGE_PROVIDERS=local,google --build-arg YOURWIKI_DRIVE_TRANSPORT=rclone --tag local/product-workspace:release .
       - name: Build and verify three product variants
         env:
           SHA: ${{ github.sha }}
