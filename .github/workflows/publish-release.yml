@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           printf 'IMAGE=ghcr.io/%s/yourwiki\n' "${OWNER,,}" >> "$GITHUB_ENV"
           printf 'RELEASE_TAG=build-%s-%s-%s\n' "${SHA:0:12}" "$RUN_ID" "$ATTEMPT" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build product image once
         env:
           YOURWIKI_PREVIOUS_TASK_ORIGIN: ${{ vars.YOURWIKI_PREVIOUS_TASK_ORIGIN }}
