@@ -1,3 +1,4 @@
+import TaskReturnLink from './TaskReturnLink.tsx';
 import {consumeDocumentIntent} from './document-actions.ts';
 import {ProductTour} from './ProductTour.tsx';
 import {setAccentAccount} from '@yourworkspace/tokens/accent';
@@ -143,7 +144,28 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
         if(closed||controller.signal.aborted||request!==controller)return;
         if(value.operationTimeline)try{operationAnchor.current={value:parseOperationSeed(value.operationTimeline),receivedAt:performance.now()};}catch{operationAnchor.current=null;}
         setError(null);if(JSON.stringify(value)!==JSON.stringify(currentView.current)){currentView.current=value;setView(value);}document.title=value.document.title+' · Yourwiki';if(value.manifest.kind==='pending'&&value.document.previewState!=='failed')pollTimer=setTimeout(load,2000);
-      }).catch(async error=>{if(closed||controller.signal.aborted||isAborted(error))return;if(error instanceof ApiError&&error.code==='NOT_FOUND'){try{const status=await api<{state:string;errorCode:string|null}>('/api/documents/'+encodeURIComponent(id)+'/processing',{signal:controller.signal});if(closed||controller.signal.aborted)return;if(['queued','preparing'].includes(status.state)){setError(null);pollTimer=setTimeout(load,500);return;}if(status.state==='failed'){setError(new ApiError(status.errorCode??'PREVIEW_FAILED'));return;}}catch{/* Ordinary missing or inaccessible file. */}}if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){if(!sessionSnapshot().blocked)onSessionLost();}else setError(error);});
+      }).catch(async error=>{
+        const obsolete=()=>closed||controller.signal.aborted||request!==controller;
+        if(obsolete()||isAborted(error))return;
+        if(error instanceof ApiError&&error.code==='NOT_FOUND'){
+          try{
+            const status=await api<{state:string;errorCode:string|null}>('/api/documents/'+encodeURIComponent(id)+'/processing',{signal:controller.signal});
+            if(obsolete())return;
+            if(['queued','preparing'].includes(status.state)){setError(null);pollTimer=setTimeout(load,500);return;}
+            if(status.state==='failed'){setError(new ApiError(status.errorCode??'PREVIEW_FAILED'));return;}
+          }catch{/* Ordinary missing or inaccessible file. */}
+        }
+        if(obsolete())return;
+        if(error instanceof ApiError&&error.code==='SESSION_REQUIRED'){if(!sessionSnapshot().blocked)onSessionLost();return;}
+        // A trash or access event invalidates the last preview. Keep unsaved work
+        // mounted and let the next verified change repopulate the same document.
+        if(error instanceof ApiError&&['NOT_FOUND','ACCESS_DENIED'].includes(error.code)&&!hasActiveEditor()&&!hasUnsavedChanges()){
+          currentView.current=null;operationAnchor.current=null;officeMounted.current=false;
+          setView(null);setFileInfoOpen(false);setFileSettings(false);setHistoryOpen(false);
+          document.title='YourWiki';
+        }
+        setError(error);
+      });
     }
     refreshView.current=load;load();const remove=subscribeChanges(event=>{if(currentView.current?.manifest.kind==='pdf')return;if(event.type==='all'||event.documentIds.includes(id))load();});
     return()=>{refreshView.current=()=>{};closed=true;clearTimeout(pollTimer);request?.abort();remove();};
@@ -165,7 +187,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
     <div className="document-identity">
       {view && <span className="document-format-mark"><UiIcon name={fileIcon(view.document.format,view.document.title)} size={18}/></span>}
       <div className="document-name">{view?<DocumentTitle key={id} documentId={id} title={view.document.title} canRename={view.document.capabilities.write&&!restoreLocked} csrf={csrf} ru={preferredLanguage()==='ru'} onSessionLost={onSessionLost} onRenamed={renamed=>{const current=currentView.current;if(current?.document.id===renamed.id){const updated={...current,document:{...current.document,title:renamed.title}};currentView.current=updated;setView(updated);document.title=renamed.title+' · Yourwiki';}}}/>:<h1>{t.preview}</h1>}</div></div>
-      {view && <div className="document-header-actions" role="group" aria-label={preferredLanguage()==='ru'?'Действия с файлом':'File actions'}>
+      {view && <div className="document-header-actions" role="group" aria-label={preferredLanguage()==='ru'?'Действия с файлом':'File actions'}><TaskReturnLink/>
         {chrome.settings}
         <FileInfoToggle/>
         <FilePanelToggle inHeader/>

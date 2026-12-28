@@ -34,7 +34,14 @@ async function fixture(t){
   apiTokens.set(actor,token);
   (await db.prepare('INSERT INTO yourspace_identities VALUES(?,?,?)').run(issuer,actor,actor));
  }
+ const delegation=new Map(['admin','reader','other'].map(actor=>[actor,randomBytes(32).toString('base64url')]));
  const authFetch=async(url,request)=>{
+  if(String(url)===transport+'/oauth/introspect'){
+   const token=new URLSearchParams(request.body).get('token');
+   const sub=[...delegation].find(([,credential])=>credential===token)?.[0];
+   return Response.json(sub?{active:true,iss:issuer,aud:'yourwiki',sub,client_id:'yourtask',scope:'wiki:documents',
+    exp:Math.floor(Date.now()/1000)+60,token_type:'Bearer'}:{active:false});
+  }
   assert.equal(String(url),transport+'/oauth/external-token/introspect');
   assert.equal(request.redirect,'error');
   const body=new URLSearchParams(request.body);
@@ -43,7 +50,7 @@ async function fixture(t){
    exp:Math.floor(Date.now()/1000)+60,token_type:'Bearer'}:{active:false});
  };
  const app=(await buildApp({database:db,storage,publicUrl:origin,contentSecrets:new SecretConfigs(codec),
-  yourspaceLogin:{issuer,clientId:'yourwiki',clientSecret:'fixture',integrationOrigin:transport,integrationExternalBearer:true,fetch:authFetch}}));
+  yourspaceLogin:{issuer,clientId:'yourwiki',clientSecret:'fixture',integrationOrigin:transport,integrationBearer:true,integrationExternalBearer:true,fetch:authFetch}}));
  const sessions=Object.fromEntries((await (async()=>{const out=[];for(const value of ['admin','reader','other'])out.push(await (async id=>{
   const session=(await createSession(db,id));
   (await db.prepare('INSERT INTO yourspace_sessions VALUES(?,?,?,?,?)').run(tokenHash(session.token),issuer,id,'fixture',Date.now()));
@@ -53,8 +60,25 @@ async function fixture(t){
  const headers=id=>({cookie:'yourwiki_v2_session='+sessions[id].token,origin,'x-csrf-token':sessions[id].csrf});
  const apiHeaders=id=>({authorization:'Bearer '+apiTokens.get(id)});
  const metadata=async (actor='reader',id=doc.documentId)=>(await app.inject({url:'/api/integrations/documents/'+id,headers:apiHeaders(actor)}));
- return {db,app,doc,origin,headers,apiHeaders,metadata};
+ return {db,app,doc,origin,headers,apiHeaders,metadata,delegation};
 }
+
+test('Task searches through the current Wiki membership only and cannot see removed documents or drafts',async t=>{
+ const {db,app,doc,origin,apiHeaders,delegation}=await fixture(t);
+ const url='/api/internal/integrations/documents/search?q=OrIgInAl';
+ const run=actor=>app.inject({url,headers:{authorization:'Bearer '+delegation.get(actor)}});
+ const found=await run('reader');
+ assert.equal(found.statusCode,200,found.body);
+ assert.deepEqual(found.json(),{items:[{id:doc.documentId,title:'Original.md',url:origin+'/documents/'+doc.documentId}],nextCursor:null});
+ assert.deepEqual((await run('other')).json(),{items:[],nextCursor:null});
+ assert.equal((await run('admin')).statusCode,401);
+ assert.equal((await app.inject({url,headers:apiHeaders('reader')})).statusCode,401);
+ await db.prepare('UPDATE documents SET published_revision=NULL WHERE id=?').run(doc.documentId);
+ assert.deepEqual((await run('reader')).json().items,[]);
+ await db.prepare('UPDATE documents SET published_revision=local_revision WHERE id=?').run(doc.documentId);
+ await db.prepare("DELETE FROM memberships WHERE user_id='reader'").run();
+ assert.deepEqual((await run('reader')).json().items,[]);
+});
 
 test('linked metadata preserves ID, follows names and reports authorized trash, restore and permanent deletion',async t=>{
  const f=await fixture(t),id=f.doc.documentId;

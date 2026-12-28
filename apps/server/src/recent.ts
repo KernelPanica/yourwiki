@@ -1,4 +1,5 @@
 import {transaction,type Database} from './database.ts';
+import {repositorySql} from './repository-sql.ts';
 import {DocumentService,DocumentError} from './documents.ts';
 type Cursor=[number,string];
 function decode(value:string):Cursor{
@@ -18,7 +19,7 @@ export class RecentDocuments{
    const last=(await this.db.prepare('SELECT opened_at FROM document_visits WHERE user_id=? ORDER BY opened_at DESC,document_id DESC LIMIT 1').get(userId)) as {opened_at:number}|undefined;
    const now=Math.max((this.options.clock??Date.now)(),last?last.opened_at+1:0);if(!Number.isSafeInteger(now)||now<0)throw new DocumentError('INVALID_REQUEST');
    (await this.db.prepare('INSERT INTO document_visits(user_id,document_id,opened_at) VALUES(?,?,?) ON CONFLICT(user_id,document_id) DO UPDATE SET opened_at=excluded.opened_at').run(userId,documentId,now));
-   (await this.db.prepare('DELETE FROM document_visits WHERE user_id=? AND document_id IN (SELECT document_id FROM document_visits WHERE user_id=? ORDER BY opened_at DESC,document_id DESC LIMIT -1 OFFSET 200)').run(userId,userId));
+   (await this.db.prepare(repositorySql(this.db,'DELETE FROM document_visits WHERE user_id=? AND document_id IN (SELECT document_id FROM document_visits WHERE user_id=? ORDER BY opened_at DESC,document_id DESC LIMIT -1 OFFSET 200)','DELETE FROM document_visits WHERE user_id=? AND document_id IN (SELECT document_id FROM document_visits WHERE user_id=? ORDER BY opened_at DESC,document_id DESC LIMIT ALL OFFSET 200)')).run(userId,userId));
   }));
  }
  async list(userId:string,options:{after?:string;limit?:number}={}){

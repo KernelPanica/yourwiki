@@ -1,4 +1,5 @@
 import {AccessService} from '../access.ts';
+import {documentSourceAdmissionSql} from '../document-visibility.ts';
 import {readTransaction,type Database} from '../database.ts';
 import {GoogleOriginals} from '../providers/google-grant-sync.ts';
 
@@ -23,6 +24,31 @@ export class LinkedDocuments{
   this.access=new AccessService(db);
   this.originals=new GoogleOriginals(db);
  }
+ /** Return the same readable sources as the library. Filtering and role validation
+  * happen in a single snapshot, without sharing folders, filenames or counts of denied rows. */
+ async search(userId:string|null,query:string,after=''){
+  const items:{id:string;title:string;url:string}[]=[];
+  if(!userId||!query.trim())return {items,nextCursor:null};
+  return readTransaction(this.db,async()=>{
+   let cursor=after;
+   for(;;){
+    const rows=await this.db.prepare(`SELECT d.id,d.title FROM documents d JOIN resources r ON r.id=d.id JOIN users u ON u.id=?
+      WHERE u.admin_role='member' AND u.active=1 AND u.trashed_at IS NULL AND u.purged_at IS NULL
+      AND d.local_revision>0 AND r.trashed=0 AND (d.published_revision IS NOT NULL OR (${documentSourceAdmissionSql}))
+      AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id)
+      AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)
+      AND d.id>? AND yourwiki_title_matches(d.title,?) ORDER BY d.id LIMIT 64`).all(userId,cursor,query.trim()) as {id:string;title:string}[];
+    for(const row of rows){
+      cursor=row.id;
+      if(!validId(row.id)||!(await this.access.allows(userId,row.id,'read')))continue;
+      if(items.length===20)return {items,nextCursor:items.at(-1)!.id};
+      items.push({...row,url:this.origin+'/documents/'+encodeURIComponent(row.id)});
+    }
+    if(rows.length<64)return {items,nextCursor:null};
+   }
+  });
+ }
+
  async metadata(userId:string|null,id:string|null,memberOnly=false):Promise<LinkedDocument>{
   if(!userId||!id||!validId(id))return hidden();
   return (await readTransaction(this.db,async ()=>{

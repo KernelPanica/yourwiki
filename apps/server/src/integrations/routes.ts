@@ -65,6 +65,18 @@ export function registerLinkedDocuments(app: FastifyInstance, db: Database, publ
     }
   }
 
+  // Search is available only through the user's Task delegation, never via
+  // a generic integration key or a caller-supplied identity.
+  app.get<{Querystring:{q:string;after?:string}}>(internalPrefix+'/search',{
+    exposeHeadRoute:false,
+    schema:{querystring:{type:'object',additionalProperties:false,required:['q'],properties:{
+      q:{type:'string',minLength:1,maxLength:200},after:{type:'string',pattern:'^[A-Za-z0-9_-]{1,128}$'}
+    }}},
+  },async(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    const who=await actor(request,reply);
+    if(who)return documents.search(who.userId,request.query.q,request.query.after);
+  });
   for (const prefix of [internalPrefix, externalPrefix]) {
     const external = prefix === externalPrefix;
     app.get<{Querystring: {url: string}}>(prefix + '/resolve', {
