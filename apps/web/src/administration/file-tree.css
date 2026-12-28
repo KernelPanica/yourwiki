@@ -20,3 +20,21 @@ body.file-tree-dragging,body.file-tree-dragging *{cursor:grabbing!important;user
 :root body .file-tree-location .file-tree-root-drop[data-drop-target=true]{background:var(--accent-wash);outline:2px solid var(--accent-ink);outline-offset:-2px}
 .file-tree-row[data-can-move=true]>.file-tree-document{cursor:grab}
 .file-tree-row[data-moving=true]>.file-tree-document{cursor:grabbing;user-select:none}
+
+.file-destination-notice {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-block:12px;
+}
+.file-tree-create {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding-inline:8px;
+  flex:none;
+  font-size:14px;
+  text-underline-offset:3px;
+}

@@ -44,3 +44,18 @@ export function configuredTaskDocumentHref(id: string) {
     return null;
   return taskDocumentHref(item.href, location.origin, id);
 }
+
+/** Only the configured Task origin and a plain immutable ticket route are valid. */
+export function taskReturnHref(base:string,query:string) {
+ try {
+  const configured=new URL(base),raw=new URLSearchParams(query).get("task-return");
+  if(!raw)return null;const target=new URL(raw);
+  if(!taskDocumentHref(base,"https://wiki.invalid","validation")||target.origin!==configured.origin||target.username||target.password||target.search||target.hash||!/^\/tickets\/[A-Za-z0-9_-]{1,100}$/.test(target.pathname))return null;
+  return target.href;
+ }catch{return null;}
+}
+export function configuredTaskReturnHref(query=location.search) {
+ const item=document.querySelector<HTMLAnchorElement>('.appswitch-item[data-shell-product-id="yourtask"][href]');
+ if(!item||item.hidden||item.getAttribute("aria-disabled")==="true"||item.getAttribute("aria-hidden")==="true"||item.closest("li[hidden]"))return null;
+ return taskReturnHref(item.href,query);
+}

@@ -51,7 +51,7 @@ export class OfficeSessions {
  }
  private async capability(sessionId:string,token:string,now:number,parent:string|null=null){
   const row=(await this.db.prepare(`SELECT t.user_id,t.writable,t.browser_session_hash FROM office_tokens t JOIN sessions s ON s.token_hash=t.browser_session_hash AND s.user_id=t.user_id JOIN users u ON u.id=t.user_id
-    WHERE t.token_hash=? AND t.office_session_id=? AND t.expires_at>? AND s.expires_at>? AND s.auth_version=u.auth_version AND u.active=1 AND (? IS NULL OR t.browser_session_hash=?)
+    WHERE t.token_hash=? AND t.office_session_id=? AND t.expires_at>? AND s.expires_at>? AND s.auth_version=u.auth_version AND u.active=1 AND (CAST(? AS TEXT) IS NULL OR t.browser_session_hash=?)
     AND NOT EXISTS(SELECT 1 FROM office_openings o WHERE o.capability_hash=t.token_hash AND o.office_session_id=t.office_session_id AND o.browser_session_hash=t.browser_session_hash
      AND (o.state='cancelled' OR (o.state='ready' AND o.claimed_at IS NULL AND o.handoff_deadline<=?)))`).get(tokenHash(token),sessionId,now,now,parent,parent,now)) as {user_id:string;writable:number;browser_session_hash:string}|undefined;
   return row&&(await authenticateSessionHash(this.db,row.browser_session_hash,now))?row:undefined;

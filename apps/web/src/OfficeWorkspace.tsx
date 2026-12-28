@@ -61,7 +61,7 @@ export default function OfficeWorkspace({view,csrf,children,onSessionLost,source
  const googleSource=!!view.googleActivity||!!view.googleOriginal&&view.googleOriginal.reason!=='not_google';
  const loaded=!!editor?.loaded,paused=editor?.phase==='paused'||state.phase==='paused',closing=state.phase==='closing';
  const warning=state.errorCode==='OFFICE_RELEASE_UNCERTAIN'?t.release:paused?t.paused:editor?.phase==='conflict'||state.errorCode==='CONFLICT'?t.conflict:editor?.phase==='failed'?t.uncertain:state.errorCode?t.unavailable:state.readiness==='delayed'?t.delayed:'';
- const presentation=officePresentation(state,editor),status=presentation.status==='ready'?(state.bootstrap?.engine==='onlyoffice'?'OnlyOffice':'Collabora'):t[presentation.status];
+ const presentation=officePresentation(state,editor,state.bootstrap?.engine),status=presentation.status==='ready'?(state.bootstrap?.engine==='onlyoffice'?'OnlyOffice':'Collabora'):t[presentation.status];
  useEffect(()=>{if(!full)return;const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setFull(false);}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[full]);
  useEffect(()=>{if(state.phase==='open'&&(editor?.phase==='conflict'||editor?.phase==='failed'))openFileInfo?.(true);},[state.phase,editor?.phase,openFileInfo]);
  return <section className={'office-workspace'+(full?' office-fullscreen':'')} data-loaded={loaded} data-loading={presentation.loading} data-readiness={state.readiness} aria-label={view.document.title}>
@@ -70,6 +70,7 @@ export default function OfficeWorkspace({view,csrf,children,onSessionLost,source
 
   </>}<button type="button" aria-pressed={full} onClick={()=>{setFull(value=>!value);}}>{full?t.restore:t.fullscreen}</button>{full&&<FileInfoToggle fullscreen/>}<FilePanelToggle fullscreen={full} onExitFullscreen={()=>setFull(false)}/></div>
   {warning&&!(state.sourceChanged&&warning===t.conflict)&&<p className="notice" role="alert">{warning}</p>}
+  {presentation.status==='editorSaveStatus'&&<p className="notice" role="status">{t.editorSaveHelp}</p>}
   {state.sourceChanged&&<p className="office-source-changed file-source-banner notice" role="alert" data-office-source-conflict="true">{language==='ru'?`Конфликт версий с оригиналом ${googleSource?'в Google Drive':'в хранилище'}. Сохранение остановлено. Скопируйте несохранённые правки перед выходом.`:`Version conflict with the original ${googleSource?'in Google Drive':'in storage'}. Saving has stopped. Copy your unsaved changes before leaving.`}</p>}
   {closeHeld&&<p className="notice" role="status">{language==='ru'?'Редактор оставлен открытым, чтобы сохранить ваши правки. Перед выходом скопируйте их или сохраните разрешённую копию.':'The editor remains open to preserve your changes. Copy them or save an allowed copy before leaving.'}</p>}
   {editor?.errorCode&&!(state.sourceChanged&&['CONFLICT','PROVIDER_CONFLICT'].includes(editor.errorCode))&&<p className="notice" role="alert">{googleFileError(editor.errorCode,language==='ru')}</p>}
