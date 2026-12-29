@@ -1,3 +1,4 @@
+import {adminAclExceptions,type AdminAclExceptions} from './acl-admin-exceptions.ts';
 import {repositorySql} from './repository-sql.ts';
 import {providerNames,supportsDriveMounts} from './providers/installed-providers.ts';
 import {installProviderOperationWriter} from './providers/provider-operation-writer.ts';
@@ -13,6 +14,7 @@ import {validateSessionConfiguration} from './auth/sessions.ts';
 import {asyncSqlite} from './sqlite-async.ts';
 import { applicationId, migrations, migrationForeignKeyRebuilds } from './schema.ts';
 export interface Database extends Omit<Sqlite.Database, 'prepare'|'exec'|'pragma'|'close'|'transaction'> {
+ readonly adminAclExceptions?:AdminAclExceptions;
  prepare(sql:string): {get(...args:any[]):Promise<any>;all(...args:any[]):Promise<any[]>;run(...args:any[]):Promise<Sqlite.RunResult>;iterate(...args:any[]):Promise<any[]>;raw(value?:boolean):any;pluck(value?:boolean):any};
  exec(sql:string):Promise<any>;
  pragma(sql:string,options?:any):Promise<any>;
@@ -55,23 +57,27 @@ function postgresUrl(): string {
 function sqliteDriver(): typeof Sqlite { return createRequire(import.meta.url)('better-sqlite3'); }
 
 /** Open an existing configured engine without creating or migrating its schema. */
-export async function openExistingDatabase(path: string, options: {readonly?:boolean;allowPendingMigrations?:boolean} = {}): Promise<Database> {
+export async function openExistingDatabase(path: string, options: {readonly?:boolean;allowPendingMigrations?:boolean;adminAclExceptions?:AdminAclExceptions} = {}): Promise<Database> {
+  const policy=adminAclExceptions(options.adminAclExceptions);
+  const bindPolicy=<T extends object>(db:T):T=>Object.defineProperty(db,'adminAclExceptions',{value:policy,enumerable:false,writable:false});
   if (databaseEngine() === 'postgres') {
     const db = new (postgresRuntime().PostgresDatabase)(postgresUrl());
-    try { (await postgresSchema().assertPostgresProductSchema(db,options.allowPendingMigrations)); if (options.readonly) (await db.pragma('query_only=ON')); return db as unknown as Database; }
+    try { (await postgresSchema().assertPostgresProductSchema(db,options.allowPendingMigrations)); if (options.readonly) (await db.pragma('query_only=ON')); return bindPolicy(db) as unknown as Database; }
     catch (error) { (await db.close()); throw error; }
   }
   const Sqlite = sqliteDriver();
   const db = asyncSqlite(installProviderOperationWriter(new Sqlite(path,{readonly:options.readonly,fileMustExist:true})  ) as unknown as Sqlite.Database);
   if ((await db.pragma('application_id',{simple:true})) !== applicationId) { (await db.close()); throw new Error('Not a YourWiki database'); }
-  return db;
+  return bindPolicy(db);
 }
 
-export async function openDatabase(path: string): Promise<Database> {
+export async function openDatabase(path: string, options:{adminAclExceptions?:AdminAclExceptions}={}): Promise<Database> {
   (await validateSessionConfiguration());
+  const policy=adminAclExceptions(options.adminAclExceptions);
+  const bindPolicy=<T extends object>(db:T):T=>Object.defineProperty(db,'adminAclExceptions',{value:policy,enumerable:false,writable:false});
   if (databaseEngine() === 'postgres') {
     const db = new (postgresRuntime().PostgresDatabase)(postgresUrl());
-    try { (await postgresSchema().initializePostgresProductSchema(db)); return db as unknown as Database; }
+    try { (await postgresSchema().initializePostgresProductSchema(db)); return bindPolicy(db) as unknown as Database; }
     catch (error) { (await db.close()); throw error; }
   }
   const Sqlite = sqliteDriver();
@@ -123,7 +129,7 @@ export async function openDatabase(path: string): Promise<Database> {
       (await db.pragma(`application_id = ${applicationId}`));
     })); } finally { if (rebuild) (await db.pragma('foreign_keys = ON')); }
     if ((await db.pragma('foreign_keys', { simple: true })) !== 1) throw new Error('Foreign key enforcement unavailable');
-    return db;
+    return bindPolicy(db);
   } catch (error) {
     (await db.close());
     throw error;

@@ -45,3 +45,27 @@ const data={products:[product('yourwiki','YourWiki'),product('yourtask','YourTas
  const app=(await buildApp({publicUrl:wiki,siteProductsOrigin:space,siteProducts:{fetch:async()=>{calls++;return Response.json(data);}}}));t.after(async ()=>(await app.close()));
  const first=await app.inject('/api/products'),second=await app.inject('/api/products');assert.equal(first.statusCode,200);assert.deepEqual(first.json().products.map((p:any)=>p.id),['yourspace','yourdash','yourtask','yourwiki']);assert.deepEqual(first.json(),second.json());assert.equal(calls,1);
 }));
+
+test('missing Space configuration and external OIDC never discover another organization',async t=>{
+ for(const source of [undefined,space]){
+  let calls=0;const sites=new SiteProducts(source,wiki,{standalone:source!==undefined,fetch:async()=>{calls++;throw Error('must not fetch');}});
+  assert.deepEqual((await sites.get()).map(p=>p.id),['yourwiki']);assert.equal(calls,0);await sites.close();
+ }
+ const {buildApp}=await import('../src/app.ts');
+ const app=await buildApp({publicUrl:wiki,siteProducts:{fetch:async()=>{throw Error('must not fetch');}}});t.after(()=>app.close());
+ assert.deepEqual((await app.inject('/api/products')).json().products.map((p:any)=>p.id),['yourwiki']);
+});
+
+test('web page publishes runtime Task migration origins from the trusted catalog',async t=>{
+ const cache=new SiteProducts(space,wiki,{fetch:async()=>Response.json(data)});
+ const root=await mkdtemp(join(tmpdir(),'wiki-navigation-'));await writeFile(join(root,'index.html'),'<html><head></head><body></body></html>');await writeFile(join(root,'manifest.json'),'{"assets":{}}');
+ const app=Fastify();registerWeb(app,root,undefined,cache,{YOURWIKI_PREVIOUS_TASK_ORIGIN:'https://old-task.test'});
+ t.after(async()=>{await app.close();await cache.close();await rm(root,{recursive:true,force:true});});
+ const response=await app.inject('/');assert.equal(response.statusCode,200);
+ assert.match(response.body,/<meta name="yourwiki-current-task-origin" content="https:\/\/yourtask.test">/);
+ assert.match(response.body,/<meta name="yourwiki-previous-task-origin" content="https:\/\/old-task.test">/);
+ const {taskNavigationMeta}=await import('../src/task-navigation.ts');
+ assert.doesNotMatch(taskNavigationMeta(data.products,{}),/previous-task-origin/);
+ assert.match(taskNavigationMeta(data.products,{YOURWIKI_PREVIOUS_TASK_ORIGIN:'javascript:alert(1)'}),/previous-task-origin" content=""/);
+ assert.match(taskNavigationMeta(data.products,{YOURWIKI_CURRENT_TASK_ORIGIN:'https://explicit-task.test'}),/current-task-origin" content="https:\/\/explicit-task.test"/);
+});

@@ -1,3 +1,4 @@
+import {configuredAdminAclExceptions} from './acl-admin-exceptions.ts';
 import {lstatSync, readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {databaseEngine, openDatabase, openExistingDatabase, type Database} from './database.ts';
@@ -18,7 +19,7 @@ export async function openBoundExistingDatabase(databasePath:string, options:{re
     const file = lstatSync(databasePath);
     if (!file.isFile() || !file.size) throw new Error('Missing initialized database');
   }
-  const db=(await openExistingDatabase(databasePath,options));
+  const db=(await openExistingDatabase(databasePath,{...options,adminAclExceptions:configuredAdminAclExceptions(process.env)}));
   try { (await verifyWorkspaceBinding(db,databasePath)); return db; }
   catch(error){ (await db.close()); throw error; }
 }
@@ -26,5 +27,5 @@ export async function openBoundExistingDatabase(databasePath:string, options:{re
 export async function openWorkspaceDatabase(databasePath: string): Promise<Database> {
   const probe=(await openBoundExistingDatabase(databasePath,{readonly:true,allowPendingMigrations:true}));
   (await probe.close());
-  return (await openDatabase(databasePath));
+  return (await openDatabase(databasePath,{adminAclExceptions:configuredAdminAclExceptions(process.env)}));
 }

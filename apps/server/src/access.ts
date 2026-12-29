@@ -1,3 +1,4 @@
+import {defaultAdminAclExceptions,type AdminAclExceptions} from './acl-admin-exceptions.ts';
 import type {Statement} from 'better-sqlite3';
 import {hiddenByCutover,hiddenByCutoverMany} from './rclone/legacy-visibility.ts';
 import type { Database } from './database.ts';
@@ -37,9 +38,9 @@ function resourceChain(resourceId:string,lookup:(id:string)=>Resource|undefined,
 }
 
 function policyAllows(userId:string,action:Action,user:Actor,chain:Resource[],settings:Settings,
-  memberships:()=>ReadonlySet<string>,registered:()=>boolean):boolean {
+  memberships:()=>ReadonlySet<string>,registered:()=>boolean,exceptions:AdminAclExceptions):boolean {
   const basicAction=action==='export'?'read':action;
-  let permitted=user.admin_role==='simple'||user.admin_role==='giga';
+  let permitted=user.admin_role==='simple'?(basicAction==='read'?exceptions.simpleRead:exceptions.simpleWrite):user.admin_role==='giga'?(basicAction==='read'?exceptions.gigaRead:exceptions.gigaWrite):false;
   if(!permitted){
     const groups=memberships();
     const source=chain.find(item=>!item.inherit_permissions||item.parent_id===null)!;
@@ -62,7 +63,7 @@ function policyAllows(userId:string,action:Action,user:Actor,chain:Resource[],se
     }
   }
   if(!permitted)return false;
-  return action!=='export'||user.admin_role==='giga'||(!settings.export_disabled&&!chain.some(item=>item.export_disabled));
+  return action!=='export'||(user.admin_role==='giga'&&exceptions.gigaExport)||(!settings.export_disabled&&!chain.some(item=>item.export_disabled));
 }
 
 export class AccessService {
@@ -131,7 +132,7 @@ export class AccessService {
       if(!this.db.inTransaction)throw new Error('ACL snapshot transaction has ended');
       if(!['read','write','export'].includes(action)||!user||user.active!==1||hidden.has(resourceId))return false;
       const chain=resourceChain(resourceId,id=>resources.get(id));
-      return chain!==null&&policyAllows(userId,action,user,chain,settings,()=>groups,()=>registered);
+      return chain!==null&&policyAllows(userId,action,user,chain,settings,()=>groups,()=>registered,this.db.adminAclExceptions??defaultAdminAclExceptions);
     }};
   }
 
@@ -141,6 +142,6 @@ export class AccessService {
     const loaded=new Map<string,Resource>();let next:string|null=resourceId;while(next!==null&&!loaded.has(next)&&loaded.size<=33){const item=await this.statement('SELECT * FROM resources WHERE id=?').get(next) as Resource|undefined;if(!item)break;loaded.set(next,item);next=item.parent_id;}const chain=resourceChain(resourceId,id=>loaded.get(id),includeTrashed);
     if(chain===null)return false;
     const settings=(await this.statement('SELECT default_policy,export_disabled FROM app_state WHERE id=1').get()) as Settings;
-    const memberships=new Set(((await this.statement('SELECT group_id FROM memberships WHERE user_id=?').all(userId)) as {group_id:string}[]).map(row=>row.group_id));const registered=Boolean(await this.statement('SELECT 1 FROM yourspace_registrations WHERE user_id=?').get(userId));return policyAllows(userId,action,user,chain,settings,()=>memberships,()=>registered);
+    const memberships=new Set(((await this.statement('SELECT group_id FROM memberships WHERE user_id=?').all(userId)) as {group_id:string}[]).map(row=>row.group_id));const registered=Boolean(await this.statement('SELECT 1 FROM yourspace_registrations WHERE user_id=?').get(userId));return policyAllows(userId,action,user,chain,settings,()=>memberships,()=>registered,this.db.adminAclExceptions??defaultAdminAclExceptions);
   }
 }

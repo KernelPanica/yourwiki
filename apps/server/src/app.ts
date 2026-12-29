@@ -147,7 +147,7 @@ export async function buildApp(options: AppOptions = {}) {
   if (options.database && options.storage) registerUploads(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', { maxFileBytes: options.maxFileBytes, maxPendingBytes: options.maxPendingUploadBytes, chunkBytes: options.uploadChunkBytes });
   if(options.database&&options.storage&&options.office)registerOffice(app,options.database,options.storage,options.publicUrl??'http://localhost:3100',options.office,{maxFileBytes:options.maxFileBytes,maxPendingBytes:options.maxPendingUploadBytes});
   registerOfficeFonts(app,options.publicUrl??'http://localhost:3100',options.officeFontsRoot);
-  const products=new SiteProducts(options.siteProductsOrigin??options.yourspaceLogin?.issuer??process.env.YOURWIKI_YOURSPACE_ISSUER??'https://space.ageofsilence.net',options.publicUrl??'http://localhost:3100',{...options.siteProducts,standalone:options.yourspaceLogin?.mode==='oidc'});
+  const products=new SiteProducts(options.siteProductsOrigin??options.yourspaceLogin?.issuer??process.env.YOURWIKI_YOURSPACE_ISSUER,options.publicUrl??'http://localhost:3100',{...options.siteProducts,standalone:options.yourspaceLogin?.mode==='oidc'});
   app.get('/api/products',async(_request,reply)=>reply.header('cache-control','no-store').send({products:await products.get()}));
   app.addHook('onClose',async ()=>(await products.close()));
   if (options.webRoot) registerWeb(app, options.webRoot, options.office?.publicUrl,products);

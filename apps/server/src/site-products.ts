@@ -12,9 +12,9 @@ function address(value:unknown){
 const STALE_TTL_SECONDS=86400;
 export class SiteProducts{
  readonly origin:string;private options:SiteProductsOptions;private fallback:SiteProduct[];private cached:SiteProduct[]|undefined;private checkedAt=-Infinity;private fetchedAt=-Infinity;private pending:Promise<SiteProduct[]>|undefined;private hydrating:Promise<void>|undefined;private hydrated=false;private controller:AbortController|undefined;private closed=false;private cache:Cache|undefined;private ownsCache:boolean;private scope:string;private key:string;
- constructor(spaceUrl:string,wikiUrl:string,options:SiteProductsOptions={}){
-  this.options=options;
-  const space=address(spaceUrl),wiki=address(wikiUrl);if(!space||!wiki)throw Error('Invalid ecosystem origin');this.origin=new URL(space).origin;
+ constructor(spaceUrl:string|undefined,wikiUrl:string,options:SiteProductsOptions={}){
+  options={...options,standalone:options.standalone||!spaceUrl};this.options=options;
+  const wiki=address(wikiUrl),space=address(spaceUrl);if(!wiki||spaceUrl&&!space)throw Error('Invalid ecosystem origin');this.origin=new URL(space??wiki).origin;
   this.fallback=[{id:'yourspace',name:'YourSpace',url:this.origin+'/',logo:this.origin+'/static/logo.svg',description:{ru:'Аккаунт и люди',en:'Account and people'}},{id:'yourwiki',name:'YourWiki',url:new URL(wiki).origin+'/',logo:this.origin+'/static/app-yourwiki.svg',description:{ru:'Документы',en:'Documents'}}];
   this.scope=JSON.stringify({version:1,source:this.origin,publicUrl:new URL(wiki).origin});this.key='directory:'+createHash('sha256').update(this.scope).digest('hex');
   this.cache=options.standalone?undefined:options.cache??createPublicCache('yourwiki-public-products-v1');this.ownsCache=!options.cache;

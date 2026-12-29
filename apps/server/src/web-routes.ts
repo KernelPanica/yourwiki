@@ -1,3 +1,4 @@
+import {taskNavigationMeta,type TaskNavigationSettings} from './task-navigation.ts';
 import {SiteProducts} from './site-products.ts';
 import {siteSwitcher} from './site-switcher.ts';
 import {randomBytes} from 'node:crypto';
@@ -13,8 +14,8 @@ function encoding(value:string|undefined):'br'|'gzip'|null {
   const br=weights.get('br')??0,gzip=weights.get('gzip')??0;
   return br>0&&br>=gzip?'br':gzip>0?'gzip':null;
 }
-export function registerWeb(app:FastifyInstance,webRoot:string,officePublicUrl?:string,products?:SiteProducts) {
-  products??=new SiteProducts(process.env.YOURWIKI_YOURSPACE_ISSUER??'https://space.ageofsilence.net','http://localhost:3100');
+export function registerWeb(app:FastifyInstance,webRoot:string,officePublicUrl?:string,products?:SiteProducts,taskNavigation:TaskNavigationSettings=process.env) {
+  products??=new SiteProducts(process.env.YOURWIKI_YOURSPACE_ISSUER,'http://localhost:3100');
   const sites=products,spaceOrigin=' '+sites.origin;
   const officeOrigin=officePublicUrl?' '+officeUrl(officePublicUrl).origin:'';
   app.register(async web=>{
@@ -36,7 +37,7 @@ export function registerWeb(app:FastifyInstance,webRoot:string,officePublicUrl?:
       reply.header('content-length',compressed==='br'?asset.brSize:compressed==='gzip'?asset.gzipSize:asset.size);
       return reply.send(createReadStream(join(root,'assets',request.params['*']+(compressed==='br'?'.br':compressed==='gzip'?'.gz':''))));
     });
-    const html=async(request:FastifyRequest,reply:FastifyReply)=>{const language=request.headers['accept-language']?.toLowerCase().startsWith('ru')?'ru':'en',bar=siteSwitcher(await sites.get(),sites.origin,language);const nonce=randomBytes(24).toString('base64');return reply.type('text/html').header('content-security-policy',`default-src 'self'; script-src 'self'; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:${spaceOrigin}; connect-src 'self'; frame-src 'self'${officeOrigin}; object-src 'none'; base-uri 'none'; form-action 'self'${officeOrigin}; frame-ancestors 'self'`).send(index.toString('utf8').replace('<body>','<body class="with-appbar">'+bar).replace('<head>','<head><meta name="yourwiki-style-nonce" content="'+nonce+'">'));};
+    const html=async(request:FastifyRequest,reply:FastifyReply)=>{const language=request.headers['accept-language']?.toLowerCase().startsWith('ru')?'ru':'en',catalog=await sites.get(),bar=siteSwitcher(catalog,sites.origin,language),navigation=taskNavigationMeta(catalog,taskNavigation);const nonce=randomBytes(24).toString('base64');return reply.type('text/html').header('content-security-policy',`default-src 'self'; script-src 'self'; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:${spaceOrigin}; connect-src 'self'; frame-src 'self'${officeOrigin}; object-src 'none'; base-uri 'none'; form-action 'self'${officeOrigin}; frame-ancestors 'self'`).send(index.toString('utf8').replace('<body>','<body class="with-appbar">'+bar).replace('<head>','<head><meta name="yws-accent-sharing" content="'+encodeURIComponent(process.env.YWS_ACCENT_SHARING??'')+'">'+navigation+'<meta name="yourwiki-style-nonce" content="'+nonce+'">'));};
     web.get('/',html);web.get('/documents/:id',html);web.get('/account',html);web.get('/recent',html);web.get('/settings',html);web.get('/main',html);web.get('/dashboard',async(request,reply)=>reply.redirect('/main'+(request.url.includes('?')?request.url.slice(request.url.indexOf('?')):''),308));web.get('/folders/:id',html);
   });
 }
