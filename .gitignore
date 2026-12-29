@@ -113,6 +113,8 @@ tempCodeRunnerFile.py
 /.github/workflows/*
 !/.github/workflows/release-candidate.yml
 !/.github/workflows/publish-release.yml
+!/.github/workflows/playwright.yml
+!/.github/workflows/shared-mechanisms.yml
 /frontend/
 /tests/
 /apps/server/test/*
