@@ -1,0 +1,1224 @@
+# Image-only fresh installation. Run the bootstrap steps in README.md first.
+# Full-workspace images must contain PostgreSQL + Redis backends.
+name: ${YWS_PROJECT_NAME:-yourworkspace}
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp:mode=1777,size=256m]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+
+x-space: &space
+  <<: *service
+  image: ${YWS_YOURSPACE_IMAGE:-ghcr.io/kernelpanica/yourspace:full-workspace}
+  environment:
+    YWS_ACCENT_SHARING: ${YWS_ACCENT_SHARING:-}
+    YOURSPACE_PUBLIC_URL: ${YWS_SPACE_URL:?Set YWS_SPACE_URL}
+    YOURSPACE_HOST: 0.0.0.0
+    YOURSPACE_PORT: '3200'
+    YOURSPACE_TRUST_PROXY: '1'
+    YOURSPACE_DATABASE_TYPE: postgres
+    YOURSPACE_DATABASE_URL: postgresql://yourspace:${YWS_SPACE_DB_PASSWORD:?Set a hex database password}@postgres:5432/yourspace
+    YOURSPACE_DATABASE: /data/yourspace.sqlite3
+    YOURSPACE_SESSION_TYPE: redis
+    YOURSPACE_SESSION_URL: redis://:${YWS_REDIS_PASSWORD:?Set a hex Redis password}@redis:6379/0
+    YOURSPACE_SESSION_NAMESPACE: ${YWS_PROJECT_NAME:-yourworkspace}-space
+    YOURSPACE_DATA_KEY_FILE: /run/yws-secrets/space-data.key
+    YOURSPACE_BACKUP_KEY_FILE: /run/yws-secrets/space-backup.key
+    YOURSPACE_BACKUP_DIR: /backups
+    YOURSPACE_BACKUP_AT: ${YWS_SPACE_BACKUP_AT:-01:30}
+    YOURSPACE_YOURTASK_URL: ${YWS_TASK_URL:?Set YWS_TASK_URL}
+    YOURSPACE_YOURWIKI_URL: ${YWS_WIKI_URL:?Set YWS_WIKI_URL}
+    YOURSPACE_YOURDASH_URL: ${YWS_DASH_URL:?Set YWS_DASH_URL}
+    YOURSPACE_FALLBACK_EMAIL_DOMAIN: ${YWS_EMAIL_DOMAIN:-example.org}
+  volumes:
+    - space-data:/data
+    - space-backups:/backups
+    - private-keys:/run/yws-secrets:ro
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    initialize: {condition: service_completed_successfully}
+  mem_limit: 512m
+
+x-wiki-env: &wiki-env
+  YOURWIKI_DATABASE_TYPE: postgres
+  YOURWIKI_DATABASE_URL: postgresql://yourwiki:${YWS_WIKI_DB_PASSWORD:?Set a hex database password}@postgres:5432/yourwiki
+  YOURWIKI_SESSION_TYPE: redis
+  YOURWIKI_SESSION_URL: redis://:${YWS_REDIS_PASSWORD}@redis:6379/2
+  YOURWIKI_SESSION_NAMESPACE: ${YWS_PROJECT_NAME:-yourworkspace}-wiki
+  YWS_ACCENT_SHARING: ${YWS_ACCENT_SHARING:-}
+  YOURWIKI_PREVIOUS_TASK_ORIGIN: ${YOURWIKI_PREVIOUS_TASK_ORIGIN:-}
+  YOURWIKI_CURRENT_TASK_ORIGIN: ${YWS_TASK_URL}
+  YOURWIKI_PUBLIC_URL: ${YWS_WIKI_URL}
+  YOURWIKI_DRIVE_TRANSPORT: rclone
+  YWS_POSTGRES_QUERY_TIMEOUT_MS: ${YWS_POSTGRES_QUERY_TIMEOUT_MS:-30000}
+
+x-wiki: &wiki
+  <<: *service
+  image: ${YWS_YOURWIKI_IMAGE:-ghcr.io/kernelpanica/yourwiki:full-workspace}
+  user: '10001:10001'
+  stop_grace_period: 45s
+  volumes:
+    - wiki-data:/data
+    - wiki-backups:/backups
+    - private-keys:/run/yws-secrets:ro
+  environment: *wiki-env
+
+services:
+  postgres:
+    image: ${YWS_POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${YWS_PG_ADMIN_PASSWORD:?Set a hex administrator password}
+      SPACE_DB_PASSWORD: ${YWS_SPACE_DB_PASSWORD}
+      TASK_DB_PASSWORD: ${YWS_TASK_DB_PASSWORD:?Set a hex database password}
+      WIKI_DB_PASSWORD: ${YWS_WIKI_DB_PASSWORD}
+      DASH_DB_PASSWORD: ${YWS_DASH_DB_PASSWORD:?Set a hex database password}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/10-products.sql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 768m
+    shm_size: 128m
+
+  redis:
+    image: ${YWS_REDIS_IMAGE:-redis:7-alpine}
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${YWS_REDIS_PASSWORD}
+      REDISCLI_AUTH: ${YWS_REDIS_PASSWORD}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --appendfsync everysec --requirepass "$${REDIS_PASSWORD}"']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 256m
+
+  # Idempotently initializes empty volumes and keys; writes no application records.
+  initialize:
+    image: ${YWS_YOURSPACE_IMAGE:-ghcr.io/kernelpanica/yourspace:full-workspace}
+    user: '0:0'
+    restart: 'no'
+    network_mode: none
+    entrypoint: [node, --input-type=module, -e]
+    environment:
+      WIKI_CLIENT_SECRET: ${YWS_WIKI_CLIENT_SECRET:-}
+      WIKI_ADMIN_SUB: ${YWS_ADMIN_SUB:-}
+      WIKI_ADMIN_LOGIN: ${YWS_ADMIN_LOGIN:-your.name}
+      WIKI_ADMIN_NAME: ${YWS_ADMIN_NAME:-Administrator}
+      WIKI_ORIGIN: ${YWS_WIKI_URL}
+      SPACE_ISSUER: ${YWS_SPACE_URL}
+    command:
+      - |
+        import fs from 'node:fs';
+        import {randomBytes} from 'node:crypto';
+        const owners=[['/mnt/space',10002],['/mnt/space-backups',10002],['/mnt/task',1000],['/mnt/wiki',10001],['/mnt/wiki-backups',10001],['/mnt/dash',1000]];
+        for(const [directory,owner] of owners){fs.mkdirSync(directory,{recursive:true});fs.chownSync(directory,owner,owner);fs.chmodSync(directory,0o700);}
+        fs.mkdirSync('/keys',{recursive:true});fs.chmodSync('/keys',0o755);
+        function key(name,owner,bytes){const target='/keys/'+name;if(!fs.existsSync(target))fs.writeFileSync(target,bytes(),{mode:0o400,flag:'wx'});fs.chownSync(target,owner,owner);fs.chmodSync(target,0o400);}
+        key('space-data.key',10002,()=>randomBytes(32).toString('base64')+'\n');
+        key('space-backup.key',10002,()=>randomBytes(32).toString('base64')+'\n');
+        key('dash-session.key',1000,()=>randomBytes(32));
+        if(process.env.WIKI_CLIENT_SECRET){
+          const file='/keys/wiki-client';fs.writeFileSync(file,process.env.WIKI_CLIENT_SECRET+'\n',{mode:0o600});fs.chownSync(file,10001,10001);fs.chmodSync(file,0o400);
+        }
+        if(process.env.WIKI_ADMIN_SUB){
+          const input={username:process.env.WIKI_ADMIN_LOGIN,displayName:process.env.WIKI_ADMIN_NAME,publicUrl:process.env.WIKI_ORIGIN,issuer:process.env.SPACE_ISSUER,subject:process.env.WIKI_ADMIN_SUB};
+          const file='/keys/wiki-bootstrap.json';fs.writeFileSync(file,JSON.stringify(input),{mode:0o600});fs.chownSync(file,10001,10001);fs.chmodSync(file,0o400);
+        }
+        fs.mkdirSync('/runtime',{recursive:true});fs.writeFileSync('/runtime/wiki-seccomp.json',fs.readFileSync('/config/wiki-seccomp.json'),{mode:0o644});
+        console.log('Volumes and persistent keys prepared. Existing keys preserved.');
+    volumes:
+      - space-data:/mnt/space
+      - space-backups:/mnt/space-backups
+      - task-data:/mnt/task
+      - wiki-data:/mnt/wiki
+      - wiki-backups:/mnt/wiki-backups
+      - dash-data:/mnt/dash
+      - private-keys:/keys
+      - ./runtime:/runtime
+    configs:
+      - source: wiki-seccomp
+        target: /config/wiki-seccomp.json
+
+  yourspace:
+    <<: *space
+    ports: ['127.0.0.1:${YWS_SPACE_PORT:-3200}:3200']
+
+  yourspace-backup:
+    <<: *space
+    command: [node, src/backup-daemon.ts]
+    depends_on:
+      yourspace: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, src/backup-health.ts]
+      interval: 60s
+      timeout: 30s
+      start_period: 30s
+      retries: 3
+    mem_limit: 256m
+
+  yourtask:
+    <<: *service
+    image: ${YWS_YOURTASK_IMAGE:-ghcr.io/kernelpanica/yourtask:full-workspace}
+    environment:
+      YOURTASK_PROFILE: production
+      YWS_ACCENT_SHARING: ${YWS_ACCENT_SHARING:-}
+      YOURTASK_FIRST_SSO_ORIGIN: ${YOURTASK_FIRST_SSO_ORIGIN:-}
+      YOURTASK_PUBLIC_URL: ${YWS_TASK_URL}
+      # Empty continues an existing series or starts with TASK on a new installation.
+      YOURTASK_KEY_PREFIX: ${YOURTASK_KEY_PREFIX:-}
+      YOURTASK_TRUST_PROXY: 'true'
+      YOURTASK_SECRET_KEY: ${YWS_TASK_SECRET_KEY:?Set a random value of at least 32 characters}
+      YOURTASK_DATABASE_TYPE: postgres
+      YOURTASK_DATABASE_URL: postgresql://yourtask:${YWS_TASK_DB_PASSWORD}@postgres:5432/yourtask
+      YOURTASK_DATABASE_PATH: /data/yourtask.db
+      YOURTASK_ATTACHMENTS_PATH: /data/attachments
+      YOURTASK_SESSION_TYPE: redis
+      YOURTASK_SESSION_URL: redis://:${YWS_REDIS_PASSWORD}@redis:6379/1
+      YOURTASK_SESSION_NAMESPACE: ${YWS_PROJECT_NAME:-yourworkspace}-task
+      YOURTASK_AUTH_PROVIDER: yourspace
+      YOURTASK_YOURSPACE_MODE: oidc
+      YOURTASK_YOURSPACE_ISSUER: ${YWS_SPACE_URL}
+      YOURTASK_YOURSPACE_URL: ${YWS_SPACE_URL}
+      YOURTASK_YOURSPACE_CLIENT_ID: yourtask
+      YOURTASK_YOURSPACE_CLIENT_SECRET: ${YWS_TASK_CLIENT_SECRET:-}
+      YOURTASK_BOOTSTRAP_ADMIN_SUBJECT: ${YWS_ADMIN_SUB:-}
+      YOURTASK_YOURWIKI_URL: ${YWS_WIKI_URL}
+      YOURSPACE_YOURTASK_URL: ${YWS_TASK_URL}
+      YOURSPACE_YOURWIKI_URL: ${YWS_WIKI_URL}
+      YOURSPACE_YOURDASH_URL: ${YWS_DASH_URL}
+      YOURTASK_SEED_TEST_DATA: 'false'
+      YWS_CACHE_TYPE: redis
+      YWS_CACHE_URL: redis://:${YWS_REDIS_PASSWORD}@redis:6379/4
+      YWS_POSTGRES_QUERY_TIMEOUT_MS: ${YWS_POSTGRES_QUERY_TIMEOUT_MS:-30000}
+    volumes: [task-data:/data]
+    ports: ['127.0.0.1:${YWS_TASK_PORT:-3000}:3000']
+    depends_on:
+      yourspace: {condition: service_healthy}
+      initialize: {condition: service_completed_successfully}
+    mem_limit: 768m
+
+  wiki-init:
+    <<: *wiki
+    profiles: [bootstrap]
+    restart: 'no'
+    command: [init-oidc, /run/yws-secrets/wiki-bootstrap.json]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      initialize: {condition: service_completed_successfully}
+
+  yourwiki:
+    <<: *wiki
+    command: [web]
+    environment:
+      <<: *wiki-env
+      YOURWIKI_AUTH_MODE: yourspace
+      YOURWIKI_YOURSPACE_ISSUER: ${YWS_SPACE_URL}
+      YOURWIKI_YOURSPACE_CLIENT_ID: yourwiki
+      YOURWIKI_YOURSPACE_CLIENT_SECRET_FILE: /run/yws-secrets/wiki-client
+      YWS_CACHE_TYPE: redis
+      YWS_CACHE_URL: redis://:${YWS_REDIS_PASSWORD}@redis:6379/5
+    security_opt: [no-new-privileges:true, seccomp=./runtime/wiki-seccomp.json, apparmor=unconfined]
+    ports: ['127.0.0.1:${YWS_WIKI_PORT:-3100}:3100']
+    depends_on:
+      yourspace: {condition: service_healthy}
+      initialize: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/ready/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    mem_limit: 512m
+
+  wiki-provider:
+    <<: *wiki
+    command: [provider]
+    depends_on:
+      yourwiki: {condition: service_healthy}
+    mem_limit: 384m
+
+  wiki-conversion:
+    <<: *wiki
+    command: [conversion]
+    security_opt: [no-new-privileges:true, seccomp=./runtime/wiki-seccomp.json, apparmor=unconfined]
+    depends_on:
+      yourwiki: {condition: service_healthy}
+    pids_limit: 128
+    mem_limit: 1536m
+    tmpfs: [/tmp:mode=1777,size=512m]
+
+  yourdash:
+    <<: *service
+    image: ${YWS_YOURDASH_IMAGE:-ghcr.io/kernelpanica/yourdash:full-workspace}
+    environment:
+      YWS_ACCENT_SHARING: ${YWS_ACCENT_SHARING:-}
+      YOURDASH_ORIGIN: ${YWS_DASH_URL}
+      YOURTASK_ORIGIN: ${YWS_TASK_URL}
+      YOURWIKI_ORIGIN: ${YWS_WIKI_URL}
+      OIDC_ISSUER: ${YWS_SPACE_URL}
+      OIDC_CLIENT_ID: yourdash
+      OIDC_CLIENT_SECRET: ${YWS_DASH_CLIENT_SECRET:-}
+      YOURDASH_FIRST_ADMIN_SUB: ${YWS_ADMIN_SUB:-}
+      YOURDASH_DATABASE_TYPE: postgres
+      YOURDASH_DATABASE_URL: postgresql://yourdash:${YWS_DASH_DB_PASSWORD}@postgres:5432/yourdash
+      YOURDASH_DATA_DIRECTORY: /var/lib/yourdash
+      YOURDASH_SESSION_TYPE: redis
+      YOURDASH_SESSION_URL: redis://:${YWS_REDIS_PASSWORD}@redis:6379/3
+      YOURDASH_SESSION_KEY_FILE: /run/yws-secrets/dash-session.key
+      YOURDASH_ADAPTERS: ''
+      YOURDASH_YOURTASK_ADAPTER: '0'
+    volumes:
+      - dash-data:/var/lib/yourdash
+      - private-keys:/run/yws-secrets:ro
+    ports: ['127.0.0.1:${YWS_DASH_PORT:-3400}:3400']
+    depends_on:
+      yourspace: {condition: service_healthy}
+      initialize: {condition: service_completed_successfully}
+    mem_limit: 512m
+
+volumes:
+  postgres-data:
+  redis-data:
+  space-data:
+  space-backups:
+  task-data:
+  wiki-data:
+  wiki-backups:
+  dash-data:
+  private-keys:
+
+configs:
+  postgres-init:
+    content: |
+      \getenv space_password SPACE_DB_PASSWORD
+      \getenv task_password TASK_DB_PASSWORD
+      \getenv wiki_password WIKI_DB_PASSWORD
+      \getenv dash_password DASH_DB_PASSWORD
+      CREATE ROLE yourspace LOGIN PASSWORD :'space_password';
+      CREATE ROLE yourtask LOGIN PASSWORD :'task_password';
+      CREATE ROLE yourwiki LOGIN PASSWORD :'wiki_password';
+      CREATE ROLE yourdash LOGIN PASSWORD :'dash_password';
+      CREATE DATABASE yourspace OWNER yourspace;
+      CREATE DATABASE yourtask OWNER yourtask;
+      CREATE DATABASE yourwiki OWNER yourwiki;
+      CREATE DATABASE yourdash OWNER yourdash;
+      REVOKE ALL ON DATABASE yourspace, yourtask, yourwiki, yourdash FROM PUBLIC;
+      GRANT CONNECT, TEMPORARY ON DATABASE yourspace TO yourspace;
+      GRANT CONNECT, TEMPORARY ON DATABASE yourtask TO yourtask;
+      GRANT CONNECT, TEMPORARY ON DATABASE yourwiki TO yourwiki;
+      GRANT CONNECT, TEMPORARY ON DATABASE yourdash TO yourdash;
+      \connect yourspace
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      GRANT ALL ON SCHEMA public TO yourspace;
+      \connect yourtask
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      GRANT ALL ON SCHEMA public TO yourtask;
+      \connect yourwiki
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      GRANT ALL ON SCHEMA public TO yourwiki;
+      \connect yourdash
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      GRANT ALL ON SCHEMA public TO yourdash;
+  wiki-seccomp:
+    content: |
+      {
+        "defaultAction": "SCMP_ACT_ERRNO",
+        "defaultErrnoRet": 1,
+        "archMap": [
+          {
+            "architecture": "SCMP_ARCH_X86_64",
+            "subArchitectures": [
+              "SCMP_ARCH_X86",
+              "SCMP_ARCH_X32"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_AARCH64",
+            "subArchitectures": [
+              "SCMP_ARCH_ARM"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_MIPS64",
+            "subArchitectures": [
+              "SCMP_ARCH_MIPS",
+              "SCMP_ARCH_MIPS64N32"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_MIPS64N32",
+            "subArchitectures": [
+              "SCMP_ARCH_MIPS",
+              "SCMP_ARCH_MIPS64"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_MIPSEL64",
+            "subArchitectures": [
+              "SCMP_ARCH_MIPSEL",
+              "SCMP_ARCH_MIPSEL64N32"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_MIPSEL64N32",
+            "subArchitectures": [
+              "SCMP_ARCH_MIPSEL",
+              "SCMP_ARCH_MIPSEL64"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_S390X",
+            "subArchitectures": [
+              "SCMP_ARCH_S390"
+            ]
+          },
+          {
+            "architecture": "SCMP_ARCH_RISCV64",
+            "subArchitectures": null
+          }
+        ],
+        "syscalls": [
+          {
+            "names": [
+              "accept",
+              "accept4",
+              "access",
+              "adjtimex",
+              "alarm",
+              "bind",
+              "brk",
+              "cachestat",
+              "capget",
+              "capset",
+              "chdir",
+              "chmod",
+              "chown",
+              "chown32",
+              "clock_adjtime",
+              "clock_adjtime64",
+              "clock_getres",
+              "clock_getres_time64",
+              "clock_gettime",
+              "clock_gettime64",
+              "clock_nanosleep",
+              "clock_nanosleep_time64",
+              "close",
+              "close_range",
+              "connect",
+              "copy_file_range",
+              "creat",
+              "dup",
+              "dup2",
+              "dup3",
+              "epoll_create",
+              "epoll_create1",
+              "epoll_ctl",
+              "epoll_ctl_old",
+              "epoll_pwait",
+              "epoll_pwait2",
+              "epoll_wait",
+              "epoll_wait_old",
+              "eventfd",
+              "eventfd2",
+              "execve",
+              "execveat",
+              "exit",
+              "exit_group",
+              "faccessat",
+              "faccessat2",
+              "fadvise64",
+              "fadvise64_64",
+              "fallocate",
+              "fanotify_mark",
+              "fchdir",
+              "fchmod",
+              "fchmodat",
+              "fchmodat2",
+              "fchown",
+              "fchown32",
+              "fchownat",
+              "fcntl",
+              "fcntl64",
+              "fdatasync",
+              "fgetxattr",
+              "flistxattr",
+              "flock",
+              "fork",
+              "fremovexattr",
+              "fsetxattr",
+              "fstat",
+              "fstat64",
+              "fstatat64",
+              "fstatfs",
+              "fstatfs64",
+              "fsync",
+              "ftruncate",
+              "ftruncate64",
+              "futex",
+              "futex_requeue",
+              "futex_time64",
+              "futex_wait",
+              "futex_waitv",
+              "futex_wake",
+              "futimesat",
+              "getcpu",
+              "getcwd",
+              "getdents",
+              "getdents64",
+              "getegid",
+              "getegid32",
+              "geteuid",
+              "geteuid32",
+              "getgid",
+              "getgid32",
+              "getgroups",
+              "getgroups32",
+              "getitimer",
+              "getpeername",
+              "getpgid",
+              "getpgrp",
+              "getpid",
+              "getppid",
+              "getpriority",
+              "getrandom",
+              "getresgid",
+              "getresgid32",
+              "getresuid",
+              "getresuid32",
+              "getrlimit",
+              "get_robust_list",
+              "getrusage",
+              "getsid",
+              "getsockname",
+              "getsockopt",
+              "get_thread_area",
+              "gettid",
+              "gettimeofday",
+              "getuid",
+              "getuid32",
+              "getxattr",
+              "inotify_add_watch",
+              "inotify_init",
+              "inotify_init1",
+              "inotify_rm_watch",
+              "io_cancel",
+              "ioctl",
+              "io_destroy",
+              "io_getevents",
+              "io_pgetevents",
+              "io_pgetevents_time64",
+              "ioprio_get",
+              "ioprio_set",
+              "io_setup",
+              "io_submit",
+              "ipc",
+              "kill",
+              "landlock_add_rule",
+              "landlock_create_ruleset",
+              "landlock_restrict_self",
+              "lchown",
+              "lchown32",
+              "lgetxattr",
+              "link",
+              "linkat",
+              "listen",
+              "listxattr",
+              "llistxattr",
+              "_llseek",
+              "lremovexattr",
+              "lseek",
+              "lsetxattr",
+              "lstat",
+              "lstat64",
+              "madvise",
+              "map_shadow_stack",
+              "membarrier",
+              "memfd_create",
+              "memfd_secret",
+              "mincore",
+              "mkdir",
+              "mkdirat",
+              "mknod",
+              "mknodat",
+              "mlock",
+              "mlock2",
+              "mlockall",
+              "mmap",
+              "mmap2",
+              "mprotect",
+              "mq_getsetattr",
+              "mq_notify",
+              "mq_open",
+              "mq_timedreceive",
+              "mq_timedreceive_time64",
+              "mq_timedsend",
+              "mq_timedsend_time64",
+              "mq_unlink",
+              "mremap",
+              "msgctl",
+              "msgget",
+              "msgrcv",
+              "msgsnd",
+              "msync",
+              "munlock",
+              "munlockall",
+              "munmap",
+              "name_to_handle_at",
+              "nanosleep",
+              "newfstatat",
+              "_newselect",
+              "open",
+              "openat",
+              "openat2",
+              "pause",
+              "pidfd_open",
+              "pidfd_send_signal",
+              "pipe",
+              "pipe2",
+              "pkey_alloc",
+              "pkey_free",
+              "pkey_mprotect",
+              "poll",
+              "ppoll",
+              "ppoll_time64",
+              "prctl",
+              "pread64",
+              "preadv",
+              "preadv2",
+              "prlimit64",
+              "process_mrelease",
+              "pselect6",
+              "pselect6_time64",
+              "pwrite64",
+              "pwritev",
+              "pwritev2",
+              "read",
+              "readahead",
+              "readlink",
+              "readlinkat",
+              "readv",
+              "recv",
+              "recvfrom",
+              "recvmmsg",
+              "recvmmsg_time64",
+              "recvmsg",
+              "remap_file_pages",
+              "removexattr",
+              "rename",
+              "renameat",
+              "renameat2",
+              "restart_syscall",
+              "rmdir",
+              "rseq",
+              "rt_sigaction",
+              "rt_sigpending",
+              "rt_sigprocmask",
+              "rt_sigqueueinfo",
+              "rt_sigreturn",
+              "rt_sigsuspend",
+              "rt_sigtimedwait",
+              "rt_sigtimedwait_time64",
+              "rt_tgsigqueueinfo",
+              "sched_getaffinity",
+              "sched_getattr",
+              "sched_getparam",
+              "sched_get_priority_max",
+              "sched_get_priority_min",
+              "sched_getscheduler",
+              "sched_rr_get_interval",
+              "sched_rr_get_interval_time64",
+              "sched_setaffinity",
+              "sched_setattr",
+              "sched_setparam",
+              "sched_setscheduler",
+              "sched_yield",
+              "seccomp",
+              "select",
+              "semctl",
+              "semget",
+              "semop",
+              "semtimedop",
+              "semtimedop_time64",
+              "send",
+              "sendfile",
+              "sendfile64",
+              "sendmmsg",
+              "sendmsg",
+              "sendto",
+              "setfsgid",
+              "setfsgid32",
+              "setfsuid",
+              "setfsuid32",
+              "setgid",
+              "setgid32",
+              "setgroups",
+              "setgroups32",
+              "setitimer",
+              "setpgid",
+              "setpriority",
+              "setregid",
+              "setregid32",
+              "setresgid",
+              "setresgid32",
+              "setresuid",
+              "setresuid32",
+              "setreuid",
+              "setreuid32",
+              "setrlimit",
+              "set_robust_list",
+              "setsid",
+              "setsockopt",
+              "set_thread_area",
+              "set_tid_address",
+              "setuid",
+              "setuid32",
+              "setxattr",
+              "shmat",
+              "shmctl",
+              "shmdt",
+              "shmget",
+              "shutdown",
+              "sigaltstack",
+              "signalfd",
+              "signalfd4",
+              "sigprocmask",
+              "sigreturn",
+              "socketcall",
+              "socketpair",
+              "splice",
+              "stat",
+              "stat64",
+              "statfs",
+              "statfs64",
+              "statx",
+              "symlink",
+              "symlinkat",
+              "sync",
+              "sync_file_range",
+              "syncfs",
+              "sysinfo",
+              "tee",
+              "tgkill",
+              "time",
+              "timer_create",
+              "timer_delete",
+              "timer_getoverrun",
+              "timer_gettime",
+              "timer_gettime64",
+              "timer_settime",
+              "timer_settime64",
+              "timerfd_create",
+              "timerfd_gettime",
+              "timerfd_gettime64",
+              "timerfd_settime",
+              "timerfd_settime64",
+              "times",
+              "tkill",
+              "truncate",
+              "truncate64",
+              "ugetrlimit",
+              "umask",
+              "uname",
+              "unlink",
+              "unlinkat",
+              "utime",
+              "utimensat",
+              "utimensat_time64",
+              "utimes",
+              "vfork",
+              "vmsplice",
+              "wait4",
+              "waitid",
+              "waitpid",
+              "write",
+              "writev"
+            ],
+            "action": "SCMP_ACT_ALLOW"
+          },
+          {
+            "names": [
+              "process_vm_readv",
+              "process_vm_writev",
+              "ptrace"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "minKernel": "4.8"
+            }
+          },
+          {
+            "names": [
+              "socket"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 40,
+                "op": "SCMP_CMP_NE"
+              }
+            ]
+          },
+          {
+            "names": [
+              "personality"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 0,
+                "op": "SCMP_CMP_EQ"
+              }
+            ]
+          },
+          {
+            "names": [
+              "personality"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 8,
+                "op": "SCMP_CMP_EQ"
+              }
+            ]
+          },
+          {
+            "names": [
+              "personality"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 131072,
+                "op": "SCMP_CMP_EQ"
+              }
+            ]
+          },
+          {
+            "names": [
+              "personality"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 131080,
+                "op": "SCMP_CMP_EQ"
+              }
+            ]
+          },
+          {
+            "names": [
+              "personality"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 4294967295,
+                "op": "SCMP_CMP_EQ"
+              }
+            ]
+          },
+          {
+            "names": [
+              "sync_file_range2",
+              "swapcontext"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "ppc64le"
+              ]
+            }
+          },
+          {
+            "names": [
+              "arm_fadvise64_64",
+              "arm_sync_file_range",
+              "sync_file_range2",
+              "breakpoint",
+              "cacheflush",
+              "set_tls"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "arm",
+                "arm64"
+              ]
+            }
+          },
+          {
+            "names": [
+              "arch_prctl"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "amd64",
+                "x32"
+              ]
+            }
+          },
+          {
+            "names": [
+              "modify_ldt"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "amd64",
+                "x32",
+                "x86"
+              ]
+            }
+          },
+          {
+            "names": [
+              "s390_pci_mmio_read",
+              "s390_pci_mmio_write",
+              "s390_runtime_instr"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "s390",
+                "s390x"
+              ]
+            }
+          },
+          {
+            "names": [
+              "riscv_flush_icache"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "arches": [
+                "riscv64"
+              ]
+            }
+          },
+          {
+            "names": [
+              "open_by_handle_at"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_DAC_READ_SEARCH"
+              ]
+            }
+          },
+          {
+            "names": [
+              "bpf",
+              "clone",
+              "clone3",
+              "fanotify_init",
+              "fsconfig",
+              "fsmount",
+              "fsopen",
+              "fspick",
+              "lookup_dcookie",
+              "mount",
+              "mount_setattr",
+              "move_mount",
+              "open_tree",
+              "perf_event_open",
+              "quotactl",
+              "quotactl_fd",
+              "setdomainname",
+              "sethostname",
+              "setns",
+              "syslog",
+              "umount",
+              "umount2",
+              "unshare"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_ADMIN"
+              ]
+            }
+          },
+          {
+            "names": [
+              "clone"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 2114060288,
+                "op": "SCMP_CMP_MASKED_EQ"
+              }
+            ],
+            "excludes": {
+              "caps": [
+                "CAP_SYS_ADMIN"
+              ],
+              "arches": [
+                "s390",
+                "s390x"
+              ]
+            }
+          },
+          {
+            "names": [
+              "clone"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 1,
+                "value": 2114060288,
+                "op": "SCMP_CMP_MASKED_EQ"
+              }
+            ],
+            "comment": "s390 parameter ordering for clone is different",
+            "includes": {
+              "arches": [
+                "s390",
+                "s390x"
+              ]
+            },
+            "excludes": {
+              "caps": [
+                "CAP_SYS_ADMIN"
+              ]
+            }
+          },
+          {
+            "names": [
+              "clone3"
+            ],
+            "action": "SCMP_ACT_ERRNO",
+            "errnoRet": 38,
+            "excludes": {
+              "caps": [
+                "CAP_SYS_ADMIN"
+              ]
+            }
+          },
+          {
+            "names": [
+              "reboot"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_BOOT"
+              ]
+            }
+          },
+          {
+            "names": [
+              "chroot"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_CHROOT"
+              ]
+            }
+          },
+          {
+            "names": [
+              "delete_module",
+              "init_module",
+              "finit_module"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_MODULE"
+              ]
+            }
+          },
+          {
+            "names": [
+              "acct"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_PACCT"
+              ]
+            }
+          },
+          {
+            "names": [
+              "kcmp",
+              "pidfd_getfd",
+              "process_madvise",
+              "process_vm_readv",
+              "process_vm_writev",
+              "ptrace"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_PTRACE"
+              ]
+            }
+          },
+          {
+            "names": [
+              "iopl",
+              "ioperm"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_RAWIO"
+              ]
+            }
+          },
+          {
+            "names": [
+              "settimeofday",
+              "stime",
+              "clock_settime",
+              "clock_settime64"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_TIME"
+              ]
+            }
+          },
+          {
+            "names": [
+              "vhangup"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_TTY_CONFIG"
+              ]
+            }
+          },
+          {
+            "names": [
+              "get_mempolicy",
+              "mbind",
+              "set_mempolicy",
+              "set_mempolicy_home_node"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYS_NICE"
+              ]
+            }
+          },
+          {
+            "names": [
+              "syslog"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_SYSLOG"
+              ]
+            }
+          },
+          {
+            "names": [
+              "bpf"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_BPF"
+              ]
+            }
+          },
+          {
+            "names": [
+              "perf_event_open"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "includes": {
+              "caps": [
+                "CAP_PERFMON"
+              ]
+            }
+          },
+          {
+            "names": [
+              "unshare",
+              "mount",
+              "umount2",
+              "pivot_root",
+              "setns"
+            ],
+            "action": "SCMP_ACT_ALLOW"
+          },
+          {
+            "names": [
+              "clone"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 0,
+                "value": 268435456,
+                "valueTwo": 268435456,
+                "op": "SCMP_CMP_MASKED_EQ"
+              }
+            ],
+            "excludes": {
+              "arches": [
+                "s390",
+                "s390x"
+              ]
+            }
+          },
+          {
+            "names": [
+              "clone"
+            ],
+            "action": "SCMP_ACT_ALLOW",
+            "args": [
+              {
+                "index": 1,
+                "value": 268435456,
+                "valueTwo": 268435456,
+                "op": "SCMP_CMP_MASKED_EQ"
+              }
+            ],
+            "includes": {
+              "arches": [
+                "s390",
+                "s390x"
+              ]
+            }
+          }
+        ]
+      }

@@ -1,6 +1,6 @@
 37488651d91200a3238df89fa79a9c3ce2959fd2cd6734110e70b6a5bb5d0e71  docs/admin-api-access.md
 9764749a34c15d6b070e6aaee817519b503fb31fa793786930a14aa8900b88c5  tools/sdk-compile-css.mjs
-f39e415bd2e6075ccf0adbfc7ec8b0ca0bded5991c35f5d4c56dde6bf8362180  vendor/contracts/SDK-source.sha256
+3a7a4392b48e00d91902fb4a5b057c57bc8e5d25de30330444f9e959d65764f8  vendor/contracts/SDK-source.sha256
 b2a8f473a7f72228195f4062405d48ad2c2e97c574f1cf3c331cc14abc86cc29  vendor/contracts/check-sdk-sources.mjs
 74ee4d121463989183f9a9b848577eb2434f3f5d095de2a4b197bf29ffa2399b  vendor/contracts/sdk-version.txt
 d138de758d51f593c2954b418fcb3b13c5953631cca17416c496b35095a267b9  vendor/sdk/yourworkspace-api-keys-1.3.0.tgz
@@ -10,8 +10,11 @@ db32311d24882da9692e65b6b36bb565b435a87e877a858217b243365de37a96  vendor/sdk/you
 563c3441f29c0d6d0251bab2fd0b03f563240beb8f73b020e23b9478951f8a0a  vendor/sdk/yourworkspace-markdown-editor-1.2.0.tgz
 23c716a892c01c2d51d865d90c8db0b67adc79dee57b60c64dc969218ba5d577  vendor/sdk/yourworkspace-postgres-1.0.0.tgz
 8be2d54c4c6dd75c4285e19d7c3eb6a8afb7c2ce3bb7497ee5e0e7b08af123cf  vendor/sdk/yourworkspace-service-1.2.0.tgz
-12df8869b7644b0e75e02aaf6aefc6435e5a3a862aa1fa883a4e5964e264f5d0  vendor/sdk/yourworkspace-shell-ui-1.1.1.tgz
+fa5110fa6504cc4d9f71440e06358bb7d9631e40060cab555ea7d6e6877255a3  vendor/sdk/yourworkspace-shell-ui-1.1.2.tgz
 0132f5c957d4a6c82e3a02ba60fad50a785fd43409defd37b7bc64e7cb72f7e3  vendor/sdk/yourworkspace-storage-core-1.0.0.tgz
 ddb1fc5395848c00f0f785bb0bc4b77e424b2ffaba9f323f50cc60866ba734f0  vendor/sdk/yourworkspace-storage-local-1.0.0.tgz
 4037c765e9d4a2864f5e29ab42650c18770e1b94309987c92f6570b273b89855  vendor/sdk/yourworkspace-tokens-1.6.1.tgz
 9f149e9f43ff8bd18d891bc4b476813bc1b57ffb6096f9f9a9f4f26712902d65  vendor/sdk/yourworkspace-ui-1.8.2.tgz
+27f5a7eb6ceb4949fd00e21551ac9ebd49654eec97095691bd2ac06112f52b96  vendor/workspace-kit/README.md
+196888815def79c60a348be011415a082a9f244f6c51cfac58dff603658e9d03  vendor/workspace-kit/full-workspace.compose.yaml
+edbb10543028d2ff93036c574785f2b1316b1a881569dcfe05c563dd3c803389  vendor/workspace-kit/full-workspace.env.example

@@ -62,10 +62,12 @@ export function taskReturnHref(base: string, query: string, previous = previousT
     const moved = previous && configured.origin === current && target.protocol === "https:" && target.origin === previous;
     if (
       (target.origin !== configured.origin && !moved) ||
-      target.username || target.password || target.search || target.hash ||
+      target.username || target.password ||
+      (target.search && !/^\?tab=(?:comments|history|relations|attachments)$/.test(target.search)) ||
+      (target.hash && !/^#(?:new-comment|reply|relations|comment-[a-zA-Z0-9_-]{1,100})$/.test(target.hash)) ||
       !/^\/tickets\/[A-Za-z0-9_-]{1,100}$/.test(target.pathname)
     ) return null;
-    return new URL(target.pathname, configured.origin).href;
+    return new URL(target.pathname + target.search + target.hash, configured.origin).href;
   } catch {
     return null;
   }
@@ -73,5 +75,6 @@ export function taskReturnHref(base: string, query: string, previous = previousT
 export function configuredTaskReturnHref(query=location.search) {
  const item=document.querySelector<HTMLAnchorElement>('.appswitch-item[data-shell-product-id="yourtask"][href]');
  if(!item||item.hidden||item.getAttribute("aria-disabled")==="true"||item.getAttribute("aria-hidden")==="true"||item.closest("li[hidden]"))return null;
- return taskReturnHref(item.href,query);
+ const setting=(name:string)=>document.querySelector<HTMLMetaElement>('meta[name="yourwiki-'+name+'-task-origin"]')?.content;
+ return taskReturnHref(item.href,query,setting('previous')??previousTaskOrigin,setting('current')??currentTaskOrigin);
 }
