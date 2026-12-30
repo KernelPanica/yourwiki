@@ -31,7 +31,6 @@ const idSchema = { type: 'object', required: ['id'], properties: { id: { type: '
 export function registerDocuments(app: FastifyInstance, db: Database, store: BlobStore, publicUrl: string, maxBytes = 4 * 1024 ** 3, officeConfigured = false, googleTrashConfigured = false, googleAccessConfigured = false,operationTimeline?:DocumentOperationTimeline): void {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error('Invalid file size limit');
   const service = new DocumentService(db, store, { maxBytes });
-  db.function('yourwiki_title_matches',{deterministic:true},(title:unknown,query:unknown)=>typeof title==='string'&&typeof query==='string'&&title.normalize('NFKC').toLocaleLowerCase().includes(query.normalize('NFKC').toLocaleLowerCase())?1:0);
   const recent = new RecentDocuments(db, service);
   const sourceDelivery = new SourceDelivery(db,store);
   const sourceSync = new ProviderSync(db,store);

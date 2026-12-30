@@ -14,7 +14,7 @@ import {createSession,tokenHash} from '../../apps/server/src/auth/sessions.ts';
 import {bindExistingSource} from '../../apps/server/src/providers/source-bindings.ts';
 import {LinkedDocuments} from '../../apps/server/src/integrations/documents.ts';
 
-async function fixture(t){
+async function fixture(t,mfa=false){
  const directory=await mkdtemp(join(tmpdir(),'wiki-linked-'));
  const db=(await openDatabase(':memory:')),storage=await BlobStore.open(directory),origin='https://wiki.example.test';
  (await db.exec(`INSERT INTO users(id,username,display_name,password_hash,admin_role) VALUES
@@ -40,7 +40,7 @@ async function fixture(t){
    const token=new URLSearchParams(request.body).get('token');
    const sub=[...delegation].find(([,credential])=>credential===token)?.[0];
    return Response.json(sub?{active:true,iss:issuer,aud:'yourwiki',sub,client_id:'yourtask',scope:'wiki:documents',
-    exp:Math.floor(Date.now()/1000)+60,token_type:'Bearer'}:{active:false});
+    ...(mfa?{acr:'mfa'}:{}),exp:Math.floor(Date.now()/1000)+60,token_type:'Bearer'}:{active:false});
   }
   assert.equal(String(url),transport+'/oauth/external-token/introspect');
   assert.equal(request.redirect,'error');
@@ -78,6 +78,40 @@ test('Task searches through the current Wiki membership only and cannot see remo
  await db.prepare('UPDATE documents SET published_revision=local_revision WHERE id=?').run(doc.documentId);
  await db.prepare("DELETE FROM memberships WHERE user_id='reader'").run();
  assert.deepEqual((await run('reader')).json().items,[]);
+});
+
+test('Task browses folders with readable paths, follows stable IDs across moves and accepts verified administrator MFA',async t=>{
+ const {db,app,doc,origin,delegation}=await fixture(t,true);
+ const request=async(actor,path)=>{
+  const reply=await app.inject({url:'/api/internal/integrations/documents/'+path,headers:{authorization:'Bearer '+delegation.get(actor)}});
+  assert.equal(reply.statusCode,200,reply.body);
+  return reply.json();
+ };
+ await db.prepare("UPDATE documents SET title='Тестовый документ.md' WHERE id=?").run(doc.documentId);
+ await db.prepare("UPDATE folder_names SET name='Test' WHERE resource_id='folder'").run();
+ const query='search?resources=1&q='+encodeURIComponent('Тестовый документ');
+ const match={id:doc.documentId,title:'Тестовый документ.md',url:origin+'/documents/'+doc.documentId,kind:'document',path:['Test']};
+ assert.deepEqual((await request('admin',query)).items,[match]);
+ assert.equal((await request('admin',doc.documentId)).title,match.title);
+ assert.deepEqual((await request('reader','search?resources=1&q=')).items,[
+  {id:'folder',title:'Test',url:origin+'/folders/folder',kind:'folder',path:[]}
+ ]);
+ assert.deepEqual((await request('reader','search?resources=1&q=&parent=folder')).items,[match]);
+ assert.deepEqual((await request('other',query)).items,[]);
+ assert.equal((await request('other','folders/folder')).id,null);
+ await db.exec(`INSERT INTO resources(id,kind,parent_id,owner_id,group_id,inherit_permissions) VALUES
+  ('sub','folder','folder','admin','private',1);
+  INSERT INTO folder_names VALUES('sub','Moved');
+  UPDATE folder_names SET name='Renamed' WHERE resource_id='folder';`);
+ await db.prepare("UPDATE resources SET parent_id='sub' WHERE id=?").run(doc.documentId);
+ assert.deepEqual((await request('reader',query)).items,[{...match,path:['Renamed','Moved']}]);
+ const moved=await request('reader','folders/sub');
+ assert.equal(moved.url,origin+'/folders/sub');
+ assert.deepEqual(moved.path,['Renamed']);
+ await db.prepare("DELETE FROM memberships WHERE user_id='reader'").run();
+ assert.deepEqual((await request('reader',query)).items,[]);
+ assert.equal((await request('reader','folders/sub')).title,null);
+ assert.equal((await request('reader',doc.documentId)).id,null);
 });
 
 test('linked metadata preserves ID, follows names and reports authorized trash, restore and permanent deletion',async t=>{

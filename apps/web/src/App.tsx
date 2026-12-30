@@ -187,7 +187,7 @@ function DocumentPage({id,accountId,onSessionLost,csrf,admin,pageMode=false}:{pa
     <div className="document-identity">
       {view && <span className="document-format-mark"><UiIcon name={fileIcon(view.document.format,view.document.title)} size={18}/></span>}
       <div className="document-name">{view?<DocumentTitle key={id} documentId={id} title={view.document.title} canRename={view.document.capabilities.write&&!restoreLocked} csrf={csrf} ru={preferredLanguage()==='ru'} onSessionLost={onSessionLost} onRenamed={renamed=>{const current=currentView.current;if(current?.document.id===renamed.id){const updated={...current,document:{...current.document,title:renamed.title}};currentView.current=updated;setView(updated);document.title=renamed.title+' · Yourwiki';}}}/>:<h1>{t.preview}</h1>}</div></div>
-      {view && <div className="document-header-actions" role="group" aria-label={preferredLanguage()==='ru'?'Действия с файлом':'File actions'}><TaskReturnLink/>
+      {view && <div className="document-header-actions" role="group" aria-label={preferredLanguage()==='ru'?'Действия с файлом':'File actions'}><TaskReturnLink id={id} ru={preferredLanguage()==='ru'}/>
         {chrome.settings}
         <FileInfoToggle/>
         <FilePanelToggle inHeader/>

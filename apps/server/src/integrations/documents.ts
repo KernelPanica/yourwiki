@@ -1,9 +1,14 @@
+import {folderBreadcrumbs} from '../resource-breadcrumbs.ts';
 import {AccessService} from '../access.ts';
 import {documentSourceAdmissionSql} from '../document-visibility.ts';
 import {readTransaction,type Database} from '../database.ts';
 import {GoogleOriginals} from '../providers/google-grant-sync.ts';
 
+type ResourceMatch={id:string;title:string;url:string;kind?:'folder'|'document';path?:string[]};
+type Lookup={resources?:boolean;parent?:string|null;mfa?:boolean};
+const folderName="COALESCE(f.name,g.title,'Folder')";
 export type LinkedDocument={
+ kind?:'document'|'folder';path?:string[];
  id:string|null;url:string|null;title:string|null;
  state:'available'|'trashed'|'deleted'|'unavailable';access:'read'|'write'|'none';
  source:{type:string;name:string}|null;
@@ -24,40 +29,80 @@ export class LinkedDocuments{
   this.access=new AccessService(db);
   this.originals=new GoogleOriginals(db);
  }
- /** Return the same readable sources as the library. Filtering and role validation
-  * happen in a single snapshot, without sharing folders, filenames or counts of denied rows. */
- async search(userId:string|null,query:string,after=''){
-  const items:{id:string;title:string;url:string}[]=[];
-  if(!userId||!query.trim())return {items,nextCursor:null};
+ /** The optional tree projection is only returned to the internal Task client.
+  * Ordinary document searches keep their original response shape. */
+ async search(userId:string|null,query:string,after='',options:Lookup={}){
+  const items:ResourceMatch[]=[];
+  const term=query.trim(),parent=options.parent??null,folders=options.resources===true;
+  if(!userId||(!term&&!folders))return {items,nextCursor:null};
   return readTransaction(this.db,async()=>{
+   if(!await this.eligible(userId,options.mfa===true))return {items,nextCursor:null};
+   if(parent&&!await this.access.allows(userId,parent,'read'))return {items,nextCursor:null};
+   const title=`CASE WHEN r.kind='document' THEN d.title ELSE ${folderName} END`;
+   const condition=term?`AND yourwiki_title_matches(${title},?)`:parent?'AND r.parent_id=?':'AND r.parent_id IS NULL';
+   const candidates=this.db.prepare(`SELECT r.id,r.kind,r.parent_id,${title} AS title
+    FROM resources r JOIN users u ON u.id=?
+    LEFT JOIN documents d ON d.id=r.id LEFT JOIN folder_names f ON f.resource_id=r.id
+    LEFT JOIN provider_google_folders g ON g.resource_id=r.id
+    WHERE r.trashed=0 AND r.id>? AND (
+      ${folders?"r.kind='folder' OR ":''}
+      (r.kind='document' AND d.local_revision>0 AND (d.published_revision IS NOT NULL OR (${documentSourceAdmissionSql}))
+       AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)))
+     AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=r.id)
+     ${condition} ORDER BY r.id LIMIT 64`);
+   const paths=new Map<string,string[]>();
    let cursor=after;
    for(;;){
-    const rows=await this.db.prepare(`SELECT d.id,d.title FROM documents d JOIN resources r ON r.id=d.id JOIN users u ON u.id=?
-      WHERE u.admin_role='member' AND u.active=1 AND u.trashed_at IS NULL AND u.purged_at IS NULL
-      AND d.local_revision>0 AND r.trashed=0 AND (d.published_revision IS NOT NULL OR (${documentSourceAdmissionSql}))
-      AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id)
-      AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)
-      AND d.id>? AND yourwiki_title_matches(d.title,?) ORDER BY d.id LIMIT 64`).all(userId,cursor,query.trim()) as {id:string;title:string}[];
+    const rows=await candidates.all(userId,cursor,...(term?[term]:parent?[parent]:[])) as {
+     id:string;kind:'document'|'folder';title:string;parent_id:string|null
+    }[];
+    const access=await this.access.forReadSnapshot(userId,rows.map(row=>row.id));
     for(const row of rows){
       cursor=row.id;
-      if(!validId(row.id)||!(await this.access.allows(userId,row.id,'read')))continue;
+      if(!validId(row.id)||!access.allows(row.id,'read'))continue;
       if(items.length===20)return {items,nextCursor:items.at(-1)!.id};
-      items.push({...row,url:this.origin+'/documents/'+encodeURIComponent(row.id)});
+      const url=this.origin+(row.kind==='folder'?'/folders/':'/documents/')+encodeURIComponent(row.id);
+      const item:ResourceMatch={id:row.id,title:row.title,url};
+      if(folders){
+       item.kind=row.kind;
+       if(row.parent_id&&!paths.has(row.parent_id))paths.set(row.parent_id,
+        (await folderBreadcrumbs(this.db,userId,row.parent_id,this.access)).map(folder=>folder.title));
+       item.path=row.parent_id?paths.get(row.parent_id)??[]:[];
+      }
+      items.push(item);
     }
     if(rows.length<64)return {items,nextCursor:null};
    }
   });
  }
 
- async metadata(userId:string|null,id:string|null,memberOnly=false):Promise<LinkedDocument>{
+ private async eligible(userId:string,mfa:boolean){
+  return Boolean(await this.db.prepare(`SELECT 1 FROM users WHERE id=? AND active=1 AND trashed_at IS NULL
+    AND purged_at IS NULL ${mfa?'':"AND admin_role='member'"}`).get(userId));
+ }
+
+ async folder(userId:string|null,id:string,mfa=false):Promise<LinkedDocument>{
+  if(!userId||!validId(id))return hidden();
+  return readTransaction(this.db,async()=>{
+   if(!await this.eligible(userId,mfa)||!await this.access.allows(userId,id,'read'))return hidden();
+   const folder=await this.db.prepare(`SELECT r.parent_id,${folderName} AS title FROM resources r
+    LEFT JOIN folder_names f ON f.resource_id=r.id LEFT JOIN provider_google_folders g ON g.resource_id=r.id
+    WHERE r.id=? AND r.kind='folder' AND r.trashed=0 AND NOT EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=r.id)`).get(id) as {parent_id:string|null;title:string}|undefined;
+   if(!folder)return hidden();
+   return {...hidden(),id,title:folder.title,url:this.origin+'/folders/'+encodeURIComponent(id),kind:'folder',
+    path:(await folderBreadcrumbs(this.db,userId,folder.parent_id,this.access)).map(entry=>entry.title),state:'available',access:'read'};
+  });
+ }
+
+ async metadata(userId:string|null,id:string|null,memberOnly=false,includePath=false):Promise<LinkedDocument>{
   if(!userId||!id||!validId(id))return hidden();
   return (await readTransaction(this.db,async ()=>{
    // Keep the privilege check in the same snapshot as ACL evaluation. A concurrent
    // promotion cannot give an opaque token administrator rights without MFA.
    if(memberOnly&&!(await this.db.prepare("SELECT 1 FROM users WHERE id=? AND admin_role='member'").get(userId)))return hidden();
    if(!(await this.access.allowsMetadata(userId,id)))return hidden();
-   const document=(await this.db.prepare(`SELECT d.title,r.trashed,EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AS deleted
-    FROM documents d JOIN resources r ON r.id=d.id WHERE d.id=? AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)`).get(id)) as {title:string;trashed:number;deleted:number}|undefined;
+   const document=(await this.db.prepare(`SELECT d.title,r.parent_id,r.trashed,EXISTS(SELECT 1 FROM resource_tombstones t WHERE t.resource_id=d.id) AS deleted
+    FROM documents d JOIN resources r ON r.id=d.id WHERE d.id=? AND NOT EXISTS(SELECT 1 FROM dashboard_local_file x WHERE d.id=x.document_id OR d.id=x.previous_document_id)`).get(id)) as {title:string;parent_id:string|null;trashed:number;deleted:number}|undefined;
    if(!document)return hidden();
    // Trashing a containing folder also hides its documents from ordinary reads.
    const ancestor=(await this.db.prepare(`WITH RECURSIVE chain(id,parent_id,trashed) AS (
@@ -71,7 +116,10 @@ export class LinkedDocuments{
     const described=(await this.originals.describe(userId,id));
     original=described.available?{available:true,url:described.url}:{available:false,reason:described.reason};
    }
+   const path=includePath&&state==='available'
+    ?(await folderBreadcrumbs(this.db,userId,document.parent_id,this.access)).map(entry=>entry.title):undefined;
    return {id,url:this.origin+'/documents/'+encodeURIComponent(id),title:state==='deleted'?null:document.title,state,
+    ...(path?{kind:'document' as const,path}:{}),
     access:state==='available'?((await this.access.allows(userId,id,'write'))?'write':'read'):'none',
     source:state==='deleted'?null:source?{type:source.provider,name:source.label}:{type:'local',name:'YourWiki'},original,canRequestAccess:false};
   }));

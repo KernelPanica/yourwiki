@@ -130,6 +130,8 @@ export async function buildApp(options: AppOptions = {}) {
   if (options.database) (await registerAdministration(app,options.database,options.publicUrl??'http://localhost:3100',{fileDashboard:!!options.storage,googleTrash:options.googleTrash}));
   if (options.database) registerHistorySettings(app,options.database,options.publicUrl??'http://localhost:3100');
   if (options.database) registerChanges(app, options.database, options.publicUrl ?? 'http://localhost:3100', options.changesPollMs);
+  // Internal Wiki lookups also work in a metadata-only process without a blob store.
+  options.database?.function('yourwiki_title_matches',{deterministic:true},(title:unknown,query:unknown)=>typeof title==='string'&&typeof query==='string'&&title.normalize('NFKC').toLocaleLowerCase().includes(query.normalize('NFKC').toLocaleLowerCase())?1:0);
   if(options.database)registerLinkedDocuments(app,options.database,options.publicUrl??'http://localhost:3100',options.yourspaceLogin,keyOwnerStatus);
   const operationTimeline=options.database&&options.storage&&options.contentSecrets?registerProviderOperationTimeline(app,options.database,options.storage,options.contentSecrets,options.publicUrl??'http://localhost:3100'):undefined;
   if (options.database && options.storage) registerDocuments(app, options.database, options.storage, options.publicUrl ?? 'http://localhost:3100', options.maxFileBytes, !!options.office, !!options.googleTrash, !!options.googleIdentities,operationTimeline);
