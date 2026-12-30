@@ -114,6 +114,23 @@ test('internal metadata requires a real YourTask delegation to Wiki and live doc
   assert.equal((await f.read(internal,f.accessToken)).statusCode,401);
 });
 
+test('only a currently MFA-verified Space session can search as a Wiki administrator',async t=>{
+  const f=await fixture(t);
+  await f.db.prepare("UPDATE users SET admin_role='simple' WHERE id='reader'").run();
+  await f.db.prepare("UPDATE documents SET local_revision=1,published_revision=1 WHERE id='linked'").run();
+  const path='/search?resources=1&q=Live';
+  const challenge=await f.read(internal,f.accessToken,path);
+  assert.equal(challenge.statusCode,401);
+  assert.match(String(challenge.headers['www-authenticate']),/acr_values="mfa"/);
+  await f.spaceDb.prepare("UPDATE sessions SET mfa=1 WHERE user_id='kim'").run();
+  const token=(await f.exchange()).json().access_token as string;
+  const found=await f.read(internal,token,path);
+  assert.equal(found.statusCode,200,found.body);
+  assert.equal(found.json().items[0]?.id,'linked');
+  await f.spaceDb.prepare("DELETE FROM sessions WHERE user_id='kim'").run();
+  assert.equal((await f.read(internal,token,path)).statusCode,401);
+});
+
 test('external metadata requires a real Space superadmin token for that operation and current Wiki permissions',async t=>{
   const f=await fixture(t);
   const metadata='wiki:documents:metadata';
