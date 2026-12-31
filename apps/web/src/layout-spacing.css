@@ -185,7 +185,6 @@
 @media(max-width:600px){:root .group-access-form .permission-row>strong{flex-basis:100%}:root .group-access-form .permission-row>button{margin-left:0}}
 
 :root .folder-page>a:first-child{display:inline-flex;align-items:center;min-height:44px;margin-bottom:16px;text-decoration:none}
-:root .folder-page>h1{margin:0 0 24px}
 :root .folder-page .file-command-bar{margin-bottom:24px}
 :root .folder-page .empty{padding:24px 0;line-height:1.6}
 
@@ -261,7 +260,13 @@
 :root .folder-create-form{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:0 0 16px}
 :root .folder-create-form label{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;max-width:480px;min-width:0}
 :root .folder-create-form input{width:100%;margin:0}
-:root .folder-page>h1{margin-bottom:8px}
+:root .folder-heading{display:flex;align-items:center;justify-content:space-between;gap:4px 20px;flex-wrap:wrap;margin-bottom:8px}
+:root .folder-heading h1{margin:0;min-width:0;overflow-wrap:anywhere}
+:root .folder-task-links{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
+:root .folder-task-links:empty{display:none}
+:root .folder-task-links a{display:inline-flex;align-items:center;min-height:40px;gap:6px;color:var(--muted);font-size:13px;font-weight:500}
+:root .folder-task-links a:is(:hover,:focus-visible){color:var(--text);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:600px){:root .folder-task-links a{min-height:44px}}
 :root .ai-provider-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 :root .ai-settings fieldset legend{font-weight:600;padding:0 8px}
 :root .ai-settings label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-block:8px}

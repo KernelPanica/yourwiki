@@ -4,7 +4,8 @@ export function consumeDocumentIntent(intent: DocumentIntent) {
   history.replaceState(history.state, "", location.pathname + location.search);
   return true;
 }
-export function taskDocumentHref(base: string, wikiOrigin: string, id: string) {
+type ResourceKind = "document" | "folder";
+export function taskDocumentHref(base: string, wikiOrigin: string, id: string, kind: ResourceKind = "document") {
   try {
     const task = new URL(base);
     if (
@@ -23,14 +24,14 @@ export function taskDocumentHref(base: string, wikiOrigin: string, id: string) {
     task.hash = "";
     task.searchParams.set(
       "url",
-      new URL("/documents/" + encodeURIComponent(id), wikiOrigin).href,
+      new URL((kind === "folder" ? "/folders/" : "/documents/") + encodeURIComponent(id), wikiOrigin).href,
     );
     return task.href;
   } catch {
     return null;
   }
 }
-export function configuredTaskDocumentHref(id: string) {
+function configuredTask() {
   const item = document.querySelector<HTMLAnchorElement>(
     '.appswitch-item[data-shell-product-id="yourtask"][href]',
   );
@@ -42,7 +43,12 @@ export function configuredTaskDocumentHref(id: string) {
     item.closest("li[hidden]")
   )
     return null;
-  return taskDocumentHref(item.href, location.origin, id);
+  return item.href;
+}
+
+export function configuredTaskDocumentHref(id: string, kind: ResourceKind = "document") {
+  const base = configuredTask();
+  return base ? taskDocumentHref(base, location.origin, id, kind) : null;
 }
 
 declare const __YOURWIKI_PREVIOUS_TASK_ORIGIN__: string;
@@ -73,8 +79,8 @@ export function taskReturnHref(base: string, query: string, previous = previousT
   }
 }
 export function configuredTaskReturnHref(query=location.search) {
- const item=document.querySelector<HTMLAnchorElement>('.appswitch-item[data-shell-product-id="yourtask"][href]');
- if(!item||item.hidden||item.getAttribute("aria-disabled")==="true"||item.getAttribute("aria-hidden")==="true"||item.closest("li[hidden]"))return null;
+ const base = configuredTask();
+ if (!base) return null;
  const setting=(name:string)=>document.querySelector<HTMLMetaElement>('meta[name="yourwiki-'+name+'-task-origin"]')?.content;
- return taskReturnHref(item.href,query,setting('previous')??previousTaskOrigin,setting('current')??currentTaskOrigin);
+ return taskReturnHref(base,query,setting('previous')??previousTaskOrigin,setting('current')??currentTaskOrigin);
 }
