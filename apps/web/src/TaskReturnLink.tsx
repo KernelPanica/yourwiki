@@ -2,9 +2,9 @@ import { configuredTaskDocumentHref, configuredTaskReturnHref } from "./document
 import UiIcon from "./UiIcon.tsx";
 
 /** Task resolves both the resource and the accessible tickets for the current viewer. */
-export default function TaskReturnLink({ id, ru }: { id: string; ru: boolean }) {
+export default function TaskReturnLink({ id, ru, kind = "document" }: { id: string; ru: boolean; kind?: "document" | "folder" }) {
   const back = configuredTaskReturnHref();
-  const base = configuredTaskDocumentHref(id);
+  const base = configuredTaskDocumentHref(id, kind);
   const related = base ? new URL(base) : null;
   related?.searchParams.set("view", "linked");
   const backLabel = ru ? "Вернуться в YourTask" : "Return to YourTask";

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {taskReturnHref} from '../src/document-actions.ts';
+import {taskDocumentHref,taskReturnHref} from '../src/document-actions.ts';
 const query=(url:string)=>'?'+new URLSearchParams({'task-return':url});
 test('links saved before a hostname move return to the same ticket on the current site',()=>{
  const previous='https://old.test',current='https://task.test',ticket='/tickets/AOS-41';
@@ -36,4 +36,16 @@ test('runtime installation metadata migrates only the explicitly configured old 
  assert.equal(configuredTaskReturnHref(query('https://other-team.test/tickets/TEAM-1')),null);
  metadata.previous='';assert.equal(configuredTaskReturnHref(query(previous+'/tickets/TEAM-1')),null);
  anchor.href='https://another-company.test/';metadata.previous=previous;assert.equal(configuredTaskReturnHref(query(previous+'/tickets/TEAM-1')),null);
+});
+
+test('folder and file links use canonical Wiki resource IDs, independent of title and location',()=>{
+ for(const kind of ['folder','document'] as const){
+  const href=taskDocumentHref('https://task.test/?q=name#fragment','https://wiki.test','ref_23',kind);
+  assert.ok(href);
+  const target=new URL(href);
+  assert.equal(target.pathname,'/link-document');
+  assert.equal(target.hash,'');
+  assert.deepEqual([...target.searchParams],[['url','https://wiki.test/'+kind+'s/ref_23']]);
+ }
+ assert.equal(taskDocumentHref('https://person@task.test','https://wiki.test','a','folder'),null);
 });
